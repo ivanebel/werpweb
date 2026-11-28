@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const config = require('../config');
 const { getSettings } = require('../lib/settings');
 const helpers = require('../lib/helpers');
 const i18n = require('../lib/i18n');
@@ -58,6 +59,10 @@ async function webLocals(req, res, next) {
     res.locals.currency = currency;
     res.locals.currentUser = req.session.user || null;
     res.locals.currentPath = req.path;
+    const localHost = ['localhost', '127.0.0.1', '::1'].includes(String(req.hostname || '').toLowerCase());
+    res.locals.gameUrl = config.game.url
+      ? `${config.game.url}/`
+      : (localHost ? 'http://127.0.0.1:3100/game/' : '/game/');
     res.locals.query = req.query || {};
     res.locals.vatRateOptions = VAT_RATE_OPTIONS;
     res.locals.money = (v) => h.formatMoney(v, currency);

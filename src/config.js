@@ -71,6 +71,9 @@ const config = {
     appPublicUrl: String(process.env.APP_PUBLIC_URL || '').trim().replace(/\/+$/, ''),
     pollTimeoutSeconds: int(process.env.TELEGRAM_POLL_TIMEOUT, 25),
   },
+  game: {
+    url: String(process.env.GAME_URL || '').trim().replace(/\/+$/, ''),
+  },
 };
 
 // Read the private key once so the tunnel can reconnect without disk access.

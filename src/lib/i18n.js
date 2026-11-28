@@ -584,6 +584,7 @@ const ES = {
     'Usá esta opción para facturas históricas. Solo se aplica cuando el estado es Recibida o Pagada.',
   'Stock not posted': 'Stock no contabilizado',
   'Print / PDF': 'Imprimir / PDF',
+  'Open the gamified ERP': 'Abrir el ERP gamificado',
   'Copy summary': 'Copiar resumen',
   'Summary copied': 'Resumen copiado',
   'Print / Save PDF': 'Imprimir / Guardar PDF',
