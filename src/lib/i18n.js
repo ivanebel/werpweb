@@ -1804,6 +1804,20 @@ const ES = {
   'Code': 'Código',
   'Name': 'Nombre',
   'Import POS sales': 'Importar ventas POS',
+  'Automatic sync': 'Sincronización automática',
+  'Success': 'Correcta',
+  'Enabled': 'Habilitada',
+  'Disabled': 'Deshabilitada',
+  'Last check': 'Última revisión',
+  'Not yet': 'Todavía no',
+  'Last successful sync': 'Última sincronización exitosa',
+  'Last legacy sale ID': 'Último ID de venta anterior',
+  'Last import': 'Última importación',
+  '{sales} sales · {lines} lines': '{sales} ventas · {lines} líneas',
+  'New sales are checked every {seconds} seconds using the last imported legacy sale ID.':
+    'Se buscan ventas nuevas cada {seconds} segundos usando el último ID de venta anterior importado.',
+  'Automatic sync is disabled. Set POS_SYNC_ENABLED=true to enable it.':
+    'La sincronización automática está deshabilitada. Configurá POS_SYNC_ENABLED=true para habilitarla.',
   'Import sales': 'Importar ventas',
   'Legacy POS number': 'Número de punto de venta anterior',
   'Number used by the old POS system. Required to import historical sales into this shop.':

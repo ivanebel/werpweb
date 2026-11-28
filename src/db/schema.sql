@@ -1921,6 +1921,7 @@ CREATE TABLE IF NOT EXISTS pos_import_runs (
   from_at           DATETIME NOT NULL,
   to_at             DATETIME NOT NULL,
   status            ENUM('pending','running','completed','completed_with_errors','failed','interrupted') NOT NULL DEFAULT 'pending',
+  run_type          ENUM('manual','scheduled') NOT NULL DEFAULT 'manual',
   total_sales       INT UNSIGNED NOT NULL DEFAULT 0,
   processed_sales   INT UNSIGNED NOT NULL DEFAULT 0,
   imported_sales    INT UNSIGNED NOT NULL DEFAULT 0,
@@ -1953,6 +1954,20 @@ CREATE TABLE IF NOT EXISTS pos_import_errors (
   KEY idx_pos_import_errors_run (run_id, id),
   CONSTRAINT fk_pos_import_errors_run FOREIGN KEY (run_id)
     REFERENCES pos_import_runs (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pos_sync_state (
+  id                   TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  last_checked_at      DATETIME NULL,
+  last_success_at      DATETIME NULL,
+  last_legacy_id       INT UNSIGNED NOT NULL DEFAULT 0,
+  last_status          ENUM('idle','running','success','error','skipped') NOT NULL DEFAULT 'idle',
+  last_error           TEXT NULL,
+  last_imported_sales  INT UNSIGNED NOT NULL DEFAULT 0,
+  last_imported_lines  INT UNSIGNED NOT NULL DEFAULT 0,
+  last_run_id          INT UNSIGNED NULL,
+  updated_at           TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------------

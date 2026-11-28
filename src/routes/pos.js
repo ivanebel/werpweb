@@ -1509,7 +1509,10 @@ router.post('/locations/:id(\\d+)/delete', async (req, res, next) => {
 // ------------------------------------------------------------- legacy import
 router.get('/import', managePos, async (req, res, next) => {
   try {
-    const runs = await posImport.getRecentRuns(20);
+    const [runs, syncState] = await Promise.all([
+      posImport.getRecentRuns(20),
+      posImport.getSyncState(),
+    ]);
     res.render('pos/import/index', {
       title: req.t('Import POS sales'),
       active: 'pos-import',
@@ -1518,6 +1521,9 @@ router.get('/import', managePos, async (req, res, next) => {
         { label: req.t('Import POS sales') },
       ],
       runs,
+      syncState,
+      syncEnabled: config.posSync.enabled,
+      syncIntervalSeconds: Math.round(config.posSync.intervalMs / 1000),
       defaultFrom: todayISO(),
       defaultTo: todayISO(),
       maxDays: config.posImport.maxDays,

@@ -7,6 +7,10 @@ const { todayISO } = require('./helpers');
 
 let legacyPool = null;
 let queue = Promise.resolve();
+let syncTimer = null;
+let syncStartTimer = null;
+let syncRunning = false;
+const SYNC_LOCK_NAME = 'werp_pos_import';
 
 function assertTableName(name) {
   const value = String(name || '').trim();
@@ -201,6 +205,38 @@ async function loadSourceSales(range, lastId, limit) {
   return rows;
 }
 
+async function loadSourceSalesAfter(lastId, limit) {
+  const source = getLegacyPool();
+  const salesTable = assertTableName(config.posImport.salesTable);
+  const [rows] = await source.query(
+    `SELECT m.*, COALESCE(m.fecha_movimiento, m.fecha_creacion) AS effective_date
+       FROM \`${salesTable}\` m
+      WHERE m.id > ?
+      ORDER BY m.id ASC
+      LIMIT ?`,
+    [lastId, limit],
+  );
+  return rows;
+}
+
+async function sourceSalesSince(lastId) {
+  const source = getLegacyPool();
+  const salesTable = assertTableName(config.posImport.salesTable);
+  const [[row]] = await source.query(
+    `SELECT COUNT(*) AS total,
+            MIN(COALESCE(fecha_movimiento, fecha_creacion)) AS min_date,
+            MAX(COALESCE(fecha_movimiento, fecha_creacion)) AS max_date
+       FROM \`${salesTable}\`
+      WHERE id > ?`,
+    [lastId],
+  );
+  return {
+    total: Number(row.total || 0),
+    minDate: row.min_date || null,
+    maxDate: row.max_date || null,
+  };
+}
+
 async function loadSourceLines(saleIds) {
   if (!saleIds.length) return [];
   const source = getLegacyPool();
@@ -239,8 +275,8 @@ async function createRun({ fromRaw, toRaw, userId = null }) {
   }
   const total = await countSourceSales(range);
   const [result] = await db.query(
-    `INSERT INTO pos_import_runs (from_at, to_at, total_sales, created_by)
-     VALUES (?, ?, ?, ?)`,
+    `INSERT INTO pos_import_runs (from_at, to_at, total_sales, created_by, run_type)
+     VALUES (?, ?, ?, ?, 'manual')`,
     [range.fromAt, range.toAt, total, userId],
   );
   const runId = Number(result.insertId);
@@ -260,19 +296,210 @@ async function recordError(conn, runId, legacySaleId, legacyLineId, scope, messa
   );
 }
 
-async function processRun(runId) {
+async function acquireImportLock(timeoutSeconds = 0) {
+  const conn = await getPool().getConnection();
+  try {
+    const [[row]] = await conn.query('SELECT GET_LOCK(?, ?) AS locked', [SYNC_LOCK_NAME, timeoutSeconds]);
+    if (Number(row.locked) !== 1) {
+      conn.release();
+      return null;
+    }
+    return conn;
+  } catch (error) {
+    conn.release();
+    throw error;
+  }
+}
+
+async function releaseImportLock(conn) {
+  try {
+    await conn.query('SELECT RELEASE_LOCK(?)', [SYNC_LOCK_NAME]);
+  } finally {
+    conn.release();
+  }
+}
+
+async function ensureSyncState(db) {
+  const [existing] = await db.query('SELECT * FROM pos_sync_state WHERE id = 1 LIMIT 1');
+  if (existing.length && (Number(existing[0].last_legacy_id) > 0 || config.posSync.startLegacyId !== null)) {
+    return existing[0];
+  }
+
+  let start = config.posSync.startLegacyId;
+  if (start === null) {
+    const [[imported]] = await db.query('SELECT COALESCE(MAX(legacy_id),0) AS id FROM pos_sales');
+    start = Number(imported.id) || 0;
+    if (!start) {
+      const source = getLegacyPool();
+      const salesTable = assertTableName(config.posImport.salesTable);
+      const [[sourceRow]] = await source.query(`SELECT COALESCE(MAX(id),0) AS id FROM \`${salesTable}\``);
+      start = Number(sourceRow.id) || 0;
+    }
+  }
+
+  await db.query(
+    `INSERT INTO pos_sync_state (id, last_legacy_id, last_status)
+     VALUES (1, ?, 'idle')
+     ON DUPLICATE KEY UPDATE last_legacy_id = IF(last_legacy_id = 0, VALUES(last_legacy_id), last_legacy_id)`,
+    [start],
+  );
+  const [rows] = await db.query('SELECT * FROM pos_sync_state WHERE id = 1 LIMIT 1');
+  return rows[0];
+}
+
+async function setSyncState(db, values) {
+  const columns = Object.keys(values);
+  if (!columns.length) return;
+  await db.query(
+    `UPDATE pos_sync_state SET ${columns.map((column) => `${column} = ?`).join(', ')} WHERE id = 1`,
+    columns.map((column) => values[column]),
+  );
+}
+
+async function runScheduledSync({ force = false } = {}) {
+  if (!config.posSync.enabled && !force) {
+    return { skipped: true, reason: 'disabled' };
+  }
+
+  const db = getPool();
+  const lock = await acquireImportLock(0);
+  if (!lock) {
+    await db.query("INSERT IGNORE INTO pos_sync_state (id) VALUES (1)");
+    await setSyncState(db, {
+      last_checked_at: new Date(),
+      last_status: 'skipped',
+      last_error: 'Another POS import is already running.',
+    });
+    return { skipped: true, reason: 'locked' };
+  }
+
+  try {
+    const state = await ensureSyncState(db);
+    const [active] = await db.query(
+      "SELECT id FROM pos_import_runs WHERE status IN ('pending','running') ORDER BY id DESC LIMIT 1",
+    );
+    if (active.length) {
+      await setSyncState(db, {
+        last_checked_at: new Date(),
+        last_status: 'skipped',
+        last_error: 'Another POS import is already running.',
+      });
+      return { skipped: true, reason: 'active_run' };
+    }
+
+    const watermark = Number(state.last_legacy_id || 0);
+    const stats = await sourceSalesSince(watermark);
+    if (!stats.total) {
+      await setSyncState(db, {
+        last_checked_at: new Date(),
+        last_success_at: new Date(),
+        last_status: 'success',
+        last_error: null,
+        last_imported_sales: 0,
+        last_imported_lines: 0,
+        last_run_id: null,
+      });
+      return { skipped: true, reason: 'no_sales', watermark };
+    }
+
+    const now = new Date();
+    const fromAt = dateTimeOrNull(stats.minDate) || `${todayISO()} 00:00:00`;
+    const toAt = dateTimeOrNull(stats.maxDate) || dateTimeOrNull(stats.minDate) || `${todayISO()} 23:59:59`;
+    const [result] = await db.query(
+      `INSERT INTO pos_import_runs
+         (from_at, to_at, total_sales, run_type, last_legacy_id)
+       VALUES (?, ?, ?, 'scheduled', ?)`,
+      [fromAt, toAt, stats.total, watermark],
+    );
+    const runId = Number(result.insertId);
+    await setSyncState(db, {
+      last_checked_at: now,
+      last_status: 'running',
+      last_error: null,
+      last_run_id: runId,
+    });
+
+    const summary = await processRunLocked(runId);
+    if (!summary || summary.status === 'failed') {
+      await setSyncState(db, {
+        last_checked_at: new Date(),
+        last_status: 'error',
+        last_error: (summary && summary.error) || 'Scheduled POS import failed.',
+        last_imported_sales: 0,
+        last_imported_lines: 0,
+        last_run_id: runId,
+      });
+      return summary || { skipped: true, reason: 'missing_run' };
+    }
+
+    await setSyncState(db, {
+      last_checked_at: new Date(),
+      last_success_at: new Date(),
+      last_legacy_id: Math.max(watermark, Number(summary.lastId) || 0),
+      last_status: 'success',
+      last_error: null,
+      last_imported_sales: Number(summary.imported) || 0,
+      last_imported_lines: Number(summary.lines) || 0,
+      last_run_id: runId,
+    });
+    return summary;
+  } catch (error) {
+    console.error('[pos-sync] failed:', error.message);
+    try {
+      await setSyncState(db, {
+        last_checked_at: new Date(),
+        last_status: 'error',
+        last_error: String(error.message || error).slice(0, 1000),
+      });
+    } catch (stateError) {
+      console.error('[pos-sync] could not save state:', stateError.message);
+    }
+    return { skipped: true, reason: 'error', error: String(error.message || error) };
+  } finally {
+    await releaseImportLock(lock);
+  }
+}
+
+function startPosSync() {
+  if (!config.posSync.enabled || syncTimer) return;
+  const tick = () => {
+    if (syncRunning) return;
+    syncRunning = true;
+    runScheduledSync()
+      .catch((error) => console.error('[pos-sync] tick failed:', error.message))
+      .finally(() => { syncRunning = false; });
+  };
+  syncStartTimer = setTimeout(tick, 5000);
+  syncTimer = setInterval(tick, config.posSync.intervalMs);
+  console.log(`[pos-sync] enabled, checking every ${Math.round(config.posSync.intervalMs / 1000)}s`);
+}
+
+function stopPosSync() {
+  if (syncStartTimer) clearTimeout(syncStartTimer);
+  if (syncTimer) clearInterval(syncTimer);
+  syncStartTimer = null;
+  syncTimer = null;
+}
+
+async function getSyncState() {
+  const [rows] = await getPool().query('SELECT * FROM pos_sync_state WHERE id = 1 LIMIT 1');
+  return rows[0] || null;
+}
+
+async function processRunLocked(runId) {
   const db = getPool();
   let run = null;
   try {
     const [runs] = await db.query('SELECT * FROM pos_import_runs WHERE id = ? LIMIT 1', [runId]);
     run = runs[0];
-    if (!run) return;
-    if (!['pending', 'running'].includes(run.status)) return;
+    if (!run) return null;
+    if (!['pending', 'running'].includes(run.status)) return null;
 
     await db.query(
       "UPDATE pos_import_runs SET status = 'running', started_at = NOW(), error_text = NULL WHERE id = ?",
       [runId],
     );
+    const scheduled = run.run_type === 'scheduled';
     const range = { fromAt: run.from_at, toAt: run.to_at };
     let lastId = Number(run.last_legacy_id || 0);
     let processed = Number(run.processed_sales || 0);
@@ -284,7 +511,9 @@ async function processRun(runId) {
     let placeholderPos = Number(run.placeholder_pos || 0);
 
     while (true) {
-      const batch = await loadSourceSales(range, lastId, config.posImport.batchSize);
+      const batch = scheduled
+        ? await loadSourceSalesAfter(lastId, config.posImport.batchSize)
+        : await loadSourceSales(range, lastId, config.posImport.batchSize);
       if (!batch.length) break;
       const batchIds = batch.map((sale) => Number(sale.id));
       lastId = Math.max(lastId, ...batchIds);
@@ -424,6 +653,7 @@ async function processRun(runId) {
       if (batch.length < config.posImport.batchSize) break;
     }
 
+    const finalStatus = failed > 0 ? 'completed_with_errors' : 'completed';
     await db.query(
       `UPDATE pos_import_runs
           SET status = ?, processed_sales = ?, imported_sales = ?, skipped_sales = ?, failed_sales = ?,
@@ -431,7 +661,7 @@ async function processRun(runId) {
               finished_at = NOW()
         WHERE id = ?`,
       [
-        failed > 0 ? 'completed_with_errors' : 'completed',
+        finalStatus,
         processed,
         imported,
         skipped,
@@ -443,6 +673,18 @@ async function processRun(runId) {
         runId,
       ],
     );
+    return {
+      status: finalStatus,
+      processed,
+      imported,
+      skipped,
+      failed,
+      lines,
+      unmappedProducts,
+      placeholderPos,
+      lastId,
+      error: null,
+    };
   } catch (error) {
     try {
       await db.query(
@@ -455,6 +697,38 @@ async function processRun(runId) {
       console.error('[pos-import] could not save failure:', stateError.message);
     }
     console.error('[pos-import] failed:', error.message);
+    return {
+      status: 'failed',
+      processed: 0,
+      imported: 0,
+      skipped: 0,
+      failed: 0,
+      lines: 0,
+      unmappedProducts: 0,
+      placeholderPos: 0,
+      lastId: Number(run?.last_legacy_id || 0),
+      error: String(error.message || error),
+    };
+  }
+}
+
+async function processRun(runId) {
+  const db = getPool();
+  const lock = await acquireImportLock(60);
+  if (!lock) {
+    const message = 'Another POS import is already running. Try again shortly.';
+    await db.query(
+      `UPDATE pos_import_runs
+          SET status = 'failed', error_text = ?, finished_at = NOW()
+        WHERE id = ? AND status IN ('pending','running')`,
+      [message, runId],
+    );
+    return { status: 'failed', error: message, lastId: 0, imported: 0, lines: 0, failed: 0, skipped: 0, processed: 0, unmappedProducts: 0, placeholderPos: 0 };
+  }
+  try {
+    return await processRunLocked(runId);
+  } finally {
+    await releaseImportLock(lock);
   }
 }
 
@@ -466,6 +740,13 @@ async function markInterruptedRuns() {
             error_text = COALESCE(error_text, 'Server restarted before the import finished.'),
             finished_at = COALESCE(finished_at, NOW())
       WHERE status IN ('pending', 'running')`,
+  );
+  await db.query(
+    `UPDATE pos_sync_state
+        SET last_status = 'error',
+            last_error = COALESCE(last_error, 'Server restarted before the automatic sync finished.'),
+            last_checked_at = COALESCE(last_checked_at, NOW())
+      WHERE last_status = 'running'`,
   );
 }
 
@@ -506,6 +787,10 @@ module.exports = {
   normalizeRange,
   createRun,
   processRun,
+  runScheduledSync,
+  startPosSync,
+  stopPosSync,
+  getSyncState,
   markInterruptedRuns,
   getRun,
   getRunErrors,

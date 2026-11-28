@@ -64,6 +64,14 @@ const config = {
     linesTable: process.env.POS_IMPORT_LINES_TABLE || 'pos_linea',
     lineSaleColumn: process.env.POS_IMPORT_LINE_SALE_COLUMN || 'pos_movimiento',
   },
+  posSync: {
+    enabled: bool(process.env.POS_SYNC_ENABLED),
+    intervalMs: Math.max(10000, int(process.env.POS_SYNC_INTERVAL_MS, 60000)),
+    startLegacyId: process.env.POS_SYNC_START_LEGACY_ID === undefined
+      || process.env.POS_SYNC_START_LEGACY_ID === ''
+      ? null
+      : int(process.env.POS_SYNC_START_LEGACY_ID, 0),
+  },
   telegram: {
     enabled: bool(process.env.TELEGRAM_ENABLED),
     token: String(process.env.TELEGRAM_BOT_TOKEN || '').trim(),

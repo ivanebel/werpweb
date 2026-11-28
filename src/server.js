@@ -5,7 +5,7 @@ const { initDb, closeDb } = require('./db');
 const { createApp } = require('./app');
 const { startTelegramBot, stopTelegramBot } = require('./lib/telegram');
 const { startScaleSync, stopScaleSync } = require('./lib/scaleSync');
-const { markInterruptedRuns, stopPosImport } = require('./lib/posImport');
+const { markInterruptedRuns, startPosSync, stopPosSync, stopPosImport } = require('./lib/posImport');
 
 async function start() {
   try {
@@ -27,11 +27,13 @@ async function start() {
       console.error('[telegram] could not start:', error.message);
     });
     startScaleSync();
+    startPosSync();
 
     const shutdown = async (signal) => {
       console.log(`\n[shutdown] ${signal} received, closing…`);
       await stopTelegramBot().catch(() => {});
       await stopScaleSync().catch(() => {});
+      stopPosSync();
       await stopPosImport().catch(() => {});
       server.close(async () => {
         await closeDb();
