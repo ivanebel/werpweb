@@ -590,6 +590,7 @@ CREATE TABLE IF NOT EXISTS cai_authorizations (
   range_end   INT UNSIGNED NOT NULL,
   next_number INT UNSIGNED NOT NULL,
   status      ENUM('active','exhausted','cancelled') NOT NULL DEFAULT 'active',
+  expiry_date DATE NULL,
   notes       VARCHAR(500) NULL,
   created_by  INT UNSIGNED NULL,
   created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

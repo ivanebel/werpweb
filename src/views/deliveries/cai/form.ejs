@@ -125,6 +125,13 @@
             <% } %>
           </div>
 
+          <div>
+            <label for="expiry_date" class="form-label"><%= t('Expiry date') %></label>
+            <input id="expiry_date" name="expiry_date" type="date" value="<%= String(row.expiry_date || '').slice(0, 10) %>" class="form-input">
+            <p class="form-help"><%= t('Date printed in the packing slip footer as the CAI expiry date.') %></p>
+            <% if (fieldErrors('expiry_date')) { %><p class="form-error"><%= fieldErrors('expiry_date') %></p><% } %>
+          </div>
+
           <div class="md:col-span-2">
             <label for="notes" class="form-label"><%= t('Notes') %></label>
             <textarea id="notes" name="notes" rows="3" maxlength="500" class="form-input" placeholder="<%= t('Optional internal notes about this authorization.') %>"><%= row.notes || '' %></textarea>

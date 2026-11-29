@@ -25,6 +25,7 @@
       units: sum.units + Number(item.slip_units ?? item.quantity ?? 0),
       weight: sum.weight + Number(item.slip_weight_kg || 0),
     }), { pallets: 0, boxes: 0, units: 0, weight: 0 });
+    const copies = ['ORIGINAL', 'DUPLICATE'];
   %>
   <div class="no-print sticky top-0 z-10 flex items-center justify-between border-b border-gray-200 bg-white px-6 py-3">
     <a href="/deliveries/<%= delivery.id %>" class="btn btn-secondary btn-sm">Back to delivery</a>
@@ -37,9 +38,10 @@
     </div>
   </div>
 
-  <div class="print-sheet mx-auto my-6 max-w-[820px] bg-white p-8 shadow-theme-lg print:my-0 print:max-w-none print:shadow-none sm:p-10">
+  <% copies.forEach((copyLabel, copyIndex) => { %>
+  <div class="print-sheet mx-auto my-6 max-w-[820px] bg-white p-8 shadow-theme-lg print:my-0 print:max-w-none print:shadow-none sm:p-10" style="<%= copyIndex === 0 ? 'break-after: page; page-break-after: always;' : '' %>">
     <div class="flex flex-wrap items-start justify-between gap-6 border-b border-gray-200 pb-6">
-      <div>
+      <div class="min-w-0 flex-1">
         <div class="flex items-center gap-3">
           <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-500 text-lg font-bold text-white"><%= (settings.company_name || 'W').charAt(0) %></span>
           <div>
@@ -48,20 +50,28 @@
           </div>
         </div>
         <div class="mt-4 whitespace-pre-line text-xs leading-relaxed text-gray-500"><%= settings.company_address %></div>
-        <% if (settings.company_tax_id) { %><p class="mt-1 text-xs text-gray-500">Tax ID: <%= settings.company_tax_id %></p><% } %>
+        <div class="mt-2 space-y-0.5 text-xs text-gray-600">
+          <p><span class="font-semibold text-gray-700">CUIT:</span> <%= settings.company_tax_id || '—' %></p>
+          <p><span class="font-semibold text-gray-700">IIBB:</span> <%= settings.company_tax_id || '—' %></p>
+          <p>IVA Responsable Inscripto</p>
+          <p>Inicio Actividades: 01/11/2015</p>
+        </div>
       </div>
+
+      <div class="flex shrink-0 flex-col items-center justify-center border-2 border-gray-900 px-5 py-3">
+        <span class="text-5xl font-black leading-none">R</span>
+        <span class="mt-1 text-[10px] font-semibold tracking-wide">Cód. 91</span>
+      </div>
+
       <div class="text-right">
         <p class="text-2xl font-semibold uppercase tracking-wide text-brand-600">Packing slip</p>
         <p class="mt-1 font-mono text-lg font-semibold text-gray-900"><%= delivery.packing_slip_no %></p>
+        <p class="mt-1 text-sm font-bold" style="letter-spacing: 0.2em;"><%= copyLabel %></p>
         <div class="mt-3 space-y-0.5 text-xs text-gray-500">
-          <p><span class="font-medium text-gray-700">CAI:</span> <span class="font-mono"><%= delivery.cai_number || '—' %></span></p>
-          <% if (delivery.cot) { %><p><span class="font-medium text-gray-700">COT:</span> <span class="font-mono"><%= delivery.cot %></span></p><% } %>
+          <p><span class="font-medium text-gray-700">Date:</span> <%= h.formatDate(delivery.delivery_date) %></p>
           <p><span class="font-medium text-gray-700"><%= t('Delivery reference') %>:</span> <span class="font-mono"><%= delivery.delivery_no %></span></p>
-          <p><span class="font-medium text-gray-700">Delivery date:</span> <%= h.formatDate(delivery.delivery_date) %></p>
+          <% if (delivery.cot) { %><p><span class="font-medium text-gray-700">COT:</span> <span class="font-mono"><%= delivery.cot %></span></p><% } %>
           <% if (delivery.order_no) { %><p><span class="font-medium text-gray-700">Sales order:</span> <%= delivery.order_no %></p><% } %>
-          <% if (delivery.customer_order_no) { %><p><span class="font-medium text-gray-700"><%= t('Customer order no.') %>:</span> <%= delivery.customer_order_no %></p><% } %>
-          <% if (delivery.warehouse_name) { %><p><span class="font-medium text-gray-700"><%= t('Destination warehouse') %>:</span> <%= delivery.warehouse_name %><%= delivery.warehouse_code ? ` · ${delivery.warehouse_code}` : '' %></p><% } %>
-          <p><span class="font-medium text-gray-700">Status:</span> <%= h.statusInfo(delivery.status).label %></p>
         </div>
       </div>
     </div>
@@ -70,6 +80,7 @@
       <div>
         <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-gray-400">Ship to</p>
         <p class="mt-2 text-sm font-semibold text-gray-900"><%= delivery.customer_name %></p>
+        <p class="mt-1 text-sm text-gray-600">CUIT: <%= delivery.customer_tax_id || '—' %></p>
         <% if (delivery.warehouse_name) { %>
           <p class="mt-1 text-sm font-medium text-brand-600"><%= delivery.warehouse_name %><%= delivery.warehouse_code ? ` · ${delivery.warehouse_code}` : '' %></p>
           <% if (delivery.warehouse_address) { %><p class="text-sm text-gray-600"><%= delivery.warehouse_address %></p><% } %>
@@ -150,9 +161,22 @@
       </div>
     </div>
 
-    <div class="mt-10 border-t border-gray-200 pt-4 text-center text-xs text-gray-400">
-      <%= settings.invoice_footer || t('Thank you for your business.') %>
+    <div class="mt-8 border-t border-gray-200 pt-3">
+      <div class="grid grid-cols-3 gap-4 text-[10px] text-gray-500">
+        <div>
+          <p>Printed by <%= settings.company_name %></p>
+          <p>CUIT: <%= settings.company_tax_id || '—' %></p>
+        </div>
+        <div class="text-center">
+          <p>Print Date: <%= h.formatDate(h.todayISO()) %></p>
+        </div>
+        <div class="text-right">
+          <p>CAI: <span class="font-mono"><%= delivery.cai_number || '—' %></span></p>
+          <p>CAI expiry: <%= delivery.cai_expiry_date ? h.formatDate(delivery.cai_expiry_date) : '—' %></p>
+        </div>
+      </div>
     </div>
   </div>
+  <% }) %>
 </body>
 </html>

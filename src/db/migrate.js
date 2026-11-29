@@ -271,6 +271,7 @@ async function upgradeSchema(conn, dbName) {
   await addColumn(conn, dbName, 'deliveries', 'cai_authorization_id', 'INT UNSIGNED NULL AFTER packing_slip_no');
   await addColumn(conn, dbName, 'deliveries', 'cai_number', 'VARCHAR(60) NULL AFTER cai_authorization_id');
   await addColumn(conn, dbName, 'deliveries', 'cot', 'VARCHAR(80) NULL AFTER cai_number');
+  await addColumn(conn, dbName, 'cai_authorizations', 'expiry_date', 'DATE NULL AFTER status');
   await addIndex(conn, dbName, 'deliveries', 'uq_deliveries_packing_slip', 'UNIQUE KEY `uq_deliveries_packing_slip` (`packing_slip_no`)');
   await addIndex(conn, dbName, 'deliveries', 'idx_deliveries_cai', 'KEY `idx_deliveries_cai` (`cai_authorization_id`)');
   await addConstraint(conn, dbName, 'deliveries', 'fk_deliveries_cai',

@@ -738,6 +738,8 @@ const ES = {
   'There is no active CAI authorization with available packing slips. Add one or activate an existing authorization before creating deliveries.':
     'No hay una autorización CAI activa con remitos disponibles. Agregá una o activá una autorización existente antes de crear entregas.',
   'CAI number': 'Número de CAI',
+  'Date printed in the packing slip footer as the CAI expiry date.':
+    'Fecha que se imprime al pie del remito como vencimiento del CAI.',
   'Authorized range': 'Rango autorizado',
   'Next number': 'Próximo número',
   'Issued': 'Emitidos',

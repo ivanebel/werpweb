@@ -30,6 +30,7 @@ function caiFormValues(body = {}) {
     range_start: String(body.range_start || '').trim(),
     range_end: String(body.range_end || '').trim(),
     status: ['active', 'cancelled'].includes(body.status) ? body.status : 'active',
+    expiry_date: String(body.expiry_date || '').trim(),
     notes: String(body.notes || '').trim(),
   };
 }
@@ -54,6 +55,16 @@ async function validateCai(input, existing = null) {
   }
   if (Number.isInteger(start) && Number.isInteger(end) && start > end) {
     errors.range_end = 'Range end must be greater than or equal to the start.';
+  }
+  if (input.expiry_date) {
+    const expiry = new Date(`${input.expiry_date}T00:00:00Z`);
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(input.expiry_date)
+      || Number.isNaN(expiry.getTime())
+      || expiry.toISOString().slice(0, 10) !== input.expiry_date
+    ) {
+      errors.expiry_date = 'Enter a valid expiry date.';
+    }
   }
   if (!errors.cai_number) {
     const duplicate = await one(
@@ -166,17 +177,20 @@ async function loadDelivery(id) {
             COALESCE(c.state, s.state) AS customer_state,
             COALESCE(c.postal_code, s.postal_code) AS customer_postal,
             COALESCE(c.country, s.country) AS customer_country,
+            COALESCE(c.tax_id, s.tax_id) AS customer_tax_id,
             so.order_no, so.customer_order_no, so.docking_station, so.reception_at,
             cw.id AS warehouse_id, cw.name AS warehouse_name, cw.code AS warehouse_code,
             cw.contact_name AS warehouse_contact, cw.phone AS warehouse_phone,
             cw.address_line1 AS warehouse_address, cw.address_line2 AS warehouse_address2,
             cw.city AS warehouse_city, cw.state AS warehouse_state,
-            cw.postal_code AS warehouse_postal, cw.country AS warehouse_country
+            cw.postal_code AS warehouse_postal, cw.country AS warehouse_country,
+            ca.expiry_date AS cai_expiry_date
        FROM deliveries d
        LEFT JOIN customers c ON c.id = d.customer_id
        LEFT JOIN suppliers s ON s.id = d.supplier_id
        LEFT JOIN sales_orders so ON so.id = d.sales_order_id
        LEFT JOIN customer_warehouses cw ON cw.id = so.customer_warehouse_id
+       LEFT JOIN cai_authorizations ca ON ca.id = d.cai_authorization_id
       WHERE d.id = ? LIMIT 1`,
     [id],
   );
@@ -957,7 +971,7 @@ router.get('/cai/new', requireRole('admin'), (req, res) => {
     mode: 'create',
     action: `${basePath}/cai`,
     cai: null,
-    row: { cai_number: '', prefix: '00001', range_start: '', range_end: '', status: 'active', notes: '' },
+    row: { cai_number: '', prefix: '00001', range_start: '', range_end: '', status: 'active', expiry_date: '', notes: '' },
     errors: {},
     used: 0,
     remaining: null,
@@ -993,9 +1007,9 @@ router.post('/cai', requireRole('admin'), async (req, res, next) => {
     const end = Number.parseInt(input.range_end, 10);
     await getPool().query(
       `INSERT INTO cai_authorizations
-         (cai_number, prefix, range_start, range_end, next_number, status, notes, created_by)
-       VALUES (?, ?, ?, ?, ?, 'active', ?, ?)`,
-      [input.cai_number, input.prefix, start, end, start, input.notes || null, req.session.user.id],
+         (cai_number, prefix, range_start, range_end, next_number, status, expiry_date, notes, created_by)
+       VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)`,
+      [input.cai_number, input.prefix, start, end, start, input.expiry_date || null, input.notes || null, req.session.user.id],
     );
     req.flash('success', 'CAI authorization created.');
     res.redirect(`${basePath}/cai`);
@@ -1133,9 +1147,9 @@ router.post('/cai/:id(\\d+)', requireRole('admin'), async (req, res, next) => {
     const status = caiStatusFor(input, nextNumber);
     await getPool().query(
       `UPDATE cai_authorizations
-          SET cai_number = ?, prefix = ?, range_start = ?, range_end = ?, next_number = ?, status = ?, notes = ?
+          SET cai_number = ?, prefix = ?, range_start = ?, range_end = ?, next_number = ?, status = ?, expiry_date = ?, notes = ?
         WHERE id = ?`,
-      [input.cai_number, input.prefix, start, end, nextNumber, status, input.notes || null, existing.id],
+      [input.cai_number, input.prefix, start, end, nextNumber, status, input.expiry_date || null, input.notes || null, existing.id],
     );
     req.flash('success', 'CAI authorization updated.');
     res.redirect(`${basePath}/cai`);
@@ -1757,12 +1771,15 @@ router.get('/:id(\\d+)/pallet-slips', async (req, res, next) => {
     const settings = await require('../lib/settings').getSettings();
     const copiesPerPallet = 2;
 
-    const totals = items.reduce((sum, item) => ({
-      pallets: sum.pallets + Number(item.slip_pallets || 0),
-      boxes: sum.boxes + Number(item.slip_boxes || 0),
-      units: sum.units + Number(item.slip_units ?? item.quantity ?? 0),
-      weight: sum.weight + Number(item.slip_weight_kg || 0),
-    }), { pallets: 0, boxes: 0, units: 0, weight: 0 });
+    const packingForItem = (item) => {
+      const defaults = packingDefaults(item.quantity, item);
+      return {
+        pallets: Number(item.slip_pallets ?? defaults.pallets) || 0,
+        boxes: Number(item.slip_boxes ?? defaults.boxes) || 0,
+        units: Number(item.slip_units ?? defaults.units) || 0,
+        weight: Number(item.slip_weight_kg ?? defaults.weight) || 0,
+      };
+    };
 
     const barcodeCache = new Map();
     const resolveBarcodes = (item) => {
@@ -1817,19 +1834,28 @@ router.get('/:id(\\d+)/pallet-slips', async (req, res, next) => {
       const fallback = lotDefaults.get(String(item.product_id));
       const lotNumber = item.lot_number || (fallback ? fallback.lot_number : null);
       const expiryDate = dateOnly(item.expiry_date) || (fallback ? fallback.expiry_date : null);
-      const palletCount = Math.max(1, Math.ceil(Number(item.slip_pallets) || 0));
+      const packing = packingForItem(item);
+      const palletCount = Math.max(1, Math.ceil(packing.pallets - 1e-6));
+      const fullPallets = Math.max(0, Math.floor(packing.pallets + 1e-6));
+      const partialPallet = Math.max(0, packing.pallets - fullPallets);
       const barcodes = resolveBarcodes(item);
 
       for (let pallet = 1; pallet <= palletCount; pallet += 1) {
+        const share = packing.pallets > 0
+          ? (pallet <= fullPallets || partialPallet < 1e-6 ? 1 : partialPallet) / packing.pallets
+          : 1;
+        const units = round3(packing.units * share);
+        const boxes = round3(packing.boxes * share);
+        const weight = round3(packing.weight * share);
         const qrLines = [
           `${item.brand_name ? `${item.brand_name} - ` : ''}${item.name}`,
           `${req.t('Code')}: ${item.customer_code || item.sku || '—'}`,
           `EAN: ${barcodes.ean13 || '—'}`,
           `${req.t(delivery.supplier_id ? 'Supplier' : 'Customer')}: ${delivery.customer_name}`,
           `${req.t('Customer order no.')}: ${delivery.customer_order_no || '—'}`,
-          `${req.t('Units')}: ${round3(totals.units)}`,
-          `${req.t('Boxes')}: ${round3(totals.boxes)}`,
-          `${req.t('Weight (kg)')}: ${Number(totals.weight || 0).toFixed(2)}`,
+          `${req.t('Units')}: ${round3(units)}`,
+          `${req.t('Boxes')}: ${round3(boxes)}`,
+          `${req.t('Weight (kg)')}: ${Number(weight || 0).toFixed(2)}`,
           `${req.t('Lot')}: ${lotNumber || '—'}`,
           `${req.t('Expiry')}: ${expiryDate ? expiryDate.split('-').reverse().join('/') : '—'}`,
           `${delivery.packing_slip_no ? req.t('Packing slip') : req.t('Delivery')}: ${delivery.packing_slip_no || delivery.delivery_no}`,
@@ -1844,6 +1870,9 @@ router.get('/:id(\\d+)/pallet-slips', async (req, res, next) => {
             palletCount,
             copyNo: copy,
             copyCount: copiesPerPallet,
+            units,
+            boxes,
+            weight,
             lotNumber,
             expiryDate,
             ean13: barcodes.ean13,
@@ -1861,7 +1890,6 @@ router.get('/:id(\\d+)/pallet-slips', async (req, res, next) => {
       title: req.t('Pallet slips {number}', { number: delivery.packing_slip_no || delivery.delivery_no }),
       delivery,
       slips,
-      totals,
       settings,
     });
   } catch (err) {

@@ -281,15 +281,15 @@
           </div>
           <div class="field">
             <div class="field-label"><%= t('Units') %></div>
-            <div class="field-value"><%= h.formatQty(totals.units) %></div>
+            <div class="field-value"><%= h.formatQty(slip.units) %></div>
           </div>
           <div class="field">
             <div class="field-label"><%= t('Boxes') %></div>
-            <div class="field-value"><%= h.formatQty(totals.boxes) %></div>
+            <div class="field-value"><%= h.formatQty(slip.boxes) %></div>
           </div>
           <div class="field">
             <div class="field-label"><%= t('Weight') %></div>
-            <div class="field-value"><%= Number(totals.weight || 0).toFixed(2) %> KG</div>
+            <div class="field-value"><%= Number(slip.weight || 0).toFixed(2) %> KG</div>
           </div>
           <div class="field">
             <div class="field-label"><%= t('Lot') %></div>

@@ -132,7 +132,7 @@
                   </td>
                   <td class="table-td">
                     <p class="font-mono text-xs text-gray-700 dark:text-gray-300"><%= cai.rangeStartLabel %> — <%= cai.rangeEndLabel %></p>
-                    <p class="mt-0.5 text-xs text-gray-400"><%= t('Prefix') %> <span class="font-mono"><%= cai.prefix %></span> · <%= h.pluralize(cai.range_end - cai.range_start + 1, 'slip') %></p>
+                    <p class="mt-0.5 text-xs text-gray-400"><%= t('Prefix') %> <span class="font-mono"><%= cai.prefix %></span> · <%= h.pluralize(cai.range_end - cai.range_start + 1, 'slip') %><% if (cai.expiry_date) { %> · <%= t('Expires') %> <%= h.formatDate(cai.expiry_date) %><% } %></p>
                   </td>
                   <td class="table-td font-mono text-xs text-gray-600 dark:text-gray-400"><%= cai.nextSlipLabel || '—' %></td>
                   <td class="table-td text-right font-medium"><%= h.formatNumber(cai.used, 0) %></td>
