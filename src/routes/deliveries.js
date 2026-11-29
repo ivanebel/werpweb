@@ -1902,7 +1902,8 @@ router.get('/:id(\\d+)/print', async (req, res, next) => {
       req.flash('error', 'This delivery does not have a packing slip number. Assign one before printing.');
       return res.redirect(`${basePath}/${delivery.id}`);
     }
-    const items = await loadDeliveryItems(delivery, false);
+    const items = (await loadDeliveryItems(delivery, false))
+      .filter((item) => Number(item.quantity || 0) > 0);
     const settings = await require('../lib/settings').getSettings();
     res.render('deliveries/print', {
       layout: false,
