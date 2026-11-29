@@ -5,7 +5,7 @@
   <main class="flex-1 p-4 md:p-6">
     <div class="mx-auto max-w-[1600px]">
       <%
-        const rangeLabel = `${h.formatDate(range.from)} – ${h.formatDate(range.to)}`;
+        const rangeLabel = `${h.formatDateTime(range.from)} – ${h.formatDateTime(range.to)}`;
         const paymentLabel = (value) => t(h.humanize(value));
       %>
 
@@ -36,11 +36,11 @@
         <div class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-12">
           <div class="xl:col-span-2">
             <label for="from" class="form-label"><%= t('From') %></label>
-            <input id="from" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}" placeholder="dd/mm/yyyy" maxlength="10" name="from" value="<%= h.dateInput(range.from) %>" class="form-input">
+            <input id="from" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{1,2}/[0-9]{1,2}/[0-9]{4} [0-9]{2}:[0-9]{2}" placeholder="dd/mm/yyyy HH:mm" maxlength="16" name="from" value="<%= h.dateTimeInput(range.from) %>" class="form-input">
           </div>
           <div class="xl:col-span-2">
             <label for="to" class="form-label"><%= t('To') %></label>
-            <input id="to" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}" placeholder="dd/mm/yyyy" maxlength="10" name="to" value="<%= h.dateInput(range.to) %>" class="form-input">
+            <input id="to" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{1,2}/[0-9]{1,2}/[0-9]{4} [0-9]{2}:[0-9]{2}" placeholder="dd/mm/yyyy HH:mm" maxlength="16" name="to" value="<%= h.dateTimeInput(range.to) %>" class="form-input">
           </div>
           <div class="xl:col-span-3">
             <label for="pos" class="form-label"><%= t('Point of sale') %></label>
@@ -105,7 +105,7 @@
               <tr>
                 <th class="table-th"><%= t('Ticket') %></th>
                 <th class="table-th hidden xl:table-cell"><%= t('Point of sale') %></th>
-                <th class="table-th"><%= t('Date') %></th>
+                <th class="table-th"><%= t('Date & time') %></th>
                 <th class="table-th"><%= t('Type') %></th>
                 <th class="table-th hidden 2xl:table-cell"><%= t('Customer') %></th>
                 <th class="table-th hidden xl:table-cell"><%= t('Payment') %></th>
@@ -127,7 +127,7 @@
                     <p class="font-medium text-gray-800 dark:text-gray-200"><%= sale.pos_name %></p>
                     <p class="mt-0.5 text-xs text-gray-400"><%= sale.pos_code %></p>
                   </td>
-                  <td class="table-td whitespace-nowrap text-gray-500 dark:text-gray-400"><%= h.formatDate(sale.sale_date) %></td>
+                  <td class="table-td whitespace-nowrap text-gray-500 dark:text-gray-400"><%= h.formatDateTime(sale.sale_date) %></td>
                   <td class="table-td whitespace-nowrap"><span class="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-700 dark:bg-brand-500/15 dark:text-brand-300"><%= t(sale.ticket_type) %></span></td>
                   <td class="table-td hidden text-gray-500 dark:text-gray-400 2xl:table-cell"><%= sale.customer_name || t('Walk-in customer') %></td>
                   <td class="table-td hidden text-gray-500 dark:text-gray-400 xl:table-cell"><%= paymentLabel(sale.payment_method) %></td>

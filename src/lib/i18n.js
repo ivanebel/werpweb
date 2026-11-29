@@ -103,6 +103,7 @@ const ES = {
   'Total': 'Total',
   'Amount': 'Importe',
   'Date': 'Fecha',
+  'Date & time': 'Fecha y hora',
   'Qty': 'Cant.',
   'Quantity': 'Cantidad',
   'Unit': 'Unidad',

@@ -98,6 +98,55 @@ function resolveRange(source = {}) {
   };
 }
 
+function resolveSalesRange(source = {}) {
+  const now = new Date();
+  now.setUTCHours(0, 0, 0, 0);
+  const today = iso(now);
+
+  const parseMoment = (value, endOfDay) => {
+    const raw = String(value || '').trim();
+    if (!raw) return null;
+    const parts = raw.split(/[ T]/);
+    if (parts.length > 2) return null;
+    const date = parseDate(parts[0]);
+    if (!date) return null;
+    let hours = endOfDay ? 23 : 0;
+    let minutes = endOfDay ? 59 : 0;
+    let seconds = endOfDay ? 59 : 0;
+    if (parts[1]) {
+      const match = parts[1].match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+      if (!match) return null;
+      hours = Number(match[1]);
+      minutes = Number(match[2]);
+      seconds = match[3] !== undefined ? Number(match[3]) : (endOfDay ? 59 : 0);
+      if (hours > 23 || minutes > 59 || seconds > 59) return null;
+    }
+    const time = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    return { date, value: `${date} ${time}` };
+  };
+
+  let to = parseMoment(source.to, true) || parseMoment(today, true);
+  let from = parseMoment(source.from, false);
+  if (!from) {
+    const start = new Date(`${to.date}T00:00:00Z`);
+    start.setUTCDate(start.getUTCDate() - 89);
+    from = parseMoment(iso(start), false);
+  }
+  if (from.value > to.value) {
+    const start = parseMoment(from.date, false);
+    const end = parseMoment(to.date, true);
+    from = start;
+    to = end;
+  }
+  return {
+    from: from.value,
+    to: to.value,
+    fromAt: from.value,
+    toAt: to.value,
+    defaulted: !parseMoment(source.from, false) && !parseMoment(source.to, true),
+  };
+}
+
 function saleScope(range, posId = null) {
   const where = ['s.sale_date >= ? AND s.sale_date < ?'];
   const params = [range.from, addDaysISO(range.to, 1)];
@@ -757,14 +806,14 @@ router.get('/performance', async (req, res, next) => {
 // --------------------------------------------------------------- sales index
 router.get('/sales', async (req, res, next) => {
   try {
-    const range = resolveRange(req.query);
+    const range = resolveSalesRange(req.query);
     const posId = parseId(req.query.pos);
     const ticketType = String(req.query.ticket_type || '').trim();
     const search = String(req.query.q || '').trim();
     const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
 
-    const where = ['s.sale_date >= ? AND s.sale_date < ?'];
-    const params = [range.from, addDaysISO(range.to, 1)];
+    const where = ['s.sale_date >= ? AND s.sale_date <= ?'];
+    const params = [range.fromAt, range.toAt];
     if (posId) {
       where.push('s.pos_id = ?');
       params.push(posId);
