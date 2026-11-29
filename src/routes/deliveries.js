@@ -1836,17 +1836,12 @@ router.get('/:id(\\d+)/pallet-slips', async (req, res, next) => {
       const expiryDate = dateOnly(item.expiry_date) || (fallback ? fallback.expiry_date : null);
       const packing = packingForItem(item);
       const palletCount = Math.max(1, Math.ceil(packing.pallets - 1e-6));
-      const fullPallets = Math.max(0, Math.floor(packing.pallets + 1e-6));
-      const partialPallet = Math.max(0, packing.pallets - fullPallets);
       const barcodes = resolveBarcodes(item);
 
       for (let pallet = 1; pallet <= palletCount; pallet += 1) {
-        const share = packing.pallets > 0
-          ? (pallet <= fullPallets || partialPallet < 1e-6 ? 1 : partialPallet) / packing.pallets
-          : 1;
-        const units = round3(packing.units * share);
-        const boxes = round3(packing.boxes * share);
-        const weight = round3(packing.weight * share);
+        const units = round3(packing.units);
+        const boxes = round3(packing.boxes);
+        const weight = round3(packing.weight);
         const qrLines = [
           `${item.brand_name ? `${item.brand_name} - ` : ''}${item.name}`,
           `${req.t('Code')}: ${item.customer_code || item.sku || '—'}`,
