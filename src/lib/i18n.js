@@ -1286,8 +1286,8 @@ const ES = {
   '{count} scale records posted to stock.':
     '{count} registros de balanza imputados al stock.',
   'Automatic stock update': 'Actualización automática de stock',
-  'Each new in-range scale record adds its real weight to the linked product stock. Historical records are not backfilled.':
-    'Cada registro nuevo dentro de rango suma su peso real al stock del producto vinculado. Los registros históricos no se imputan retroactivamente.',
+  'Each new in-range weighing adds kilograms for products sold by weight and one unit otherwise. Historical records are not backfilled.':
+    'Cada pesada nueva dentro de rango suma kilogramos para los productos que se venden al peso y una unidad en los demás casos. Los registros históricos no se imputan retroactivamente.',
   'If production orders already add finished goods to stock, enabling this will double-count.':
     'Si las órdenes de producción ya suman el producto terminado al stock, habilitar esto lo duplicaría.',
   'Enable automatic stock update': 'Habilitar actualización automática de stock',
@@ -1302,8 +1302,8 @@ const ES = {
   'Quantity added': 'Cantidad agregada',
   'Posted at': 'Imputado el',
   'Post to stock': 'Imputar al stock',
-  'Posting uses the real weight and converts it to the product stock unit.':
-    'La imputación usa el peso real y lo convierte a la unidad de stock del producto.',
+  'Products sold by weight add kilograms. Products sold by unit add one unit per weighing.':
+    'Los productos que se venden al peso suman kilogramos. Los productos que se venden por unidad suman una unidad por pesada.',
   'Link a product before posting this record.':
     'Vinculá un producto antes de imputar este registro.',
   'Only in-range records are posted to stock.':

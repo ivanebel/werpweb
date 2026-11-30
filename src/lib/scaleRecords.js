@@ -1,9 +1,28 @@
 'use strict';
 
 const { getPool } = require('../db');
-const { filmStockUnits, postStockMovement } = require('./productionStock');
+const { postStockMovement } = require('./productionStock');
 
 const round4 = (value) => Math.round((Number(value) + Number.EPSILON) * 10000) / 10000;
+
+const KG_UNITS = new Set(['kg', 'kgs', 'kilogram', 'kilograms', 'kilo', 'kilos']);
+const GRAM_UNITS = new Set(['g', 'gr', 'grs', 'gram', 'grams', 'gramo', 'gramos']);
+
+/**
+ * Quantity to add to stock for one scale record.
+ *
+ * Products sold by weight are stocked in kilograms, so the real weight is used
+ * directly. Products sold by unit are stocked in pieces (or packs); every
+ * label printed by the scale corresponds to one selling unit, so the record
+ * adds exactly one unit regardless of small weight variations.
+ */
+function scaleStockQuantity(product, weightKg) {
+  const unit = String(product && product.unit || '').trim().toLowerCase();
+  const weight = Math.max(0, Number(weightKg) || 0);
+  if (GRAM_UNITS.has(unit)) return round4(weight * 1000);
+  if (KG_UNITS.has(unit) || Number(product && product.sold_by_weight) === 1) return round4(weight);
+  return 1;
+}
 
 function dateValue(value) {
   if (!value) return null;
@@ -155,7 +174,7 @@ async function postScaleRecordStock(recordId, { db = getPool(), userId = null } 
       await conn.rollback();
       return { posted: false, reason: 'not-tracked' };
     }
-    const quantity = round4(filmStockUnits(product, weight));
+    const quantity = scaleStockQuantity(product, weight);
     if (quantity <= 0) {
       await conn.rollback();
       return { posted: false, reason: 'zero-weight' };
@@ -324,6 +343,7 @@ module.exports = {
   resolveProductMap,
   flagDuplicateLabels,
   relinkProducts,
+  scaleStockQuantity,
   postScaleRecordStock,
   importLegacyRows,
 };

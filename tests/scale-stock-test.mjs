@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const db = require('../src/db');
-const { postScaleRecordStock, importLegacyRows } = require('../src/lib/scaleRecords.js');
+const { postScaleRecordStock, importLegacyRows, scaleStockQuantity } = require('../src/lib/scaleRecords.js');
 
 const suffix = `${Date.now()}`.slice(-8);
 const legacyBase = 910000000 + Number(suffix);
@@ -17,14 +17,14 @@ const skus = [];
 const productIds = [];
 const legacyIds = [];
 
-async function createProduct({ name, unit, weightKg = 0, oldId }) {
+async function createProduct({ name, unit, weightKg = 0, oldId, soldByWeight = unit === 'kg' ? 1 : 0 }) {
   const sku = `TST-SCALE-${suffix}-${skus.length + 1}`;
   skus.push(sku);
   const result = await db.query(
     `INSERT INTO products
        (sku, old_id, name, type, unit, weight_kg, track_stock, stock_qty, sold_by_weight)
      VALUES (?, ?, ?, 'finished_good', ?, ?, 1, 0, ?)`,
-    [sku, oldId, name, unit, weightKg, unit === 'kg' ? 1 : 0],
+    [sku, oldId, name, unit, weightKg, soldByWeight],
   );
   productIds.push(result.insertId);
   return result.insertId;
@@ -65,7 +65,16 @@ async function cleanup() {
 
   const kgProduct = await createProduct({ name: 'Scale test kg', unit: 'kg', oldId: legacyBase });
   const pcsProduct = await createProduct({ name: 'Scale test pcs', unit: 'pcs', weightKg: 0.5 });
+  const fixedWeightProduct = await createProduct({ name: 'Scale test fixed 180g', unit: 'pcs', weightKg: 0.18 });
+  const kgUnitProduct = await createProduct({ name: 'Scale test kg by unit field', unit: 'kg', soldByWeight: 0 });
   const importProduct = await createProduct({ name: 'Scale test import', unit: 'kg', oldId: legacyBase + 1 });
+
+  // Pure conversion checks.
+  assert.equal(scaleStockQuantity({ unit: 'kg', sold_by_weight: 1 }, 2.3456), 2.3456);
+  assert.equal(scaleStockQuantity({ unit: 'kg', sold_by_weight: 0 }, 1.85), 1.85);
+  assert.equal(scaleStockQuantity({ unit: 'pcs', sold_by_weight: 0, weight_kg: 0.18 }, 0.185), 1);
+  assert.equal(scaleStockQuantity({ unit: 'pcs', sold_by_weight: 0, weight_kg: 0 }, 2.5), 1);
+  assert.equal(scaleStockQuantity({ unit: 'g', sold_by_weight: 1 }, 0.5), 500);
 
   // In-range record adds its real weight and creates one movement.
   const first = await createRecord({ productId: kgProduct, label: `LBL-${suffix}-A`, weight: 2.5 });
@@ -111,12 +120,26 @@ async function cleanup() {
   assert.equal((await postScaleRecordStock(unmatched)).reason, 'unmatched');
   assert.equal(await stockOf(kgProduct), 2.5);
 
-  // Piece-stocked products convert kilograms through weight_kg.
+  // Unit-based products add one selling unit per weighing, regardless of the
+  // exact weight or the configured weight per unit.
   const pieces = await createRecord({ productId: pcsProduct, label: `LBL-${suffix}-F`, weight: 2 });
   const pieceResult = await postScaleRecordStock(pieces);
   assert.equal(pieceResult.posted, true);
-  assert.equal(pieceResult.quantity, 4);
-  assert.equal(await stockOf(pcsProduct), 4);
+  assert.equal(pieceResult.quantity, 1);
+  assert.equal(await stockOf(pcsProduct), 1);
+
+  const fixed = await createRecord({ productId: fixedWeightProduct, label: `LBL-${suffix}-G`, weight: 0.185 });
+  const fixedResult = await postScaleRecordStock(fixed);
+  assert.equal(fixedResult.posted, true);
+  assert.equal(fixedResult.quantity, 1);
+  assert.equal(await stockOf(fixedWeightProduct), 1);
+
+  // A kg unit is enough to treat the record as weight-based.
+  const kgUnit = await createRecord({ productId: kgUnitProduct, label: `LBL-${suffix}-H`, weight: 1.85 });
+  const kgUnitResult = await postScaleRecordStock(kgUnit);
+  assert.equal(kgUnitResult.posted, true);
+  assert.equal(kgUnitResult.quantity, 1.85);
+  assert.equal(await stockOf(kgUnitProduct), 1.85);
 
   // Automatic import posts only newly imported rows.
   const imported = await importLegacyRows(

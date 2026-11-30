@@ -38,7 +38,7 @@
                     <p class="text-sm font-semibold text-gray-800 dark:text-gray-200"><%= t('Automatic stock update') %></p>
                     <span class="badge <%= autoPostStock ? 'bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-500/15 dark:text-success-400' : 'bg-gray-100 text-gray-600 ring-gray-500/20 dark:bg-gray-800 dark:text-gray-300' %>"><%= autoPostStock ? t('Enabled') : t('Disabled') %></span>
                   </div>
-                  <p class="mt-1 max-w-2xl text-xs text-gray-500 dark:text-gray-400"><%= t('Each new in-range scale record adds its real weight to the linked product stock. Historical records are not backfilled.') %></p>
+                  <p class="mt-1 max-w-2xl text-xs text-gray-500 dark:text-gray-400"><%= t('Each new in-range weighing adds kilograms for products sold by weight and one unit otherwise. Historical records are not backfilled.') %></p>
                   <p class="mt-1 max-w-2xl text-xs text-warning-600 dark:text-warning-400"><%= t('If production orders already add finished goods to stock, enabling this will double-count.') %></p>
                 </div>
                 <% if (canManageScale) { %>

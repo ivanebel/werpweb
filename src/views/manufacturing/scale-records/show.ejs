@@ -137,7 +137,7 @@
                   <dd class="font-medium text-gray-800 dark:text-gray-200"><%= h.formatDateTime(row.stock_posted_at) %></dd>
                 </div>
               <% } else { %>
-                <p class="text-xs leading-relaxed text-gray-500 dark:text-gray-400"><%= t('Posting uses the real weight and converts it to the product stock unit.') %></p>
+                <p class="text-xs leading-relaxed text-gray-500 dark:text-gray-400"><%= t('Products sold by weight add kilograms. Products sold by unit add one unit per weighing.') %></p>
                 <% if (canManageScale && row.product_id && Number(row.in_range) === 1) { %>
                   <form method="POST" action="/manufacturing/scale-records/<%= row.id %>/post-stock">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
