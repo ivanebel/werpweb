@@ -8,6 +8,7 @@ const { requireRole } = require('../middleware/web');
 const { VAT_RATE_OPTIONS } = require('../lib/vatRates');
 const config = require('../config');
 const telegramLinks = require('../lib/telegram/links');
+const arca = require('../lib/arca');
 const {
   isEmailConfigured,
   fromEmail,
@@ -81,6 +82,40 @@ router.post('/settings', requireRole('admin', 'manager'), async (req, res, next)
       invoice_footer: String(req.body.invoice_footer || '').trim().slice(0, 500),
       fiscal_year_start: String(req.body.fiscal_year_start || '01-01').trim(),
     };
+    if (req.session.user.role === 'admin') {
+      values.arca_enabled = String(req.body.arca_enabled || '0') === '1' ? '1' : '0';
+      values.arca_environment = String(req.body.arca_environment || 'homologation') === 'production'
+        ? 'production'
+        : 'homologation';
+      values.arca_cuit = arca.digits(req.body.arca_cuit).slice(0, 20);
+      values.arca_point_of_sale = String(req.body.arca_point_of_sale || '').trim().slice(0, 10);
+      values.arca_homologation_cert_path = String(req.body.arca_homologation_cert_path || '').trim().slice(0, 500);
+      values.arca_homologation_key_path = String(req.body.arca_homologation_key_path || '').trim().slice(0, 500);
+      values.arca_production_cert_path = String(req.body.arca_production_cert_path || '').trim().slice(0, 500);
+      values.arca_production_key_path = String(req.body.arca_production_key_path || '').trim().slice(0, 500);
+      values.arca_currency = String(req.body.arca_currency || 'PES').trim().toUpperCase().slice(0, 3);
+      values.arca_exchange_rate = String(req.body.arca_exchange_rate || '1').trim();
+      if (values.arca_enabled === '1') {
+        if (!values.arca_cuit) errors.arca_cuit = req.t('Enter the ARCA CUIT.');
+        if (!Number.isInteger(Number(values.arca_point_of_sale)) || Number(values.arca_point_of_sale) < 1) {
+          errors.arca_point_of_sale = req.t('Enter a valid point of sale number.');
+        }
+        const certPath = values.arca_environment === 'production'
+          ? values.arca_production_cert_path
+          : values.arca_homologation_cert_path;
+        const keyPath = values.arca_environment === 'production'
+          ? values.arca_production_key_path
+          : values.arca_homologation_key_path;
+        if (!certPath) errors.arca_cert_path = req.t('Enter the certificate path for the selected environment.');
+        if (!keyPath) errors.arca_key_path = req.t('Enter the private key path for the selected environment.');
+      }
+      if (!['PES', 'DOL', 'EUR'].includes(values.arca_currency)) {
+        errors.arca_currency = req.t('Use PES, DOL or EUR.');
+      }
+      if (!Number.isFinite(Number(values.arca_exchange_rate)) || Number(values.arca_exchange_rate) <= 0) {
+        errors.arca_exchange_rate = req.t('Enter an exchange rate greater than zero.');
+      }
+    }
     if (!values.company_name) errors.company_name = req.t('Company name is required.');
     if (!/^[A-Z]{3}$/.test(values.currency)) {
       errors.currency = req.t('Use a 3-letter currency code, e.g. USD or EUR.');
@@ -104,6 +139,28 @@ router.post('/settings', requireRole('admin', 'manager'), async (req, res, next)
     res.redirect('/settings');
   } catch (err) {
     next(err);
+  }
+});
+
+router.post('/settings/arca/test', requireRole('admin'), async (req, res, next) => {
+  try {
+    const result = await arca.testConnection();
+    const pointLabel = result.points.some((point) => point.number === result.pointOfSale)
+      ? req.t('Point of sale {number} is available.', { number: result.pointOfSale })
+      : req.t('Point of sale {number} was not found in ARCA.', { number: result.pointOfSale });
+    req.flash(
+      'success',
+      req.t('ARCA connection successful: {environment}, CUIT {cuit}. {point} App server: {app}', {
+        environment: result.environment,
+        cuit: result.cuit,
+        point: pointLabel,
+        app: result.server || '—',
+      }),
+    );
+    return res.redirect('/settings');
+  } catch (error) {
+    req.flash('error', req.t('ARCA connection failed: {message}', { message: error.message || error }));
+    return res.redirect('/settings');
   }
 });
 

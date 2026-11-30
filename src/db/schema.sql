@@ -780,6 +780,40 @@ CREATE TABLE IF NOT EXISTS sales_invoice_items (
     REFERENCES vat_rates (code) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS arca_tokens (
+  environment ENUM('homologation','production') NOT NULL,
+  service     VARCHAR(20) NOT NULL,
+  cuit        VARCHAR(20) NOT NULL,
+  certificate_fingerprint CHAR(64) NOT NULL,
+  token       TEXT NOT NULL,
+  sign        TEXT NOT NULL,
+  expires_at  DATETIME NOT NULL,
+  updated_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (environment, service)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS arca_invoice_requests (
+  id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  invoice_id    INT UNSIGNED NOT NULL,
+  environment   VARCHAR(20) NOT NULL,
+  point_of_sale INT UNSIGNED NULL,
+  cbte_type     INT UNSIGNED NULL,
+  cbte_number   INT UNSIGNED NULL,
+  status        ENUM('success','rejected','error') NOT NULL DEFAULT 'error',
+  result        CHAR(1) NULL,
+  cae           VARCHAR(14) NULL,
+  cae_expiry_date DATE NULL,
+  request_xml   LONGTEXT NULL,
+  response_xml  LONGTEXT NULL,
+  error_text    TEXT NULL,
+  created_by    INT UNSIGNED NULL,
+  created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_arca_invoice_requests_invoice (invoice_id, id),
+  CONSTRAINT fk_arca_invoice_requests_invoice FOREIGN KEY (invoice_id)
+    REFERENCES sales_invoices (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS tax_levies (
   id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
   code               VARCHAR(20) NOT NULL,

@@ -32,6 +32,7 @@
     "test:standalone-packing-slip": "node tests/standalone-packing-slip-test.mjs",
     "test:purchase-stock": "node tests/purchase-invoice-stock-test.mjs",
     "test:arca-qr": "node tests/arca-qr-test.mjs",
+    "test:arca": "node tests/arca-cae-test.mjs",
     "test:telegram": "node tests/telegram-test.mjs"
   },
   "dependencies": {
@@ -43,10 +44,12 @@
     "express": "^4.21.2",
     "express-mysql-session": "^3.0.3",
     "express-session": "^1.18.1",
+    "fast-xml-parser": "^5.12.1",
     "jsqr": "^1.4.0",
     "method-override": "^3.0.0",
     "multer": "^2.5.0",
     "mysql2": "^3.12.0",
+    "node-forge": "^1.4.4",
     "nodemailer": "^7.0.13",
     "pdfjs-dist": "^6.4.299",
     "ssh2": "^1.16.0"

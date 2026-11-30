@@ -2754,6 +2754,30 @@ const ES = {
   'Format: 00000-00000000 (point of sale and document number). You can type 10-1450.':
     'Formato: 00000-00000000 (punto de venta y número de documento). Podés escribir 10-1450.',
 
+  // ------------------------------------------------------------ ARCA WSAA/WSFE
+  'Request CAE': 'Solicitar CAE',
+  'Request a CAE from ARCA for this invoice? The invoice number will be assigned by ARCA.':
+    '¿Solicitar un CAE a ARCA para esta factura? ARCA asignará el número de comprobante.',
+  'CAE approved: {cae}. Invoice number: {number}.':
+    'CAE aprobado: {cae}. Número de factura: {number}.',
+  'ARCA rejected the invoice: {message}': 'ARCA rechazó la factura: {message}',
+  'Review the ARCA observations and try again.': 'Revisá las observaciones de ARCA y volvé a intentar.',
+  'Could not obtain a CAE. The invoice remains as a draft. {message}':
+    'No se pudo obtener el CAE. La factura queda como borrador. {message}',
+  'Enter the ARCA CUIT.': 'Ingresá el CUIT de ARCA.',
+  'Enter a valid point of sale number.': 'Ingresá un número de punto de venta válido.',
+  'Enter the certificate path for the selected environment.':
+    'Ingresá la ruta del certificado para el entorno seleccionado.',
+  'Enter the private key path for the selected environment.':
+    'Ingresá la ruta de la clave privada para el entorno seleccionado.',
+  'Use PES, DOL or EUR.': 'Usá PES, DOL o EUR.',
+  'Enter an exchange rate greater than zero.': 'Ingresá un tipo de cambio mayor que cero.',
+  'Point of sale {number} is available.': 'El punto de venta {number} está disponible.',
+  'Point of sale {number} was not found in ARCA.': 'El punto de venta {number} no se encontró en ARCA.',
+  'ARCA connection successful: {environment}, CUIT {cuit}. {point} App server: {app}':
+    'Conexión con ARCA correcta: {environment}, CUIT {cuit}. {point} Servidor de aplicación: {app}',
+  'ARCA connection failed: {message}': 'Falló la conexión con ARCA: {message}',
+
   // --------------------------------------------------------------- pallet slips
   'Pallet slips': 'Etiquetas de pallet',
   'Pallet slips {number}': 'Etiquetas de pallet {number}',

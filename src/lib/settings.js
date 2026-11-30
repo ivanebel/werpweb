@@ -13,6 +13,16 @@ const DEFAULTS = {
   invoice_footer: '',
   fiscal_year_start: '01-01',
   date_format: 'MMM d, yyyy',
+  arca_enabled: '0',
+  arca_environment: 'homologation',
+  arca_cuit: '',
+  arca_point_of_sale: '9',
+  arca_homologation_cert_path: '',
+  arca_homologation_key_path: '',
+  arca_production_cert_path: '',
+  arca_production_key_path: '',
+  arca_currency: 'PES',
+  arca_exchange_rate: '1',
   // Outgoing email (SMTP). The password is kept in this table but is stripped
   // from res.locals.settings so it is never sent to a browser.
   smtp_host: '',

@@ -105,16 +105,87 @@
                   <p class="form-help">Printed at the bottom of invoices, orders and packing slips.</p>
                 </div>
               </div>
-              <% if (canEdit) { %>
-                <div class="flex flex-col-reverse justify-end gap-3 border-t border-gray-100 px-5 py-4 dark:border-gray-800 sm:flex-row md:px-6">
-                  <a href="/dashboard" class="btn btn-secondary">Cancel</a>
-                  <button type="submit" class="btn btn-primary">
-                    <%- include('/partials/icon', { name: 'check', className: 'h-4 w-4' }) %>
-                    Save settings
-                  </button>
-                </div>
-              <% } %>
             </div>
+
+            <% if (currentUser.role === 'admin') { %>
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h2 class="card-title">ARCA electronic invoicing</h2>
+                    <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">WSAA and WSFE configuration for electronic invoices.</p>
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 gap-5 p-5 md:grid-cols-2 md:p-6">
+                  <div class="md:col-span-2">
+                    <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+                      <input type="checkbox" name="arca_enabled" value="1" class="form-checkbox mt-0.5" <%= String(values.arca_enabled) === '1' ? 'checked' : '' %>>
+                      <span>
+                        <span class="block text-sm font-medium text-gray-800 dark:text-gray-200">Enable ARCA electronic invoicing</span>
+                        <span class="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">Only administrators can change this configuration.</span>
+                      </span>
+                    </label>
+                  </div>
+                  <div>
+                    <label for="arca_environment" class="form-label">Environment</label>
+                    <select id="arca_environment" name="arca_environment" class="form-select">
+                      <option value="homologation" <%= values.arca_environment !== 'production' ? 'selected' : '' %>>Homologation</option>
+                      <option value="production" <%= values.arca_environment === 'production' ? 'selected' : '' %>>Production</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="arca_cuit" class="form-label">ARCA CUIT</label>
+                    <input id="arca_cuit" name="arca_cuit" type="text" value="<%= values.arca_cuit || values.company_tax_id || '' %>" class="form-input <%= errors.arca_cuit ? 'form-input-error' : '' %>" maxlength="20" placeholder="30715071440">
+                    <% if (errors.arca_cuit) { %><p class="form-error"><%= errors.arca_cuit %></p><% } %>
+                    <p class="form-help">Use the CUIT of the certificate for the selected environment.</p>
+                  </div>
+                  <div>
+                    <label for="arca_point_of_sale" class="form-label">Point of sale</label>
+                    <input id="arca_point_of_sale" name="arca_point_of_sale" type="number" min="1" step="1" value="<%= values.arca_point_of_sale || '9' %>" class="form-input <%= errors.arca_point_of_sale ? 'form-input-error' : '' %>">
+                    <% if (errors.arca_point_of_sale) { %><p class="form-error"><%= errors.arca_point_of_sale %></p><% } %>
+                  </div>
+                  <div>
+                    <label for="arca_currency" class="form-label">ARCA currency</label>
+                    <select id="arca_currency" name="arca_currency" class="form-select <%= errors.arca_currency ? 'form-input-error' : '' %>">
+                      <option value="PES" <%= values.arca_currency === 'PES' ? 'selected' : '' %>>PES — Argentine peso</option>
+                      <option value="DOL" <%= values.arca_currency === 'DOL' ? 'selected' : '' %>>DOL — US dollar</option>
+                      <option value="EUR" <%= values.arca_currency === 'EUR' ? 'selected' : '' %>>EUR — Euro</option>
+                    </select>
+                    <% if (errors.arca_currency) { %><p class="form-error"><%= errors.arca_currency %></p><% } %>
+                  </div>
+                  <div>
+                    <label for="arca_exchange_rate" class="form-label">Exchange rate</label>
+                    <input id="arca_exchange_rate" name="arca_exchange_rate" type="number" min="0.000001" step="0.000001" value="<%= values.arca_exchange_rate || '1' %>" class="form-input <%= errors.arca_exchange_rate ? 'form-input-error' : '' %>">
+                    <% if (errors.arca_exchange_rate) { %><p class="form-error"><%= errors.arca_exchange_rate %></p><% } %>
+                    <p class="form-help">Use 1 for PES.</p>
+                  </div>
+                  <div class="md:col-span-2">
+                    <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-400">Homologation certificates</h3>
+                  </div>
+                  <div>
+                    <label for="arca_homologation_cert_path" class="form-label">Certificate path</label>
+                    <input id="arca_homologation_cert_path" name="arca_homologation_cert_path" type="text" value="<%= values.arca_homologation_cert_path || '' %>" class="form-input font-mono text-xs" placeholder="C:\path\certificado.crt">
+                    <% if (errors.arca_cert_path) { %><p class="form-error"><%= errors.arca_cert_path %></p><% } %>
+                  </div>
+                  <div>
+                    <label for="arca_homologation_key_path" class="form-label">Private key path</label>
+                    <input id="arca_homologation_key_path" name="arca_homologation_key_path" type="text" value="<%= values.arca_homologation_key_path || '' %>" class="form-input font-mono text-xs" placeholder="C:\path\privada.key">
+                    <% if (errors.arca_key_path) { %><p class="form-error"><%= errors.arca_key_path %></p><% } %>
+                  </div>
+                  <div class="md:col-span-2">
+                    <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-400">Production certificates</h3>
+                  </div>
+                  <div>
+                    <label for="arca_production_cert_path" class="form-label">Certificate path</label>
+                    <input id="arca_production_cert_path" name="arca_production_cert_path" type="text" value="<%= values.arca_production_cert_path || '' %>" class="form-input font-mono text-xs" placeholder="C:\path\certificado.crt">
+                  </div>
+                  <div>
+                    <label for="arca_production_key_path" class="form-label">Private key path</label>
+                    <input id="arca_production_key_path" name="arca_production_key_path" type="text" value="<%= values.arca_production_key_path || '' %>" class="form-input font-mono text-xs" placeholder="C:\path\privada.key">
+                  </div>
+                </div>
+              </div>
+            <% } %>
+
           </div>
 
           <div class="space-y-5">
@@ -157,7 +228,28 @@
             </div>
           </div>
         </div>
+
+        <% if (canEdit) { %>
+          <div class="mt-5 flex flex-col-reverse justify-end gap-3">
+            <a href="/dashboard" class="btn btn-secondary">Cancel</a>
+            <button type="submit" class="btn btn-primary">
+              <%- include('/partials/icon', { name: 'check', className: 'h-4 w-4' }) %>
+              Save settings
+            </button>
+          </div>
+        <% } %>
       </form>
+
+      <% if (currentUser.role === 'admin') { %>
+        <form method="POST" action="/settings/arca/test" class="mt-5 flex flex-col items-start justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900 sm:flex-row sm:items-center">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div>
+            <p class="text-sm font-medium text-gray-800 dark:text-gray-200">ARCA connection test</p>
+            <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">Save the ARCA settings first, then test WSAA login and WSFE access.</p>
+          </div>
+          <button type="submit" class="btn btn-secondary btn-sm">Test ARCA connection</button>
+        </form>
+      <% } %>
     </div>
   </main>
   <%- include('/layouts/footer') %>

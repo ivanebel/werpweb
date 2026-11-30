@@ -5,6 +5,8 @@ const { getPool, query, one, withTransaction } = require('../db');
 const { nextNumber } = require('../lib/sequences');
 const { pagination, toNumber, todayISO, addDaysISO, formatMoney } = require('../lib/helpers');
 const { translator } = require('../lib/i18n');
+const { requireRole } = require('../middleware/web');
+const arca = require('../lib/arca');
 const {
   normalizeInvoiceNumber,
   getFiscalType,
@@ -1723,7 +1725,36 @@ function makeDocumentRouter(config) {
     }
   });
 
+  if (config.kind === 'sales_invoice') {
+    router.post('/:id(\\d+)/request-cae', requireRole('admin', 'manager'), async (req, res, next) => {
+      try {
+        const row = await findDoc(config, req.params.id);
+        if (!row) {
+          return next(Object.assign(new Error(req.t('{item} not found.', { item: req.t(config.singular) })), { status: 404 }));
+        }
+        const result = await arca.requestInvoiceCae(row.id, req.session.user.id);
+        if (result.approved) {
+          req.flash('success', req.t('CAE approved: {cae}. Invoice number: {number}.', {
+            cae: result.cae,
+            number: result.invoiceNo,
+          }));
+        } else {
+          req.flash('error', req.t('ARCA rejected the invoice: {message}', {
+            message: result.error || req.t('Review the ARCA observations and try again.'),
+          }));
+        }
+        return res.redirect(`${basePath}/${row.id}`);
+      } catch (error) {
+        req.flash('error', req.t('Could not obtain a CAE. The invoice remains as a draft. {message}', {
+          message: error.message || error,
+        }));
+        return res.redirect(`${basePath}/${req.params.id}`);
+      }
+    });
+  }
+
   // ---------------------------------------------------------------- edit
+
   router.get('/:id(\\d+)/edit', async (req, res, next) => {
     try {
       const lc = localizeDocConfig(config, req.locale);

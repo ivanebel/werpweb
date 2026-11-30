@@ -72,6 +72,15 @@
               <%= t('Import ARCA PDF') %>
             </a>
           <% } %>
+          <% if (isSalesInvoice && row.status === 'draft' && !row.cae && [1, 6, 11].includes(Number(row.document_type_code)) && String(settings.arca_enabled) === '1' && currentUser && ['admin', 'manager'].includes(currentUser.role)) { %>
+            <form method="POST" action="/sales/<%= row.id %>/request-cae" class="inline" data-confirm="<%= t('Request a CAE from ARCA for this invoice? The invoice number will be assigned by ARCA.') %>">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button type="submit" class="btn btn-primary btn-sm">
+                <%- include('/partials/icon', { name: 'shield', className: 'h-4 w-4' }) %>
+                <%= t('Request CAE') %>
+              </button>
+            </form>
+          <% } %>
           <% actions.forEach(a => { %>
             <% if (a.href) { %>
               <a href="<%= a.href %>" class="btn <%= toneClass[a.tone] || 'btn-secondary' %> btn-sm"><%= a.label %></a>

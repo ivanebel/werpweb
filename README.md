@@ -31,7 +31,7 @@ Built with **Node.js + Express**, **EJS** server-rendered views, **MySQL 8** and
 - **Telegram bot (read-only)** - link an ERP account from **My profile**, then query active production orders, order details, material shortages, product stock and product prices from Telegram with Spanish commands. The bot is internal-only, read-only, uses long polling (no public webhook required) and does not expose financial reports or customer data.
 - **Search** across customers, suppliers, products, orders, invoices and POS tickets.
 - **Auth and roles** — session login, CSRF protection, flash messages and `admin` / `manager` / `staff` permissions.
-- **Settings** — company profile, currency, default tax rate, document footer, SMTP/email settings and user management.
+- **Settings** - company profile, currency, default tax rate, document footer, SMTP/email settings, ARCA WSAA/WSFE credentials (administrators only) and user management.
 - **Dark mode**, responsive sidebar and mobile layout.
 
 ---
@@ -374,10 +374,19 @@ npm run test:telegram
 
 1. When creating or editing a sales or purchase invoice, enter the invoice number as `point of sale-document`, for example `10-1450`. It is normalized and stored as `00010-00001450`. Existing historical numbers are preserved until you choose to renumber them.
 2. Choose a **Fiscal document type** from the active ARCA types imported from `TABLACOMPROBANTES.xlsx`. The code is stored with the invoice; inactive types are hidden from new documents. Use **999 — DOCUMENTO NO FISCAL** for internal sales or purchase records that have no actual fiscal document; no CAE is required for that type.
-3. Sales invoices have **CAE number** and **CAE expiry date** fields. The CAE is optional until the ARCA connection is implemented, but when present it must contain exactly 14 digits. A **CAE pending** badge is shown when it is missing.
+3. Sales invoices have **CAE number** and **CAE expiry date** fields. A **CAE pending** badge is shown when it is missing. Once ARCA is configured, a draft invoice can request an official CAE and the CAE fields are filled automatically.
 4. The collapsible **MiPyME credit invoice options** section at the bottom of the sales-invoice form stores the CBU, transfer option (`ADC`/`SCA`) and payment expiry date used by certain FCE document types.
 5. Sales invoices can link one or more **packing slips (remitos)** from the selected customer. Purchase invoices store an optional supplier remito number.
 6. Credit and debit notes can link one or more regular invoices for the same party. The related invoices/notes appear on the detail and print pages.
+
+### Electronic invoicing with ARCA (WSAA + WSFE)
+
+1. Sign in as an administrator and open **Company settings → ARCA electronic invoicing**. Choose the environment (homologation or production), the CUIT that matches the certificate, the point of sale, the currency and the certificate/private-key file paths for each environment.
+2. Use **Test ARCA connection** after saving. It logs in to WSAA, calls WSFE `FEDummy`, reuses a cached access ticket when possible and lists the ARCA points of sale to confirm the configured one.
+3. Access tickets (token and sign) are stored in `arca_tokens` and reused until they expire, because WSAA rejects a new login while a valid ticket exists for the same certificate.
+4. Open a draft sales invoice with an active electronic fiscal type (Factura A, B or C), then click **Request CAE**. The app asks ARCA for the last authorized number, requests the next CAE, overwrites the invoice number with the ARCA-assigned `point of sale-number`, stores the CAE and expiry date and marks the invoice as sent.
+5. Every attempt is stored in `arca_invoice_requests` with the request, response and error text. If ARCA, the network or the web service fails, the invoice stays as a draft and can be saved and retried later.
+6. ARCA-assigned numbering is authoritative. Local invoice numbers are only provisional for drafts; do not reuse a number that ARCA has already assigned.
 
 ### Importing ARCA sales invoices from the QR
 
