@@ -3898,6 +3898,24 @@ const ES = {
   'Levies recorded on purchase invoices in this period. They are treated as prepaid taxes.':
     'Percepciones registradas en facturas de compra del período. Se tratan como impuestos pagados por adelantado.',
   'Total purchase levies': 'Total de percepciones de compra',
+  'IIBB levies classified as other': 'Percepciones de IIBB clasificadas como otras',
+  '{count} purchase levies are marked as Other but their name identifies them as IIBB. They are included in IIBB; set their tax affected to IIBB and choose the jurisdiction.':
+    '{count} percepciones de compra están marcadas como Otras pero su nombre indica IIBB. Se incluyen en IIBB; configurá el impuesto afectado como IIBB y elegí la jurisdicción.',
+  '{count} purchase levies look like IIBB but are classified as Other. Ask an administrator to review them.':
+    '{count} percepciones de compra parecen de IIBB pero están clasificadas como Otras. Pedile a un administrador que las revise.',
+  'Review levies': 'Revisar percepciones',
+  'IIBB levies without a jurisdiction': 'Percepciones de IIBB sin jurisdicción',
+  '{count} IIBB purchase levies have no jurisdiction. They are credited to the unassigned row; assign a jurisdiction to recognise the credit correctly.':
+    '{count} percepciones de IIBB no tienen jurisdicción. Se acreditan en la fila sin asignar; asigná una jurisdicción para imputar el crédito correctamente.',
+  '{count} IIBB purchase levies have no jurisdiction. Ask an administrator to assign one.':
+    '{count} percepciones de IIBB no tienen jurisdicción. Pedile a un administrador que asigne una.',
+  'Draft purchase invoices': 'Facturas de compra en borrador',
+  '{count} purchase invoices in this period are still drafts. Their VAT, perceptions and levies are not included in the report.':
+    '{count} facturas de compra del período siguen en borrador. Su IVA, percepciones y tributos no se incluyen en el reporte.',
+  'Review purchase invoices': 'Revisar facturas de compra',
+  'Classified as IIBB from its name. Review the levy definition.':
+    'Se clasificó como IIBB por su nombre. Revisá la definición de la percepción.',
+  'Inferred': 'Inferido',
   '{count} entries': '{count} registros',
   'Levies can be selected on purchase invoices.': 'Las percepciones se pueden seleccionar en facturas de compra.',
   'Levies are calculated on the gross amount without VAT, after discounts.':

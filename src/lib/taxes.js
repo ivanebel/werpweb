@@ -48,6 +48,63 @@ function documentSign(typeName) {
   return isCreditNote(typeName) ? -1 : 1;
 }
 
+function normalizeTaxText(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase();
+}
+
+/**
+ * Some legacy purchase levies were saved with tax_type "other" even though
+ * their name clearly identifies an IIBB perception. Only "other" rows are
+ * inferred; an explicit VAT, municipal or income classification is respected.
+ */
+function looksLikeIibb(row) {
+  const text = normalizeTaxText(`${row && row.code || ''} ${row && row.name || ''}`);
+  return /\bIIBB\b/.test(text) || /\bINGRESOS BRUTOS\b/.test(text);
+}
+
+function resolveJurisdiction(jurisdictions, { id = null, code = '', name = '' } = {}) {
+  const list = Array.isArray(jurisdictions) ? jurisdictions : [];
+  if (id !== null && id !== undefined && id !== '') {
+    const match = list.find((row) => Number(row.id) === Number(id));
+    if (match) return match;
+  }
+  const normalizedCode = normalizeTaxText(code).trim();
+  if (normalizedCode) {
+    const match = list.find((row) => normalizeTaxText(row.code).trim() === normalizedCode);
+    if (match) return match;
+  }
+  const normalizedName = normalizeTaxText(name).trim();
+  if (normalizedName) {
+    const match = list.find((row) => normalizeTaxText(row.name).trim() === normalizedName);
+    if (match) return match;
+  }
+  return null;
+}
+
+function classifyPurchaseLevy(row, jurisdictions) {
+  const rawType = String(row.definition_tax_type || row.tax_type || 'other').toLowerCase();
+  const inferred = rawType === 'other' && looksLikeIibb(row);
+  const classified = rawType === 'iibb' || inferred ? 'iibb' : rawType;
+  const jurisdiction = classified === 'iibb'
+    ? resolveJurisdiction(jurisdictions, {
+      id: row.definition_jurisdiction_id ?? row.jurisdiction_id ?? null,
+      code: row.definition_jurisdiction_code || row.jurisdiction_code || '',
+      name: row.definition_jurisdiction_name || row.jurisdiction_name || '',
+    })
+    : null;
+  return {
+    classified_tax_type: classified,
+    classification_inferred: inferred,
+    effective_jurisdiction_id: jurisdiction ? Number(jurisdiction.id) : null,
+    effective_jurisdiction_name: jurisdiction
+      ? jurisdiction.name
+      : (row.definition_jurisdiction_name || row.jurisdiction_name || null),
+  };
+}
+
 function includedStatus(kind, status) {
   return (kind === 'sales' ? SALES_STATUSES : PURCHASE_STATUSES).includes(String(status));
 }
@@ -333,17 +390,36 @@ async function loadPurchaseLevies(from, to) {
   return query(
     `SELECT l.id, l.invoice_id, l.levy_id, l.code, l.name, l.tax_type, l.jurisdiction_id,
             l.jurisdiction_code, l.jurisdiction_name, l.percentage, l.base_amount, l.amount,
+            tl.tax_type AS definition_tax_type,
+            tl.jurisdiction_id AS definition_jurisdiction_id,
+            cj.code AS definition_jurisdiction_code,
+            cj.name AS definition_jurisdiction_name,
             i.bill_no AS number, i.invoice_date AS date,
             fdt.name AS document_type_name, s.company_name AS party_name
        FROM purchase_invoice_levies l
        JOIN purchase_invoices i ON i.id = l.invoice_id
        JOIN suppliers s ON s.id = i.supplier_id
+       JOIN tax_levies tl ON tl.id = l.levy_id
+       LEFT JOIN tax_jurisdictions cj ON cj.id = tl.jurisdiction_id
        LEFT JOIN fiscal_document_types fdt ON fdt.code = i.document_type_code
       WHERE i.invoice_date BETWEEN ? AND ?
         AND i.status IN (${PURCHASE_STATUSES.map(() => '?').join(',')})
       ORDER BY i.invoice_date, i.id, l.sort_order, l.id`,
     [from, to, ...PURCHASE_STATUSES],
   );
+}
+
+async function loadDraftPurchaseSummary(from, to) {
+  const rows = await query(
+    `SELECT COUNT(*) AS count,
+            COALESCE(SUM(total), 0) AS total,
+            COALESCE(SUM(levy_total), 0) AS levies
+       FROM purchase_invoices
+      WHERE invoice_date BETWEEN ? AND ?
+        AND status = 'draft'`,
+    [from, to],
+  );
+  return rows[0] || { count: 0, total: 0, levies: 0 };
 }
 
 async function loadWithholdings(from, to) {
@@ -366,7 +442,7 @@ async function loadWithholdings(from, to) {
 async function buildTaxReport(from, to) {
   const range = normalizeRange(from, to);
   const fiscalYear = normalizeFiscalYear(String(range.from).slice(0, 4));
-  const [settings, jurisdictions, salesInvoices, purchaseInvoices, purchaseLevies, perceptions, withholdings, annualCoefficients] = await Promise.all([
+  const [settings, jurisdictions, salesInvoices, purchaseInvoices, purchaseLevies, perceptions, withholdings, annualCoefficients, draftPurchases] = await Promise.all([
     loadTaxSettings(),
     loadJurisdictions(),
     loadSalesInvoices(range.from, range.to),
@@ -375,6 +451,7 @@ async function buildTaxReport(from, to) {
     loadPerceptions(range.from, range.to),
     loadWithholdings(range.from, range.to),
     loadJurisdictionCoefficients(fiscalYear),
+    loadDraftPurchaseSummary(range.from, range.to),
   ]);
 
   const [salesItems, purchaseItems] = await Promise.all([
@@ -394,6 +471,7 @@ async function buildTaxReport(from, to) {
     const sign = documentSign(row.document_type_name);
     return {
       ...row,
+      ...classifyPurchaseLevy(row, jurisdictions),
       sign,
       signed_amount: round2(Number(row.amount) * sign),
     };
@@ -401,15 +479,19 @@ async function buildTaxReport(from, to) {
   const levyByJurisdiction = new Map();
   let iibbLevyTotal = 0;
   let otherLevyTotal = 0;
+  let unassignedIibbLevyCount = 0;
+  let inferredIibbLevyCount = 0;
   for (const row of levyRows) {
-    const isIibb = row.tax_type === 'iibb' && row.jurisdiction_id;
-    if (isIibb) {
-      const jurisdictionId = Number(row.jurisdiction_id);
+    if (row.classified_tax_type === 'iibb') {
+      const jurisdictionId = row.effective_jurisdiction_id;
+      const key = jurisdictionId === null || jurisdictionId === undefined ? null : Number(jurisdictionId);
       levyByJurisdiction.set(
-        jurisdictionId,
-        round2((levyByJurisdiction.get(jurisdictionId) || 0) + row.signed_amount),
+        key,
+        round2((levyByJurisdiction.get(key) || 0) + row.signed_amount),
       );
       iibbLevyTotal = round2(iibbLevyTotal + row.signed_amount);
+      if (key === null) unassignedIibbLevyCount += 1;
+      if (row.classification_inferred) inferredIibbLevyCount += 1;
     } else {
       otherLevyTotal = round2(otherLevyTotal + row.signed_amount);
     }
@@ -551,6 +633,20 @@ async function buildTaxReport(from, to) {
   if (!purchases.length) alerts.push({ code: 'no_purchases', tone: 'info' });
   if (unclassifiedCount > 0) alerts.push({ code: 'unclassified_withholdings', tone: 'warning', count: unclassifiedCount });
   if (unassignedIibbCount > 0) alerts.push({ code: 'unassigned_iibb', tone: 'warning', count: unassignedIibbCount });
+  if (inferredIibbLevyCount > 0) {
+    alerts.push({ code: 'inferred_iibb_levies', tone: 'warning', count: inferredIibbLevyCount });
+  }
+  if (unassignedIibbLevyCount > 0) {
+    alerts.push({ code: 'unassigned_iibb_levies', tone: 'warning', count: unassignedIibbLevyCount });
+  }
+  if (Number(draftPurchases.count) > 0) {
+    alerts.push({
+      code: 'draft_purchases',
+      tone: 'info',
+      count: Number(draftPurchases.count),
+      levies: Number(draftPurchases.levies) || 0,
+    });
+  }
 
   return {
     range,
@@ -571,6 +667,11 @@ async function buildTaxReport(from, to) {
       vat: inputVat,
       levies: purchaseLevyTotal,
       count: purchases.length,
+      draft: {
+        count: Number(draftPurchases.count) || 0,
+        total: Number(draftPurchases.total) || 0,
+        levies: Number(draftPurchases.levies) || 0,
+      },
     },
     levies: {
       rows: levyRows,
@@ -578,6 +679,8 @@ async function buildTaxReport(from, to) {
       iibb: iibbLevyTotal,
       other: otherLevyTotal,
       count: levyRows.length,
+      inferred_iibb_count: inferredIibbLevyCount,
+      unassigned_iibb_count: unassignedIibbLevyCount,
     },
     vat: {
       output: outputVat,
@@ -664,6 +767,10 @@ module.exports = {
   normalizeRange,
   isCreditNote,
   documentSign,
+  normalizeTaxText,
+  looksLikeIibb,
+  resolveJurisdiction,
+  classifyPurchaseLevy,
   includedStatus,
   invoiceTax,
   buildVatByRate,

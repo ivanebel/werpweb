@@ -491,8 +491,13 @@
                     <td class="table-td whitespace-nowrap"><a href="/purchases/<%= row.invoice_id %>" class="font-medium text-gray-900 hover:text-brand-600 dark:text-white/90 dark:hover:text-brand-400"><%= row.number %></a></td>
                     <td class="table-td"><%= row.party_name %></td>
                     <td class="table-td"><span class="font-mono text-xs text-gray-400"><%= row.code %></span> <%= row.name %></td>
-                    <td class="table-td"><%= levyTaxLabels[row.tax_type] || row.tax_type %></td>
-                    <td class="table-td"><%= row.jurisdiction_name || '—' %></td>
+                    <td class="table-td">
+                      <%= levyTaxLabels[row.classified_tax_type] || row.classified_tax_type %>
+                      <% if (row.classification_inferred) { %>
+                        <span class="ml-1 badge bg-warning-50 text-warning-700 dark:bg-warning-500/15 dark:text-warning-400" title="<%= t('Classified as IIBB from its name. Review the levy definition.') %>"><%= t('Inferred') %></span>
+                      <% } %>
+                    </td>
+                    <td class="table-td"><%= row.effective_jurisdiction_name || row.jurisdiction_name || '—' %></td>
                     <td class="table-td text-right"><%= h.formatNumber(row.percentage, 4) %>%</td>
                     <td class="table-td text-right"><%= money(row.base_amount) %></td>
                     <td class="table-td text-right font-medium"><%= money(row.signed_amount) %></td>

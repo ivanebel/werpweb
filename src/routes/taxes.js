@@ -205,6 +205,34 @@ function dashboardAlerts(report, req, range, canManageTaxes) {
         href: `${basePath}/withholdings?${rangeQs}`,
         action: t('Classify withholdings'),
       });
+    } else if (alert.code === 'inferred_iibb_levies') {
+      alerts.push({
+        tone: 'warning',
+        title: t('IIBB levies classified as other'),
+        message: canManageTaxes
+          ? t('{count} purchase levies are marked as Other but their name identifies them as IIBB. They are included in IIBB; set their tax affected to IIBB and choose the jurisdiction.', { count: alert.count })
+          : t('{count} purchase levies look like IIBB but are classified as Other. Ask an administrator to review them.', { count: alert.count }),
+        href: canManageTaxes ? `${basePath}/levies` : null,
+        action: canManageTaxes ? t('Review levies') : null,
+      });
+    } else if (alert.code === 'unassigned_iibb_levies') {
+      alerts.push({
+        tone: 'warning',
+        title: t('IIBB levies without a jurisdiction'),
+        message: canManageTaxes
+          ? t('{count} IIBB purchase levies have no jurisdiction. They are credited to the unassigned row; assign a jurisdiction to recognise the credit correctly.', { count: alert.count })
+          : t('{count} IIBB purchase levies have no jurisdiction. Ask an administrator to assign one.', { count: alert.count }),
+        href: canManageTaxes ? `${basePath}/levies` : null,
+        action: canManageTaxes ? t('Review levies') : null,
+      });
+    } else if (alert.code === 'draft_purchases') {
+      alerts.push({
+        tone: 'info',
+        title: t('Draft purchase invoices'),
+        message: t('{count} purchase invoices in this period are still drafts. Their VAT, perceptions and levies are not included in the report.', { count: alert.count }),
+        href: '/purchases?status=draft',
+        action: t('Review purchase invoices'),
+      });
     }
   }
   return alerts;
@@ -667,6 +695,21 @@ router.post('/levies/:id(\\d+)', manageTaxes, async (req, res, next) => {
       [
         values.code, values.name, values.levy_type, values.tax_type, values.jurisdiction_id,
         values.default_percentage, values.notes, values.expiry_date, values.status, existing.id,
+      ],
+    );
+    const jurisdiction = values.jurisdiction_id
+      ? await one('SELECT code, name FROM tax_jurisdictions WHERE id = ? LIMIT 1', [values.jurisdiction_id])
+      : null;
+    await query(
+      `UPDATE purchase_invoice_levies
+          SET tax_type = ?, jurisdiction_id = ?, jurisdiction_code = ?, jurisdiction_name = ?
+        WHERE levy_id = ?`,
+      [
+        values.tax_type,
+        values.jurisdiction_id,
+        jurisdiction ? jurisdiction.code : null,
+        jurisdiction ? jurisdiction.name : null,
+        existing.id,
       ],
     );
     req.flash('success', 'Levy or withholding updated.');

@@ -380,8 +380,10 @@ async function upgradeSchema(conn, dbName) {
             l.jurisdiction_id = tl.jurisdiction_id,
             l.jurisdiction_code = j.code,
             l.jurisdiction_name = j.name
-      WHERE l.tax_type = 'other' AND l.jurisdiction_id IS NULL
-        AND (tl.tax_type <> 'other' OR tl.jurisdiction_id IS NOT NULL)`,
+      WHERE NOT (l.tax_type <=> tl.tax_type)
+         OR NOT (l.jurisdiction_id <=> tl.jurisdiction_id)
+         OR NOT (l.jurisdiction_code <=> j.code)
+         OR NOT (l.jurisdiction_name <=> j.name)`,
   );
   await addIndex(conn, dbName, 'purchase_invoices', 'idx_purchase_invoices_fiscal_type', 'KEY `idx_purchase_invoices_fiscal_type` (`document_type_code`)');
   await addConstraint(conn, dbName, 'purchase_invoices', 'fk_purchase_invoices_fiscal_type',

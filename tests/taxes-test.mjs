@@ -25,6 +25,64 @@ assert.equal(taxes.documentSign('NOTA DE CREDITO A'), -1);
 assert.equal(taxes.documentSign(null), 1);
 assert.equal(taxes.isCreditNote('NOTA DE CREDITO B'), true);
 
+// Purchase levy classification: legacy "other" rows whose name identifies
+// IIBB are included as IIBB; explicit non-IIBB types are respected.
+const levyJurisdictions = [
+  { id: 1, code: '901', name: 'Ciudad de Buenos Aires (AGIP)', status: 'active' },
+  { id: 2, code: '908', name: 'Entre Ríos (ATER)', status: 'active' },
+  { id: 3, code: '902', name: 'Buenos Aires (ARBA)', status: 'active' },
+];
+const legacyIibb = taxes.classifyPurchaseLevy({
+  tax_type: 'other',
+  code: '908',
+  name: 'Percepción IIBB Entre Ríos (3%)',
+  jurisdiction_id: 2,
+}, levyJurisdictions);
+assert.equal(legacyIibb.classified_tax_type, 'iibb');
+assert.equal(legacyIibb.classification_inferred, true);
+assert.equal(legacyIibb.effective_jurisdiction_id, 2);
+assert.equal(legacyIibb.effective_jurisdiction_name, 'Entre Ríos (ATER)');
+
+const definitionIibb = taxes.classifyPurchaseLevy({
+  tax_type: 'other',
+  code: 'X1',
+  name: 'Percepción provincial',
+  definition_tax_type: 'iibb',
+  definition_jurisdiction_id: 3,
+  definition_jurisdiction_code: '902',
+  definition_jurisdiction_name: 'Buenos Aires (ARBA)',
+}, levyJurisdictions);
+assert.equal(definitionIibb.classified_tax_type, 'iibb');
+assert.equal(definitionIibb.classification_inferred, false);
+assert.equal(definitionIibb.effective_jurisdiction_id, 3);
+
+const codeMatched = taxes.classifyPurchaseLevy({
+  tax_type: 'iibb',
+  code: '908',
+  name: 'Percepción',
+  jurisdiction_id: null,
+  jurisdiction_code: '908',
+}, levyJurisdictions);
+assert.equal(codeMatched.effective_jurisdiction_id, 2);
+
+const municipalLevy = taxes.classifyPurchaseLevy({
+  tax_type: 'municipal',
+  code: 'MUN',
+  name: 'Tasa municipal IIBB',
+  jurisdiction_id: 1,
+}, levyJurisdictions);
+assert.equal(municipalLevy.classified_tax_type, 'municipal');
+assert.equal(municipalLevy.classification_inferred, false);
+
+const unassignedIibb = taxes.classifyPurchaseLevy({
+  tax_type: 'iibb',
+  code: 'IIBB',
+  name: 'Percepción IIBB',
+  jurisdiction_id: null,
+}, levyJurisdictions);
+assert.equal(unassignedIibb.classified_tax_type, 'iibb');
+assert.equal(unassignedIibb.effective_jurisdiction_id, null);
+
 const simple = taxes.invoiceTax(
   { subtotal: 1210, discount_total: 0, tax_total: 210, total: 1210, document_type_name: 'FACTURA A' },
   [{ tax_rate: 21, line_total: 1210 }],
@@ -119,6 +177,31 @@ assert.equal(iibbRows[2].tax_base, 150000);
 assert.equal(iibbRows[2].calculated, 6000);
 assert.equal(iibbRows[3].unassigned, true);
 assert.equal(iibbRows[3].net, -300);
+
+// Purchase levies classified as IIBB are credited by jurisdiction, and
+// unassigned levies are kept in the unassigned row instead of being dropped.
+const levyRows = taxes.buildIibbRows({
+  taxBase: 100000,
+  defaultJurisdiction: { id: 1, code: 'CABA', name: 'CABA', iibb_rate: 5 },
+  jurisdictions: [
+    { id: 1, code: 'CABA', name: 'CABA', sales_share: 60, iibb_rate: 5, status: 'active' },
+    { id: 2, code: 'ER', name: 'Entre Ríos', sales_share: 40, iibb_rate: 4, status: 'active' },
+  ],
+  coefficients: new Map([[1, 60], [2, 40]]),
+  perceptions: new Map(),
+  withholdings: new Map(),
+  levies: new Map([[2, 1446916.36], [null, 1000]]),
+});
+const entreRiosRow = levyRows.find((row) => row.jurisdiction_id === 2);
+assert.equal(entreRiosRow.levies, 1446916.36);
+assert.equal(round(entreRiosRow.net), round(entreRiosRow.calculated - 1446916.36));
+const unassignedLevyRow = levyRows.find((row) => row.unassigned);
+assert.equal(unassignedLevyRow.levies, 1000);
+assert.equal(unassignedLevyRow.net, -1000);
+
+function round(value) {
+  return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+}
 
 // Without annual coefficients, the jurisdiction default coefficient is used.
 const fallbackRows = taxes.buildIibbRows({
