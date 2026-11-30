@@ -11,6 +11,8 @@ const productionStock = require('../lib/productionStock');
 const { requireRole } = require('../middleware/web');
 const config = require('../config');
 const { runScaleSync } = require('../lib/scaleSync');
+const { postScaleRecordStock } = require('../lib/scaleRecords');
+const { updateSettings } = require('../lib/settings');
 
 const round4 = materials.round4;
 
@@ -3241,6 +3243,7 @@ router.get('/scale-records', async (req, res, next) => {
         startAt: config.scale.startAt,
       },
       canManageScale: Boolean(req.session.user && ['admin', 'manager'].includes(req.session.user.role)),
+      autoPostStock: String((res.locals.settings || {}).scale_auto_post_stock) === '1',
       lot,
       productFilter: product,
       labelFilter: label,
@@ -3265,8 +3268,60 @@ router.post('/scale-records/sync', manageMaterials, async (req, res, next) => {
       req.flash('info', req.t('Scale sync is already running.'));
     } else {
       req.flash('success', req.t('Scale sync completed: {count} rows processed.', { count: result.rows }));
+      if (result.stockPosted) {
+        req.flash('info', req.t('{count} scale records posted to stock.', { count: result.stockPosted }));
+      }
     }
     res.redirect('/manufacturing/scale-records');
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/scale-records/stock-setting', manageMaterials, async (req, res, next) => {
+  try {
+    const enabled = String(req.body.scale_auto_post_stock || '0') === '1';
+    if (enabled) {
+      const since = await scalar('SELECT NOW()');
+      await updateSettings({ scale_auto_post_stock: '1', scale_auto_post_since: since });
+    } else {
+      await updateSettings({ scale_auto_post_stock: '0', scale_auto_post_since: '' });
+    }
+    req.flash(
+      'success',
+      enabled
+        ? req.t('Automatic stock update enabled.')
+        : req.t('Automatic stock update disabled.'),
+    );
+    res.redirect('/manufacturing/scale-records');
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/scale-records/:id(\\d+)/post-stock', manageMaterials, async (req, res, next) => {
+  try {
+    const result = await postScaleRecordStock(req.params.id, { userId: req.session.user.id });
+    if (result.posted) {
+      req.flash('success', req.t('Stock updated: {qty} {unit} of {product}.', {
+        qty: Math.round(Number(result.quantity) * 1000) / 1000,
+        unit: result.product.unit || '',
+        product: result.product.name,
+      }));
+    } else {
+      const messages = {
+        'already-posted': 'This scale record was already posted to stock.',
+        'unmatched': 'This scale record is not linked to a product.',
+        'out-of-range': 'Out-of-range records are not posted to stock.',
+        'range-unknown': 'This record has no weighing range, so it is not posted to stock.',
+        'duplicate-label': 'Another scale record with the same label was already posted to stock.',
+        'not-tracked': 'The linked product does not track stock.',
+        'zero-weight': 'This scale record has no weight to post.',
+        'not-found': 'Scale record not found.',
+      };
+      req.flash(result.reason === 'already-posted' ? 'info' : 'error', req.t(messages[result.reason] || 'This record could not be posted to stock.'));
+    }
+    return res.redirect(`/manufacturing/scale-records/${req.params.id}`);
   } catch (err) {
     next(err);
   }
@@ -3289,7 +3344,8 @@ router.get('/scale-records/:id(\\d+)', async (req, res, next) => {
     const duplicates = hasLabel
       ? await query(
         `SELECT sr.id, sr.legacy_id, sr.weighed_at, sr.product_id, sr.label_id, sr.box_id, sr.pallet_id,
-                sr.in_range, sr.real_weight, sr.printed_price, p.name AS product_name, p.sku AS product_sku
+                sr.in_range, sr.real_weight, sr.printed_price, sr.stock_posted_at, sr.stock_quantity,
+                p.name AS product_name, p.sku AS product_sku
            FROM scale_records sr
            LEFT JOIN products p ON p.id = sr.product_id
           WHERE sr.label_id = ?
@@ -3307,6 +3363,7 @@ router.get('/scale-records/:id(\\d+)', async (req, res, next) => {
       ],
       row,
       duplicates,
+      canManageScale: Boolean(req.session.user && ['admin', 'manager'].includes(req.session.user.role)),
     });
   } catch (err) {
     next(err);

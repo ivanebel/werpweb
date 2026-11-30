@@ -307,6 +307,7 @@ function localizeStockNote(note, locale = DEFAULT_LOCALE) {
     [/^Shipped on (.+)$/, 'Shipped on {number}'],
     [/^Cancelled delivery (.+)$/, 'Cancelled delivery {number}'],
     [/^Stock reversal for (.+)$/, 'Stock reversal for {number}'],
+    [/^Scale record #(.+)$/, 'Scale record #{number}'],
   ];
   for (const [pattern, key] of patterns) {
     const match = text.match(pattern);

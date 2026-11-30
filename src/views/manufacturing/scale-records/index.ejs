@@ -31,6 +31,28 @@
             <p class="mt-0.5 text-xs text-gray-400"><%= t('History starts at {date}.', { date: scaleConfig.startAt }) %></p>
             <% if (!scaleConfig.enabled) { %><p class="mt-1 text-xs text-warning-600 dark:text-warning-400"><%= t('Automatic sync is disabled. Use Sync now or enable SCALE_SYNC_ENABLED.') %></p><% } %>
             <% if (syncState && syncState.last_error) { %><p class="mt-2 max-w-3xl text-sm text-error-600 dark:text-error-400"><%= syncState.last_error %></p><% } %>
+            <div class="mt-4 rounded-xl border border-gray-200 p-4 dark:border-gray-800">
+              <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <p class="text-sm font-semibold text-gray-800 dark:text-gray-200"><%= t('Automatic stock update') %></p>
+                    <span class="badge <%= autoPostStock ? 'bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-500/15 dark:text-success-400' : 'bg-gray-100 text-gray-600 ring-gray-500/20 dark:bg-gray-800 dark:text-gray-300' %>"><%= autoPostStock ? t('Enabled') : t('Disabled') %></span>
+                  </div>
+                  <p class="mt-1 max-w-2xl text-xs text-gray-500 dark:text-gray-400"><%= t('Each new in-range scale record adds its real weight to the linked product stock. Historical records are not backfilled.') %></p>
+                  <p class="mt-1 max-w-2xl text-xs text-warning-600 dark:text-warning-400"><%= t('If production orders already add finished goods to stock, enabling this will double-count.') %></p>
+                </div>
+                <% if (canManageScale) { %>
+                  <form method="POST" action="/manufacturing/scale-records/stock-setting" class="shrink-0"<% if (!autoPostStock) { %> data-confirm="<%= t('Enable automatic stock posting? Only weighings received from now on will be added to stock. If production orders already add finished goods, stock will be counted twice.') %>"<% } %>>
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <input type="hidden" name="scale_auto_post_stock" value="<%= autoPostStock ? '0' : '1' %>">
+                    <button type="submit" class="btn btn-sm <%= autoPostStock ? 'btn-secondary' : 'btn-primary' %>">
+                      <%- include('/partials/icon', { name: 'cube', className: 'h-4 w-4' }) %>
+                      <%= autoPostStock ? t('Disable automatic stock update') : t('Enable automatic stock update') %>
+                    </button>
+                  </form>
+                <% } %>
+              </div>
+            </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="rounded-full bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300"><%= t('{count} records', { count: Number(syncSummary.total || 0) }) %></span>
@@ -228,6 +250,7 @@
                 <th class="table-th"><%= t('Box') %></th>
                 <th class="table-th"><%= t('Pallet') %></th>
                 <th class="table-th"><%= t('Range') %></th>
+                <th class="table-th"><%= t('Stock') %></th>
                 <th class="table-th text-right"><%= t('Actions') %></th>
               </tr>
             </thead>
@@ -280,6 +303,16 @@
                       <span class="badge bg-error-50 text-error-700 ring-error-600/20 dark:bg-error-500/15 dark:text-error-400"><%= t('Out of range') %></span>
                     <% } %>
                   </td>
+                  <td class="table-td">
+                    <% if (row.stock_posted_at) { %>
+                      <span class="badge bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-500/15 dark:text-success-400"><%= t('Posted') %></span>
+                      <span class="mt-0.5 block text-[11px] text-gray-400"><%= h.formatQty(row.stock_quantity) %> <%= row.product_unit || '' %></span>
+                    <% } else if (!row.product_id || Number(row.in_range) !== 1) { %>
+                      <span class="text-gray-400">—</span>
+                    <% } else { %>
+                      <span class="badge bg-gray-100 text-gray-600 ring-gray-500/20 dark:bg-gray-800 dark:text-gray-300"><%= t('Not posted') %></span>
+                    <% } %>
+                  </td>
                   <td class="table-td text-right">
                     <a href="/manufacturing/scale-records/<%= row.id %>" class="btn-icon" title="<%= t('View') %>">
                       <%- include('/partials/icon', { name: 'eye', className: 'h-4 w-4' }) %>
@@ -289,7 +322,7 @@
               <% }) %>
               <% if (!rows.length) { %>
                 <tr>
-                  <td colspan="12" class="px-6 py-16 text-center">
+                  <td colspan="13" class="px-6 py-16 text-center">
                     <span class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-gray-400 dark:bg-gray-800">
                       <%- include('/partials/icon', { name: 'printer', className: 'h-6 w-6' }) %>
                     </span>

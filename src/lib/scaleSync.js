@@ -3,6 +3,7 @@
 const mysql = require('mysql2/promise');
 const config = require('../config');
 const { getPool, baseOptions } = require('../db');
+const { getSettings } = require('./settings');
 const { importLegacyRows, relinkProducts } = require('./scaleRecords');
 
 let sourcePool = null;
@@ -80,8 +81,12 @@ async function runScaleSync({ trigger = 'auto', maxBatches = config.scale.maxBat
   let totalRows = 0;
   let batches = 0;
   let lastLegacyId = 0;
+  let stockPosted = 0;
   try {
     const state = await loadSyncState(db);
+    const settings = await getSettings();
+    const autoPostStock = String(settings.scale_auto_post_stock) === '1';
+    const autoPostSince = String(settings.scale_auto_post_since || '');
     lastLegacyId = Number(state.last_legacy_id || 0);
     const startAt = state.start_at || config.scale.startAt;
     const table = assertTableName(config.scale.table);
@@ -107,7 +112,8 @@ async function runScaleSync({ trigger = 'auto', maxBatches = config.scale.maxBat
       );
       if (!rows.length) break;
 
-      await importLegacyRows(rows, { db });
+      const batchResult = await importLegacyRows(rows, { db, autoPostStock, autoPostSince });
+      stockPosted += batchResult.stockPosted;
       const batchLastId = Number(rows[rows.length - 1].id);
       lastLegacyId = Math.max(lastLegacyId, batchLastId);
       totalRows += rows.length;
@@ -134,7 +140,7 @@ async function runScaleSync({ trigger = 'auto', maxBatches = config.scale.maxBat
       last_error: null,
       last_run_rows: totalRows,
     });
-    return { rows: totalRows, batches, lastLegacyId, trigger };
+    return { rows: totalRows, batches, lastLegacyId, trigger, stockPosted };
   } catch (error) {
     try {
       await updateSyncState(db, {
@@ -147,7 +153,7 @@ async function runScaleSync({ trigger = 'auto', maxBatches = config.scale.maxBat
       console.error('[scale-sync] could not save error state:', stateError.message);
     }
     console.error('[scale-sync] failed:', error.message);
-    return { error: error.message, rows: totalRows, batches, lastLegacyId, trigger };
+    return { error: error.message, rows: totalRows, batches, lastLegacyId, trigger, stockPosted };
   } finally {
     running = false;
   }

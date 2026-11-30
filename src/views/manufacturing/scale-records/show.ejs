@@ -14,6 +14,9 @@
             <% if (!row.product_id) { %>
               <span class="badge bg-error-50 text-error-700 ring-error-600/20 dark:bg-error-500/15 dark:text-error-400"><%= t('Unmatched product') %></span>
             <% } %>
+            <% if (row.stock_posted_at) { %>
+              <span class="badge bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-500/15 dark:text-success-400"><%= t('Posted to stock') %></span>
+            <% } %>
           </div>
           <p class="page-subtitle"><%= t('Weighed at {date}. Source ID #{id}.', { date: h.formatDateTime(row.weighed_at), id: row.legacy_id || row.id }) %></p>
         </div>
@@ -111,6 +114,49 @@
 
           <div class="card">
             <div class="card-header">
+              <h2 class="card-title"><%= t('Stock') %></h2>
+            </div>
+            <dl class="space-y-4 p-5 text-sm">
+              <div class="flex items-center justify-between gap-3">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('Status') %></dt>
+                <dd>
+                  <% if (row.stock_posted_at) { %>
+                    <span class="badge bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-500/15 dark:text-success-400"><%= t('Posted') %></span>
+                  <% } else { %>
+                    <span class="badge bg-gray-100 text-gray-600 ring-gray-500/20 dark:bg-gray-800 dark:text-gray-300"><%= t('Not posted') %></span>
+                  <% } %>
+                </dd>
+              </div>
+              <% if (row.stock_posted_at) { %>
+                <div class="flex items-center justify-between gap-3">
+                  <dt class="text-gray-500 dark:text-gray-400"><%= t('Quantity added') %></dt>
+                  <dd class="font-semibold text-gray-900 dark:text-white"><%= h.formatQty(row.stock_quantity) %> <%= row.product_unit || '' %></dd>
+                </div>
+                <div class="flex items-center justify-between gap-3">
+                  <dt class="text-gray-500 dark:text-gray-400"><%= t('Posted at') %></dt>
+                  <dd class="font-medium text-gray-800 dark:text-gray-200"><%= h.formatDateTime(row.stock_posted_at) %></dd>
+                </div>
+              <% } else { %>
+                <p class="text-xs leading-relaxed text-gray-500 dark:text-gray-400"><%= t('Posting uses the real weight and converts it to the product stock unit.') %></p>
+                <% if (canManageScale && row.product_id && Number(row.in_range) === 1) { %>
+                  <form method="POST" action="/manufacturing/scale-records/<%= row.id %>/post-stock">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button type="submit" class="btn btn-primary btn-sm w-full">
+                      <%- include('/partials/icon', { name: 'cube', className: 'h-4 w-4' }) %>
+                      <%= t('Post to stock') %>
+                    </button>
+                  </form>
+                <% } else if (!row.product_id) { %>
+                  <p class="text-xs text-error-600 dark:text-error-400"><%= t('Link a product before posting this record.') %></p>
+                <% } else if (Number(row.in_range) !== 1) { %>
+                  <p class="text-xs text-warning-600 dark:text-warning-400"><%= t('Only in-range records are posted to stock.') %></p>
+                <% } %>
+              <% } %>
+            </dl>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
               <h2 class="card-title"><%= t('Label and packaging') %></h2>
             </div>
             <dl class="space-y-4 p-5 text-sm">
@@ -156,6 +202,7 @@
                   <th class="table-th"><%= t('Box') %></th>
                   <th class="table-th"><%= t('Pallet') %></th>
                   <th class="table-th"><%= t('Range') %></th>
+                  <th class="table-th"><%= t('Stock') %></th>
                   <th class="table-th text-right"><%= t('Actions') %></th>
                 </tr>
               </thead>
@@ -183,6 +230,13 @@
                         <span class="badge bg-success-50 text-success-700 dark:bg-success-500/15 dark:text-success-400"><%= t('In range') %></span>
                       <% } else { %>
                         <span class="badge bg-error-50 text-error-700 dark:bg-error-500/15 dark:text-error-400"><%= t('Out of range') %></span>
+                      <% } %>
+                    </td>
+                    <td class="table-td">
+                      <% if (duplicate.stock_posted_at) { %>
+                        <span class="badge bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-500/15 dark:text-success-400"><%= t('Posted') %></span>
+                      <% } else { %>
+                        <span class="text-gray-400">—</span>
                       <% } %>
                     </td>
                     <td class="table-td text-right">

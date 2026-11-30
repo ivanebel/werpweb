@@ -1283,6 +1283,50 @@ const ES = {
   'Scale sync is already running.': 'La sincronización de balanza ya está en curso.',
   'Scale sync completed: {count} rows processed.':
     'Sincronización de balanza completada: {count} filas procesadas.',
+  '{count} scale records posted to stock.':
+    '{count} registros de balanza imputados al stock.',
+  'Automatic stock update': 'Actualización automática de stock',
+  'Each new in-range scale record adds its real weight to the linked product stock. Historical records are not backfilled.':
+    'Cada registro nuevo dentro de rango suma su peso real al stock del producto vinculado. Los registros históricos no se imputan retroactivamente.',
+  'If production orders already add finished goods to stock, enabling this will double-count.':
+    'Si las órdenes de producción ya suman el producto terminado al stock, habilitar esto lo duplicaría.',
+  'Enable automatic stock update': 'Habilitar actualización automática de stock',
+  'Disable automatic stock update': 'Deshabilitar actualización automática de stock',
+  'Automatic stock update enabled.': 'Actualización automática de stock habilitada.',
+  'Automatic stock update disabled.': 'Actualización automática de stock deshabilitada.',
+  'Enable automatic stock posting? Only weighings received from now on will be added to stock. If production orders already add finished goods, stock will be counted twice.':
+    '¿Habilitar la imputación automática al stock? Solo se sumarán las pesadas recibidas desde ahora. Si las órdenes de producción ya agregan el producto terminado, el stock se contaría dos veces.',
+  'Posted': 'Imputado',
+  'Not posted': 'Sin imputar',
+  'Posted to stock': 'Imputado al stock',
+  'Quantity added': 'Cantidad agregada',
+  'Posted at': 'Imputado el',
+  'Post to stock': 'Imputar al stock',
+  'Posting uses the real weight and converts it to the product stock unit.':
+    'La imputación usa el peso real y lo convierte a la unidad de stock del producto.',
+  'Link a product before posting this record.':
+    'Vinculá un producto antes de imputar este registro.',
+  'Only in-range records are posted to stock.':
+    'Solo los registros dentro de rango se imputan al stock.',
+  'Stock updated: {qty} {unit} of {product}.':
+    'Stock actualizado: {qty} {unit} de {product}.',
+  'This scale record was already posted to stock.':
+    'Este registro de balanza ya fue imputado al stock.',
+  'This scale record is not linked to a product.':
+    'Este registro de balanza no está vinculado a un producto.',
+  'Out-of-range records are not posted to stock.':
+    'Los registros fuera de rango no se imputan al stock.',
+  'This record has no weighing range, so it is not posted to stock.':
+    'Este registro no tiene rango de pesaje, por lo que no se imputa al stock.',
+  'Another scale record with the same label was already posted to stock.':
+    'Otro registro de balanza con la misma etiqueta ya fue imputado al stock.',
+  'The linked product does not track stock.':
+    'El producto vinculado no controla stock.',
+  'This scale record has no weight to post.':
+    'Este registro de balanza no tiene peso para imputar.',
+  'This record could not be posted to stock.':
+    'No se pudo imputar este registro al stock.',
+  'Scale record #{number}': 'Registro de balanza #{number}',
   'Records': 'Registros',
 
   // ------------------------------------------------------------- settings

@@ -1,6 +1,9 @@
 'use strict';
 
 const { getPool } = require('../db');
+const { filmStockUnits, postStockMovement } = require('./productionStock');
+
+const round4 = (value) => Math.round((Number(value) + Number.EPSILON) * 10000) / 10000;
 
 function dateValue(value) {
   if (!value) return null;
@@ -91,10 +94,146 @@ async function relinkProducts(db = getPool()) {
   );
 }
 
+/**
+ * Add one scale record to the linked product stock. Posting is idempotent:
+ * the record is locked and skipped when it was already posted or when another
+ * record with the same label was posted first.
+ */
+async function postScaleRecordStock(recordId, { db = getPool(), userId = null } = {}) {
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [rows] = await conn.query('SELECT * FROM scale_records WHERE id = ? FOR UPDATE', [recordId]);
+    const record = rows[0];
+    if (!record) {
+      await conn.rollback();
+      return { posted: false, reason: 'not-found' };
+    }
+    if (record.stock_posted_at) {
+      await conn.rollback();
+      return { posted: false, reason: 'already-posted' };
+    }
+    if (!record.product_id) {
+      await conn.rollback();
+      return { posted: false, reason: 'unmatched' };
+    }
+    if (record.in_range === null || record.in_range === undefined) {
+      await conn.rollback();
+      return { posted: false, reason: 'range-unknown' };
+    }
+    if (Number(record.in_range) !== 1) {
+      await conn.rollback();
+      return { posted: false, reason: 'out-of-range' };
+    }
+    const weight = Number(record.real_weight) || 0;
+    if (weight <= 0) {
+      await conn.rollback();
+      return { posted: false, reason: 'zero-weight' };
+    }
+
+    const label = labelValue(record.label_id);
+    if (label && label !== '0') {
+      const [posted] = await conn.query(
+        `SELECT id FROM scale_records
+          WHERE label_id = ? AND stock_posted_at IS NOT NULL AND id <> ?
+          LIMIT 1`,
+        [label, record.id],
+      );
+      if (posted.length) {
+        await conn.rollback();
+        return { posted: false, reason: 'duplicate-label', otherId: posted[0].id };
+      }
+    }
+
+    const [productRows] = await conn.query('SELECT * FROM products WHERE id = ?', [record.product_id]);
+    const product = productRows[0];
+    if (!product) {
+      await conn.rollback();
+      return { posted: false, reason: 'unmatched' };
+    }
+    if (Number(product.track_stock) !== 1) {
+      await conn.rollback();
+      return { posted: false, reason: 'not-tracked' };
+    }
+    const quantity = round4(filmStockUnits(product, weight));
+    if (quantity <= 0) {
+      await conn.rollback();
+      return { posted: false, reason: 'zero-weight' };
+    }
+
+    const movement = await postStockMovement(conn, {
+      productId: product.id,
+      quantity,
+      movementType: 'production_in',
+      referenceType: 'scale_record',
+      referenceId: record.id,
+      notes: `Scale record #${record.legacy_id || record.id}`,
+      userId,
+    });
+    await conn.query(
+      `UPDATE scale_records
+          SET stock_posted_at = NOW(), stock_quantity = ?, stock_movement_id = ?, stock_posted_by = ?
+        WHERE id = ?`,
+      [quantity, movement.movementId || null, userId, record.id],
+    );
+    await conn.commit();
+    return { posted: true, quantity, product, movementId: movement.movementId || null };
+  } catch (error) {
+    await conn.rollback().catch(() => {});
+    throw error;
+  } finally {
+    conn.release();
+  }
+}
+
+async function existingLegacyIds(db, legacyIds) {
+  if (!legacyIds.length) return new Set();
+  const [rows] = await db.query(
+    `SELECT legacy_id FROM scale_records WHERE legacy_id IN (${legacyIds.map(() => '?').join(',')})`,
+    legacyIds,
+  );
+  return new Set(rows.map((row) => Number(row.legacy_id)));
+}
+
+async function newScaleRecordIds(db, legacyIds, since) {
+  if (!legacyIds.length) return [];
+  const [rows] = await db.query(
+    `SELECT id FROM scale_records
+      WHERE legacy_id IN (${legacyIds.map(() => '?').join(',')})
+        AND imported_at >= ?
+        AND weighed_at >= ?
+      ORDER BY weighed_at ASC, id ASC`,
+    [...legacyIds, since, since],
+  );
+  return rows.map((row) => Number(row.id));
+}
+
+async function autoPostRecords(db, recordIds, { userId = null } = {}) {
+  let posted = 0;
+  const skipped = {};
+  for (const recordId of recordIds) {
+    try {
+      const result = await postScaleRecordStock(recordId, { db, userId });
+      if (result.posted) {
+        posted += 1;
+      } else {
+        const reason = result.reason || 'skipped';
+        skipped[reason] = (skipped[reason] || 0) + 1;
+      }
+    } catch (error) {
+      skipped.error = (skipped.error || 0) + 1;
+      console.error(`[scale] could not post record ${recordId} to stock:`, error.message);
+    }
+  }
+  return { posted, skipped };
+}
+
 async function importLegacyRows(rows, options = {}) {
   const db = options.db || getPool();
   const list = Array.isArray(rows) ? rows : [];
-  if (!list.length) return { imported: 0, duplicateCandidates: 0 };
+  if (!list.length) {
+    return { imported: 0, duplicateCandidates: 0, stockPosted: 0, stockSkipped: {} };
+  }
 
   const productMap = await resolveProductMap(
     db,
@@ -124,6 +263,11 @@ async function importLegacyRows(rows, options = {}) {
     ];
   });
 
+  // Detect records that already existed before this import so enabling the
+  // automatic stock update never backfills the historical scale table.
+  const legacyIds = [...new Set(values.map((value) => value[0]).filter((id) => id !== null))];
+  const existingIds = await existingLegacyIds(db, legacyIds);
+
   await db.query(
     `INSERT INTO scale_records
        (legacy_id, legacy_product_id, product_id, plu, lot_number, expiry_date,
@@ -150,8 +294,25 @@ async function importLegacyRows(rows, options = {}) {
     [values],
   );
 
-  await flagDuplicateLabels(db, duplicateLabelIds(list));
-  return { imported: list.length, duplicateCandidates: duplicateLabelIds(list).length };
+  const duplicateLabels = duplicateLabelIds(list);
+  await flagDuplicateLabels(db, duplicateLabels);
+
+  let stockPosted = 0;
+  let stockSkipped = {};
+  if (options.autoPostStock && options.autoPostSince) {
+    const newIds = legacyIds.filter((id) => !existingIds.has(id));
+    const recordIds = await newScaleRecordIds(db, newIds, options.autoPostSince);
+    ({ posted: stockPosted, skipped: stockSkipped } = await autoPostRecords(db, recordIds, {
+      userId: options.userId || null,
+    }));
+  }
+
+  return {
+    imported: list.length,
+    duplicateCandidates: duplicateLabels.length,
+    stockPosted,
+    stockSkipped,
+  };
 }
 
 module.exports = {
@@ -163,5 +324,6 @@ module.exports = {
   resolveProductMap,
   flagDuplicateLabels,
   relinkProducts,
+  postScaleRecordStock,
   importLegacyRows,
 };

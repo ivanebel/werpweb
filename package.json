@@ -20,6 +20,7 @@
     "test:simulator": "node tests/simulator-test.mjs",
     "test:materials": "node tests/materials-test.mjs",
     "test:manufacturing": "node tests/manufacturing-test.mjs",
+    "test:scale-stock": "node tests/scale-stock-test.mjs",
     "test:machines": "node tests/machines-test.mjs",
     "test:production-floor": "node tests/production-floor-test.mjs",
     "test:cashflow": "node tests/cashflow-test.mjs",

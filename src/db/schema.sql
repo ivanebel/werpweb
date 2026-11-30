@@ -1817,6 +1817,10 @@ CREATE TABLE IF NOT EXISTS scale_records (
   box_id            VARCHAR(80) NULL,
   pallet_id         VARCHAR(80) NULL,
   duplicate_label   TINYINT(1) NOT NULL DEFAULT 0,
+  stock_posted_at   DATETIME NULL,
+  stock_quantity    DECIMAL(14,4) NULL,
+  stock_movement_id INT UNSIGNED NULL,
+  stock_posted_by   INT UNSIGNED NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uq_scale_records_legacy (legacy_id),
   KEY idx_scale_records_legacy_product (legacy_product_id),
@@ -1829,6 +1833,7 @@ CREATE TABLE IF NOT EXISTS scale_records (
   KEY idx_scale_records_box (box_id),
   KEY idx_scale_records_pallet (pallet_id),
   KEY idx_scale_records_duplicate (duplicate_label, weighed_at),
+  KEY idx_scale_records_stock (stock_posted_at, weighed_at),
   CONSTRAINT fk_scale_records_product FOREIGN KEY (product_id)
     REFERENCES products (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

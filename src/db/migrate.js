@@ -698,6 +698,10 @@ async function upgradeSchema(conn, dbName) {
   await addColumn(conn, dbName, 'scale_records', 'legacy_product_id', 'INT UNSIGNED NULL AFTER product_id');
   await addColumn(conn, dbName, 'scale_records', 'legacy_status', 'CHAR(1) NULL AFTER in_range');
   await addColumn(conn, dbName, 'scale_records', 'duplicate_label', 'TINYINT(1) NOT NULL DEFAULT 0 AFTER pallet_id');
+  await addColumn(conn, dbName, 'scale_records', 'stock_posted_at', 'DATETIME NULL AFTER duplicate_label');
+  await addColumn(conn, dbName, 'scale_records', 'stock_quantity', 'DECIMAL(14,4) NULL AFTER stock_posted_at');
+  await addColumn(conn, dbName, 'scale_records', 'stock_movement_id', 'INT UNSIGNED NULL AFTER stock_quantity');
+  await addColumn(conn, dbName, 'scale_records', 'stock_posted_by', 'INT UNSIGNED NULL AFTER stock_movement_id');
   await makeNullable(conn, dbName, 'scale_records', 'weighed_at', 'DATETIME NULL');
   await makeNullable(conn, dbName, 'scale_records', 'in_range', 'TINYINT(1) NULL');
   await ensureDecimalScale(conn, dbName, 'scale_records', 'real_weight', 'DECIMAL(14,4) NOT NULL DEFAULT 0', 4);
@@ -705,6 +709,7 @@ async function upgradeSchema(conn, dbName) {
   await addIndex(conn, dbName, 'scale_records', 'uq_scale_records_legacy', 'UNIQUE KEY `uq_scale_records_legacy` (`legacy_id`)');
   await addIndex(conn, dbName, 'scale_records', 'idx_scale_records_legacy_product', 'KEY `idx_scale_records_legacy_product` (`legacy_product_id`)');
   await addIndex(conn, dbName, 'scale_records', 'idx_scale_records_duplicate', 'KEY `idx_scale_records_duplicate` (`duplicate_label`, `weighed_at`)');
+  await addIndex(conn, dbName, 'scale_records', 'idx_scale_records_stock', 'KEY `idx_scale_records_stock` (`stock_posted_at`, `weighed_at`)');
   await conn.query('INSERT IGNORE INTO scale_sync_state (id) VALUES (1)');
 
   // ------------------------------------------------------------------- POS

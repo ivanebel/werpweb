@@ -23,6 +23,8 @@ const DEFAULTS = {
   arca_production_key_path: '',
   arca_currency: 'PES',
   arca_exchange_rate: '1',
+  scale_auto_post_stock: '0',
+  scale_auto_post_since: '',
   // Outgoing email (SMTP). The password is kept in this table but is stripped
   // from res.locals.settings so it is never sent to a browser.
   smtp_host: '',
