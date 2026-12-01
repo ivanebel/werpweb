@@ -2035,3 +2035,99 @@ CREATE TABLE IF NOT EXISTS email_log (
   CONSTRAINT fk_email_log_user FOREIGN KEY (sent_by)
     REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- Incidents: factory, warehouse, systems and point-of-sale events that can
+-- interrupt normal operations. The timeline is append-only for auditing.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS incidents (
+  id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  incident_no        VARCHAR(30) NOT NULL,
+  title              VARCHAR(180) NOT NULL,
+  description        TEXT NOT NULL,
+  area               ENUM('production','pos','warehouse','quality','maintenance','systems','safety','other') NOT NULL DEFAULT 'other',
+  severity           ENUM('low','medium','high','critical') NOT NULL DEFAULT 'medium',
+  status             ENUM('open','in_progress','waiting','resolved','closed','cancelled') NOT NULL DEFAULT 'open',
+  reported_by        INT UNSIGNED NULL,
+  assigned_to        INT UNSIGNED NULL,
+  machine_id         INT UNSIGNED NULL,
+  production_line_id INT UNSIGNED NULL,
+  pos_location_id    INT UNSIGNED NULL,
+  occurred_at        DATETIME NULL,
+  reported_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  started_at         DATETIME NULL,
+  resolved_at        DATETIME NULL,
+  closed_at          DATETIME NULL,
+  cancelled_at       DATETIME NULL,
+  due_at             DATE NULL,
+  resolution         TEXT NULL,
+  last_activity_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  created_at         TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at         TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_incidents_no (incident_no),
+  KEY idx_incidents_status (status, severity),
+  KEY idx_incidents_assigned (assigned_to, status),
+  KEY idx_incidents_area (area, status),
+  KEY idx_incidents_reported (reported_at),
+  KEY idx_incidents_activity (last_activity_at),
+  CONSTRAINT fk_incidents_reported_by FOREIGN KEY (reported_by)
+    REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT fk_incidents_assigned_to FOREIGN KEY (assigned_to)
+    REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT fk_incidents_machine FOREIGN KEY (machine_id)
+    REFERENCES machines (id) ON DELETE SET NULL,
+  CONSTRAINT fk_incidents_line FOREIGN KEY (production_line_id)
+    REFERENCES production_lines (id) ON DELETE SET NULL,
+  CONSTRAINT fk_incidents_pos FOREIGN KEY (pos_location_id)
+    REFERENCES pos_locations (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS incident_updates (
+  id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  incident_id   INT UNSIGNED NOT NULL,
+  update_type   ENUM('created','note','work','status_change','assignment','severity_change','updated') NOT NULL DEFAULT 'note',
+  body          TEXT NULL,
+  minutes_spent INT UNSIGNED NULL,
+  from_status   ENUM('open','in_progress','waiting','resolved','closed','cancelled') NULL,
+  to_status     ENUM('open','in_progress','waiting','resolved','closed','cancelled') NULL,
+  from_severity ENUM('low','medium','high','critical') NULL,
+  to_severity   ENUM('low','medium','high','critical') NULL,
+  from_user_id  INT UNSIGNED NULL,
+  to_user_id    INT UNSIGNED NULL,
+  user_id       INT UNSIGNED NULL,
+  created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_incident_updates_incident (incident_id, created_at),
+  CONSTRAINT fk_incident_updates_incident FOREIGN KEY (incident_id)
+    REFERENCES incidents (id) ON DELETE CASCADE,
+  CONSTRAINT fk_incident_updates_user FOREIGN KEY (user_id)
+    REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT fk_incident_updates_from_user FOREIGN KEY (from_user_id)
+    REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT fk_incident_updates_to_user FOREIGN KEY (to_user_id)
+    REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Attachments are phase 2. The metadata table is created now so uploads can be
+-- added later without changing the incident model.
+CREATE TABLE IF NOT EXISTS incident_attachments (
+  id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  incident_id   INT UNSIGNED NOT NULL,
+  update_id     BIGINT UNSIGNED NULL,
+  original_name VARCHAR(255) NOT NULL,
+  stored_name   VARCHAR(255) NOT NULL,
+  mime_type     VARCHAR(120) NULL,
+  byte_size     BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  uploaded_by   INT UNSIGNED NULL,
+  created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_incident_attachments_incident (incident_id),
+  CONSTRAINT fk_incident_attachments_incident FOREIGN KEY (incident_id)
+    REFERENCES incidents (id) ON DELETE CASCADE,
+  CONSTRAINT fk_incident_attachments_update FOREIGN KEY (update_id)
+    REFERENCES incident_updates (id) ON DELETE SET NULL,
+  CONSTRAINT fk_incident_attachments_user FOREIGN KEY (uploaded_by)
+    REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

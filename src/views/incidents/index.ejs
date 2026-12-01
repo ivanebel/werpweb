@@ -1,0 +1,209 @@
+<%- include('/layouts/head') %>
+<%- include('/layouts/sidebar') %>
+<div class="flex min-h-screen flex-col lg:pl-[290px]">
+  <%- include('/layouts/header') %>
+  <main class="flex-1 p-4 md:p-6">
+    <div class="mx-auto max-w-[1600px]">
+
+      <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <h1 class="page-title"><%= t('Incidents') %></h1>
+          <p class="page-subtitle"><%= t('Track factory, warehouse, systems and point-of-sale incidents from report to resolution.') %></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <a href="<%= h.buildQuery('/incidents', { status: 'active' }) %>" class="btn btn-secondary btn-sm"><%= t('Open incidents') %></a>
+          <a href="<%= h.buildQuery('/incidents', { status: 'active', assignee: 'me' }) %>" class="btn btn-secondary btn-sm"><%= t('My incidents') %></a>
+          <a href="/incidents/new" class="btn btn-primary btn-sm">
+            <%- include('/partials/icon', { name: 'plus', className: 'h-4 w-4' }) %>
+            <%= t('New incident') %>
+          </a>
+        </div>
+      </div>
+
+      <div class="mb-5 grid grid-cols-2 gap-4 xl:grid-cols-5">
+        <a href="<%= h.buildQuery('/incidents', { status: 'active' }) %>" class="card flex items-center gap-4 p-5 transition hover:border-brand-300 dark:hover:border-brand-500/40">
+          <span class="kpi-icon bg-warning-50 text-warning-600 dark:bg-warning-500/15 dark:text-warning-400">
+            <%- include('/partials/icon', { name: 'exclamation-triangle', className: 'h-6 w-6' }) %>
+          </span>
+          <div>
+            <p class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Active incidents') %></p>
+            <p class="mt-1 text-2xl font-bold text-gray-900 dark:text-white"><%= h.formatNumber(stats.open, 0) %></p>
+          </div>
+        </a>
+        <a href="<%= h.buildQuery('/incidents', { status: 'in_progress' }) %>" class="card flex items-center gap-4 p-5 transition hover:border-brand-300 dark:hover:border-brand-500/40">
+          <span class="kpi-icon bg-blue-light-50 text-blue-light-600 dark:bg-blue-light-500/15 dark:text-blue-light-400">
+            <%- include('/partials/icon', { name: 'clock', className: 'h-6 w-6' }) %>
+          </span>
+          <div>
+            <p class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('In progress') %></p>
+            <p class="mt-1 text-2xl font-bold text-gray-900 dark:text-white"><%= h.formatNumber(stats.inProgress, 0) %></p>
+          </div>
+        </a>
+        <a href="<%= h.buildQuery('/incidents', { status: 'active', severity: 'urgent' }) %>" class="card flex items-center gap-4 p-5 transition hover:border-brand-300 dark:hover:border-brand-500/40">
+          <span class="kpi-icon bg-error-50 text-error-600 dark:bg-error-500/15 dark:text-error-400">
+            <%- include('/partials/icon', { name: 'exclamation-triangle', className: 'h-6 w-6' }) %>
+          </span>
+          <div>
+            <p class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Critical / high') %></p>
+            <p class="mt-1 text-2xl font-bold text-gray-900 dark:text-white"><%= h.formatNumber(stats.urgent, 0) %></p>
+          </div>
+        </a>
+        <a href="<%= h.buildQuery('/incidents', { status: 'active', assignee: 'unassigned' }) %>" class="card flex items-center gap-4 p-5 transition hover:border-brand-300 dark:hover:border-brand-500/40">
+          <span class="kpi-icon bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+            <%- include('/partials/icon', { name: 'user-group', className: 'h-6 w-6' }) %>
+          </span>
+          <div>
+            <p class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Unassigned') %></p>
+            <p class="mt-1 text-2xl font-bold text-gray-900 dark:text-white"><%= h.formatNumber(stats.unassigned, 0) %></p>
+          </div>
+        </a>
+        <div class="card flex items-center gap-4 p-5">
+          <span class="kpi-icon bg-success-50 text-success-600 dark:bg-success-500/15 dark:text-success-400">
+            <%- include('/partials/icon', { name: 'check-circle', className: 'h-6 w-6' }) %>
+          </span>
+          <div>
+            <p class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Resolved this month') %></p>
+            <p class="mt-1 text-2xl font-bold text-gray-900 dark:text-white"><%= h.formatNumber(stats.resolvedMonth, 0) %></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="border-b border-gray-100 p-5 dark:border-gray-800">
+          <form method="GET" action="/incidents" class="flex flex-wrap items-end gap-3">
+            <div class="min-w-[220px] flex-1 md:max-w-sm">
+              <label for="q" class="form-label"><%= t('Search') %></label>
+              <div class="relative">
+                <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400">
+                  <%- include('/partials/icon', { name: 'search', className: 'h-4 w-4' }) %>
+                </span>
+                <input id="q" type="search" name="q" value="<%= search %>" class="form-input pl-10" placeholder="<%= t('Number, title or description…') %>">
+              </div>
+            </div>
+            <div class="w-full sm:w-40">
+              <label for="status" class="form-label"><%= t('Status') %></label>
+              <select id="status" name="status" class="form-select">
+                <option value=""><%= t('All statuses') %></option>
+                <option value="active" <%= activeStatus === 'active' ? 'selected' : '' %>><%= t('Active') %></option>
+                <% Object.values(meta.status).forEach((item) => { %>
+                  <option value="<%= item.value %>" <%= activeStatus === item.value ? 'selected' : '' %>><%= item.label %></option>
+                <% }) %>
+              </select>
+            </div>
+            <div class="w-full sm:w-36">
+              <label for="severity" class="form-label"><%= t('Severity') %></label>
+              <select id="severity" name="severity" class="form-select">
+                <option value=""><%= t('All severities') %></option>
+                <option value="urgent" <%= activeSeverity === 'urgent' ? 'selected' : '' %>><%= t('High + critical') %></option>
+                <% Object.values(meta.severity).forEach((item) => { %>
+                  <option value="<%= item.value %>" <%= activeSeverity === item.value ? 'selected' : '' %>><%= item.label %></option>
+                <% }) %>
+              </select>
+            </div>
+            <div class="w-full sm:w-40">
+              <label for="area" class="form-label"><%= t('Area') %></label>
+              <select id="area" name="area" class="form-select">
+                <option value=""><%= t('All areas') %></option>
+                <% Object.values(meta.area).forEach((item) => { %>
+                  <option value="<%= item.value %>" <%= activeArea === item.value ? 'selected' : '' %>><%= item.label %></option>
+                <% }) %>
+              </select>
+            </div>
+            <div class="w-full sm:w-44">
+              <label for="assignee" class="form-label"><%= t('Assignee') %></label>
+              <select id="assignee" name="assignee" class="form-select">
+                <option value=""><%= t('All assignees') %></option>
+                <option value="unassigned" <%= activeAssignee === 'unassigned' ? 'selected' : '' %>><%= t('Unassigned') %></option>
+                <option value="me" <%= activeAssignee === 'me' ? 'selected' : '' %>><%= t('My incidents') %></option>
+                <% users.forEach((user) => { %>
+                  <option value="<%= user.id %>" <%= activeAssignee === String(user.id) ? 'selected' : '' %>><%= user.name %></option>
+                <% }) %>
+              </select>
+            </div>
+            <div class="w-full sm:w-36">
+              <label for="from" class="form-label"><%= t('From') %></label>
+              <input id="from" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}" placeholder="dd/mm/yyyy" maxlength="10" name="from" value="<%= h.dateInput(dateFrom) %>" class="form-input">
+            </div>
+            <div class="w-full sm:w-36">
+              <label for="to" class="form-label"><%= t('To') %></label>
+              <input id="to" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}" placeholder="dd/mm/yyyy" maxlength="10" name="to" value="<%= h.dateInput(dateTo) %>" class="form-input">
+            </div>
+            <div class="flex flex-wrap items-center gap-1 pb-0.5">
+              <a href="<%= h.buildQuery('/incidents', { q: search, status: activeStatus, severity: activeSeverity, area: activeArea, assignee: activeAssignee, from: h.dateInput(thisMonth.from), to: h.dateInput(thisMonth.to) }) %>" class="btn btn-secondary btn-sm"><%= t('This month') %></a>
+              <a href="<%= h.buildQuery('/incidents', { q: search, status: activeStatus, severity: activeSeverity, area: activeArea, assignee: activeAssignee, from: h.dateInput(previousMonth.from), to: h.dateInput(previousMonth.to) }) %>" class="btn btn-secondary btn-sm"><%= t('Previous month') %></a>
+            </div>
+            <button type="submit" class="btn btn-secondary"><%= t('Apply') %></button>
+            <% if (hasFilters) { %><a href="/incidents" class="btn btn-ghost"><%= t('Reset') %></a><% } %>
+          </form>
+        </div>
+
+        <div class="flex flex-col gap-2 border-b border-gray-100 px-5 py-3 dark:border-gray-800 sm:flex-row sm:items-center sm:justify-between">
+          <h2 class="card-title"><%= t('Reported incidents') %></h2>
+          <span class="shrink-0 rounded-full bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+            <%= h.pluralize(pagination.total, 'incident', 'incidents') %>
+          </span>
+        </div>
+
+        <div class="table-wrap">
+          <table class="table-base min-w-[1200px]">
+            <thead>
+              <tr>
+                <th class="table-th"><%= t('Incident') %></th>
+                <th class="table-th"><%= t('Area') %></th>
+                <th class="table-th"><%= t('Severity') %></th>
+                <th class="table-th"><%= t('Status') %></th>
+                <th class="table-th"><%= t('Assignee') %></th>
+                <th class="table-th"><%= t('Reported by') %></th>
+                <th class="table-th"><%= t('Reported') %></th>
+                <th class="table-th"><%= t('Last activity') %></th>
+                <th class="table-th text-right"><%= t('Actions') %></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% rows.forEach((row) => { %>
+                <tr class="table-row">
+                  <td class="table-td">
+                    <a href="/incidents/<%= row.id %>" class="font-medium text-gray-900 hover:text-brand-600 dark:text-white/90 dark:hover:text-brand-400"><%= row.title %></a>
+                    <span class="mt-0.5 block font-mono text-[11px] text-gray-400"><%= row.incident_no %></span>
+                    <% if (row.machine_name || row.production_line_name || row.pos_location_name) { %>
+                      <span class="mt-0.5 block text-[11px] text-gray-400">
+                        <%= [row.machine_name, row.production_line_name, row.pos_location_name].filter(Boolean).join(' · ') %>
+                      </span>
+                    <% } %>
+                  </td>
+                  <td class="table-td"><%= (meta.area[row.area] || {}).label || row.area %></td>
+                  <td class="table-td"><%- include('/incidents/partials/badge', { meta: meta.severity, value: row.severity }) %></td>
+                  <td class="table-td"><%- include('/incidents/partials/badge', { meta: meta.status, value: row.status }) %></td>
+                  <td class="table-td"><%= row.assigned_to_name || t('Unassigned') %></td>
+                  <td class="table-td text-gray-500 dark:text-gray-400"><%= row.reported_by_name || '—' %></td>
+                  <td class="table-td whitespace-nowrap text-gray-500 dark:text-gray-400"><%= h.formatDateTime(row.reported_at) %></td>
+                  <td class="table-td whitespace-nowrap text-gray-500 dark:text-gray-400"><%= h.formatDateTime(row.last_activity_at) %></td>
+                  <td class="table-td text-right">
+                    <a href="/incidents/<%= row.id %>" class="btn-icon" title="<%= t('View') %>">
+                      <%- include('/partials/icon', { name: 'eye', className: 'h-4 w-4' }) %>
+                    </a>
+                  </td>
+                </tr>
+              <% }) %>
+              <% if (!rows.length) { %>
+                <tr>
+                  <td colspan="9" class="px-6 py-16 text-center">
+                    <span class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-gray-400 dark:bg-gray-800">
+                      <%- include('/partials/icon', { name: 'exclamation-triangle', className: 'h-6 w-6' }) %>
+                    </span>
+                    <p class="text-sm font-medium text-gray-700 dark:text-gray-300"><%= t('No incidents found') %></p>
+                    <p class="mt-1 text-sm text-gray-400"><%= hasFilters ? t('No incidents match the current filters.') : t('Report the first incident to start tracking.') %></p>
+                    <a href="/incidents/new" class="btn btn-primary btn-sm mt-4"><%= t('New incident') %></a>
+                  </td>
+                </tr>
+              <% } %>
+            </tbody>
+          </table>
+        </div>
+
+        <%- include('/partials/pagination', { pagination, basePath: '/incidents', query }) %>
+      </div>
+    </div>
+  </main>
+  <%- include('/layouts/footer') %>
+</div>

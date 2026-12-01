@@ -41,6 +41,7 @@ const priceRoutes = require('./routes/prices');
 const taxRoutes = require('./routes/taxes');
 const salesArcaImportRoutes = require('./routes/salesArcaImport');
 const emailRoutes = require('./routes/emails');
+const incidentRoutes = require('./routes/incidents');
 const settingsRoutes = require('./routes/settings');
 
 async function createApp() {
@@ -168,6 +169,7 @@ async function createApp() {
   app.use('/finance/prices', requireRole('admin', 'manager'), priceRoutes);
   app.use('/finance/taxes', requireRole('admin', 'manager'), taxRoutes);
   app.use('/finance', requireRole('admin', 'manager'), financeRoutes);
+  app.use('/incidents', incidentRoutes);
   app.use('/emails', emailRoutes);
   app.use('/', settingsRoutes);
 

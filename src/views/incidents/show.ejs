@@ -1,0 +1,269 @@
+<%- include('/layouts/head') %>
+<%- include('/layouts/sidebar') %>
+<div class="flex min-h-screen flex-col lg:pl-[290px]">
+  <%- include('/layouts/header') %>
+  <main class="flex-1 p-4 md:p-6">
+    <div class="mx-auto max-w-[1500px]">
+
+      <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-mono text-xs font-medium text-gray-400"><%= row.incident_no %></span>
+            <%- include('/incidents/partials/badge', { meta: meta.status, value: row.status }) %>
+            <%- include('/incidents/partials/badge', { meta: meta.severity, value: row.severity }) %>
+            <span class="badge bg-gray-100 text-gray-600 ring-gray-500/20 dark:bg-gray-800 dark:text-gray-300"><%= (meta.area[row.area] || {}).label || row.area %></span>
+          </div>
+          <h1 class="page-title mt-2"><%= row.title %></h1>
+          <p class="page-subtitle">
+            <%= t('Reported by {name} on {date}.', { name: row.reported_by_name || t('Unknown'), date: h.formatDateTime(row.reported_at) }) %>
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <a href="/incidents" class="btn btn-secondary btn-sm">
+            <%- include('/partials/icon', { name: 'arrow-left', className: 'h-4 w-4' }) %>
+            <%= t('Back to incidents') %>
+          </a>
+          <% if (canManage) { %>
+            <a href="/incidents/<%= row.id %>/edit" class="btn btn-secondary btn-sm">
+              <%- include('/partials/icon', { name: 'pencil', className: 'h-4 w-4' }) %>
+              <%= t('Edit incident') %>
+            </a>
+          <% } %>
+          <% if (canDelete) { %>
+            <form method="POST" action="/incidents/<%= row.id %>/delete" data-confirm="<%= t('Delete incident {number}? This cannot be undone.', { number: row.incident_no }) %>">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button type="submit" class="btn btn-danger btn-sm">
+                <%- include('/partials/icon', { name: 'trash', className: 'h-4 w-4' }) %>
+                <%= t('Delete') %>
+              </button>
+            </form>
+          <% } %>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-5 xl:grid-cols-3">
+        <div class="space-y-5 xl:col-span-2">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title"><%= t('Description') %></h2>
+            </div>
+            <div class="whitespace-pre-line p-5 text-sm leading-relaxed text-gray-700 dark:text-gray-300 md:p-6"><%= row.description %></div>
+          </div>
+
+          <% if (row.resolution) { %>
+            <div class="card border-success-200 dark:border-success-500/30">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title"><%= t('Resolution') %></h2>
+                  <% if (row.resolved_at) { %><p class="mt-0.5 text-xs text-gray-400"><%= t('Resolved {date}', { date: h.formatDateTime(row.resolved_at) }) %></p><% } %>
+                </div>
+              </div>
+              <div class="whitespace-pre-line p-5 text-sm leading-relaxed text-gray-700 dark:text-gray-300 md:p-6"><%= row.resolution %></div>
+            </div>
+          <% } %>
+
+          <div class="card" id="timeline">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title"><%= t('Timeline') %></h2>
+                <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('Notes, work performed and every status change.') %></p>
+              </div>
+              <span class="rounded-full bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300"><%= h.pluralize(updates.length, 'update', 'updates') %></span>
+            </div>
+
+            <form method="POST" action="/incidents/<%= row.id %>/updates" class="border-b border-gray-100 p-5 dark:border-gray-800 md:p-6">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-[180px_140px_1fr] sm:items-end">
+                <div>
+                  <label for="update_type" class="form-label"><%= t('Update type') %></label>
+                  <select id="update_type" name="update_type" class="form-select">
+                    <option value="note"><%= t('Note') %></option>
+                    <option value="work"><%= t('Work performed') %></option>
+                  </select>
+                </div>
+                <div>
+                  <label for="minutes_spent" class="form-label"><%= t('Minutes spent') %></label>
+                  <input id="minutes_spent" name="minutes_spent" type="number" min="0" step="1" class="form-input" placeholder="0">
+                </div>
+                <p class="hidden text-xs text-gray-400 sm:block"><%= t('Minutes are stored only for work entries.') %></p>
+              </div>
+              <div class="mt-3">
+                <label for="body" class="form-label"><%= t('Note or work detail') %></label>
+                <textarea id="body" name="body" rows="3" class="form-textarea" placeholder="<%= t('What was checked, changed or learned?') %>" required></textarea>
+              </div>
+              <div class="mt-3 flex justify-end">
+                <button type="submit" class="btn btn-primary btn-sm">
+                  <%- include('/partials/icon', { name: 'plus', className: 'h-4 w-4' }) %>
+                  <%= t('Add update') %>
+                </button>
+              </div>
+            </form>
+
+            <% const dotTones = { success: 'bg-success-500', error: 'bg-error-500', warning: 'bg-warning-500', info: 'bg-blue-light-500', purple: 'bg-purple-500', gray: 'bg-gray-400' }; %>
+            <ol class="space-y-0 p-5 md:p-6">
+              <% updates.forEach((update, index) => { const updateMeta = meta.update[update.update_type] || { label: update.update_type, tone: 'gray' }; %>
+                <li class="relative flex gap-3 pb-6 <%= index === updates.length - 1 ? 'pb-0' : '' %>">
+                  <div class="flex flex-col items-center">
+                    <span class="mt-1 h-2.5 w-2.5 shrink-0 rounded-full <%= dotTones[updateMeta.tone] || dotTones.gray %>"></span>
+                    <% if (index !== updates.length - 1) { %><span class="mt-1 w-px flex-1 bg-gray-200 dark:bg-gray-700"></span><% } %>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-col justify-between gap-1 sm:flex-row sm:items-center">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <%- include('/incidents/partials/badge', { meta: meta.update, value: update.update_type }) %>
+                        <span class="text-sm font-medium text-gray-800 dark:text-gray-200"><%= update.user_name || t('System') %></span>
+                      </div>
+                      <time class="text-xs text-gray-400"><%= h.formatDateTime(update.created_at) %></time>
+                    </div>
+
+                    <% if (update.update_type === 'status_change' && update.from_status && update.to_status) { %>
+                      <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">
+                        <%= (meta.status[update.from_status] || {}).label || update.from_status %>
+                        <span class="mx-1 text-gray-400">→</span>
+                        <span class="font-medium"><%= (meta.status[update.to_status] || {}).label || update.to_status %></span>
+                      </p>
+                    <% } %>
+
+                    <% if (update.update_type === 'severity_change' && update.from_severity && update.to_severity) { %>
+                      <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">
+                        <%= (meta.severity[update.from_severity] || {}).label || update.from_severity %>
+                        <span class="mx-1 text-gray-400">→</span>
+                        <span class="font-medium"><%= (meta.severity[update.to_severity] || {}).label || update.to_severity %></span>
+                      </p>
+                    <% } %>
+
+                    <% if (update.update_type === 'assignment') { %>
+                      <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">
+                        <%= update.from_user_name || t('Unassigned') %>
+                        <span class="mx-1 text-gray-400">→</span>
+                        <span class="font-medium"><%= update.to_user_name || t('Unassigned') %></span>
+                      </p>
+                    <% } %>
+
+                    <% if (update.body) { %>
+                      <p class="mt-2 whitespace-pre-line text-sm leading-relaxed text-gray-700 dark:text-gray-300"><%= update.body %></p>
+                    <% } %>
+
+                    <% if (update.minutes_spent) { %>
+                      <p class="mt-2 text-xs text-gray-400"><%= t('{count} minutes spent', { count: update.minutes_spent }) %></p>
+                    <% } %>
+                  </div>
+                </li>
+              <% }) %>
+            </ol>
+          </div>
+        </div>
+
+        <div class="space-y-5">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title"><%= t('Details') %></h2>
+            </div>
+            <dl class="space-y-4 p-5 text-sm">
+              <div class="flex items-center justify-between gap-3">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('Status') %></dt>
+                <dd><%- include('/incidents/partials/badge', { meta: meta.status, value: row.status }) %></dd>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('Severity') %></dt>
+                <dd><%- include('/incidents/partials/badge', { meta: meta.severity, value: row.severity }) %></dd>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('Area') %></dt>
+                <dd class="font-medium text-gray-800 dark:text-gray-200"><%= (meta.area[row.area] || {}).label || row.area %></dd>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('Assignee') %></dt>
+                <dd class="font-medium text-gray-800 dark:text-gray-200"><%= row.assigned_to_name || t('Unassigned') %></dd>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('Reported by') %></dt>
+                <dd class="font-medium text-gray-800 dark:text-gray-200"><%= row.reported_by_name || t('Unknown') %></dd>
+              </div>
+              <div class="flex items-center justify-between gap-3 border-t border-gray-100 pt-4 dark:border-gray-800">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('Occurred at') %></dt>
+                <dd class="text-right text-gray-800 dark:text-gray-200"><%= row.occurred_at ? h.formatDateTime(row.occurred_at) : '—' %></dd>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('Reported') %></dt>
+                <dd class="text-right text-gray-800 dark:text-gray-200"><%= h.formatDateTime(row.reported_at) %></dd>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('Due date') %></dt>
+                <dd class="text-right text-gray-800 dark:text-gray-200"><%= row.due_at ? h.formatDate(row.due_at) : '—' %></dd>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('Last activity') %></dt>
+                <dd class="text-right text-gray-800 dark:text-gray-200"><%= h.formatDateTime(row.last_activity_at) %></dd>
+              </div>
+              <% if (row.machine_name || row.production_line_name || row.pos_location_name) { %>
+                <div class="border-t border-gray-100 pt-4 dark:border-gray-800">
+                  <dt class="text-gray-500 dark:text-gray-400"><%= t('Affected equipment or location') %></dt>
+                  <dd class="mt-1 space-y-1 text-gray-800 dark:text-gray-200">
+                    <% if (row.machine_name) { %><p><%- include('/partials/icon', { name: 'cog', className: 'mr-1 inline h-4 w-4 text-gray-400' }) %><%= row.machine_name %></p><% } %>
+                    <% if (row.production_line_name) { %><p><%- include('/partials/icon', { name: 'factory', className: 'mr-1 inline h-4 w-4 text-gray-400' }) %><%= row.production_line_code ? `${row.production_line_code} · ` : '' %><%= row.production_line_name %></p><% } %>
+                    <% if (row.pos_location_name) { %><p><%- include('/partials/icon', { name: 'building', className: 'mr-1 inline h-4 w-4 text-gray-400' }) %><%= row.pos_location_code ? `${row.pos_location_code} · ` : '' %><%= row.pos_location_name %></p><% } %>
+                  </dd>
+                </div>
+              <% } %>
+            </dl>
+          </div>
+
+          <% if (canManage) { %>
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title"><%= t('Change status') %></h2>
+              </div>
+              <% if (allowedStatuses.length) { %>
+                <% const actionLabels = { in_progress: ['resolved', 'closed'].includes(row.status) ? t('Reopen') : t('Start'), waiting: t('Put on hold'), resolved: t('Resolve'), closed: t('Close'), cancelled: t('Cancel incident') }; %>
+                <form method="POST" action="/incidents/<%= row.id %>/status" class="space-y-3 p-5">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <div>
+                    <label for="status" class="form-label"><%= t('New status') %></label>
+                    <select id="status" name="status" class="form-select">
+                      <% allowedStatuses.forEach((status) => { %>
+                        <option value="<%= status %>"><%= actionLabels[status] || (meta.status[status] || {}).label || status %></option>
+                      <% }) %>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="note" class="form-label"><%= t('Note or reason') %></label>
+                    <textarea id="note" name="note" rows="3" class="form-textarea" placeholder="<%= t('Optional note. Required as resolution or cancellation reason.') %>"></textarea>
+                  </div>
+                  <p class="text-xs text-gray-400"><%= t('A resolution is required to resolve. A reason is required to cancel.') %></p>
+                  <button type="submit" class="btn btn-primary btn-sm w-full"><%= t('Update status') %></button>
+                </form>
+              <% } else { %>
+                <p class="p-5 text-sm text-gray-500 dark:text-gray-400"><%= t('This incident is cancelled and cannot change status.') %></p>
+              <% } %>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title"><%= t('Assignment') %></h2>
+              </div>
+              <form method="POST" action="/incidents/<%= row.id %>/assign" class="space-y-3 p-5">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <div>
+                  <label for="assigned_to" class="form-label"><%= t('Assignee') %></label>
+                  <select id="assigned_to" name="assigned_to" class="form-select">
+                    <option value=""><%= t('Unassigned') %></option>
+                    <% users.forEach((user) => { %>
+                      <option value="<%= user.id %>" <%= Number(row.assigned_to) === Number(user.id) ? 'selected' : '' %>><%= user.name %></option>
+                    <% }) %>
+                  </select>
+                </div>
+                <div>
+                  <label for="assign_note" class="form-label"><%= t('Note') %></label>
+                  <input id="assign_note" name="note" type="text" class="form-input" placeholder="<%= t('Optional') %>">
+                </div>
+                <button type="submit" class="btn btn-secondary btn-sm w-full"><%= t('Save assignment') %></button>
+              </form>
+            </div>
+          <% } %>
+        </div>
+      </div>
+    </div>
+  </main>
+  <%- include('/layouts/footer') %>
+</div>
