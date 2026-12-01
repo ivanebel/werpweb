@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const db = require('../src/db');
-const { postScaleRecordStock, importLegacyRows, scaleStockQuantity } = require('../src/lib/scaleRecords.js');
+const { postScaleRecordStock, importLegacyRows, scaleStockQuantity, SCALE_STATS_SELECT } = require('../src/lib/scaleRecords.js');
 
 const suffix = `${Date.now()}`.slice(-8);
 const legacyBase = 910000000 + Number(suffix);
@@ -189,6 +189,33 @@ async function cleanup() {
   legacyIds.push(legacyBase + 101);
   assert.equal(backlog.stockPosted, 0);
   assert.equal(await stockOf(importProduct), 1.5);
+
+  // Summary statistics ignore out-of-range weights, including tare errors
+  // that produce negative or very low values.
+  const statIds = [legacyBase + 200, legacyBase + 201, legacyBase + 202, legacyBase + 203];
+  await createRecord({ legacyId: statIds[0], productId: kgProduct, label: `LBL-${suffix}-S1`, weight: 0.25, inRange: 1 });
+  await createRecord({ legacyId: statIds[1], productId: kgProduct, label: `LBL-${suffix}-S2`, weight: 0.26, inRange: 1 });
+  await createRecord({ legacyId: statIds[2], productId: kgProduct, label: `LBL-${suffix}-S3`, weight: -0.002, inRange: 0, status: 'R' });
+  await createRecord({ legacyId: statIds[3], productId: kgProduct, label: `LBL-${suffix}-S4`, weight: 0.1, inRange: null, status: null });
+  const stats = await db.one(
+    `${SCALE_STATS_SELECT} WHERE sr.legacy_id IN (${statIds.map(() => '?').join(',')})`,
+    statIds,
+  );
+  assert.equal(Number(stats.min_weight), 0.25);
+  assert.equal(Number(stats.max_weight), 0.26);
+  assert.equal(Number(stats.average_weight), 0.255);
+  assert.equal(Number(stats.total_real_weight), 0.608);
+  assert.equal(Number(stats.in_range), 2);
+  assert.equal(Number(stats.out_of_range), 1);
+  assert.equal(Number(stats.unknown_range), 1);
+
+  const noRangeStats = await db.one(
+    `${SCALE_STATS_SELECT} WHERE sr.legacy_id IN (?, ?)`,
+    [statIds[2], statIds[3]],
+  );
+  assert.equal(Number(noRangeStats.min_weight), 0);
+  assert.equal(Number(noRangeStats.max_weight), 0);
+  assert.equal(Number(noRangeStats.average_weight), 0);
 
   console.log('Scale stock checks passed');
 })()

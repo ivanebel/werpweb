@@ -444,7 +444,7 @@ The QR is treated as a data-entry helper, not as proof of authenticity. Run the 
 
 ### Scale records and optional stock posting
 
-1. The Bizerba GLM-e sync imports each weighed item into **Manufacturing → Scale records**. Weights are stored in kilograms and the linked product is resolved through the product **Old ID**.
+1. The Bizerba GLM-e sync imports each weighed item into **Manufacturing → Scale records**. Weights are stored in kilograms and the linked product is resolved through the product **Old ID**. The filtered summary shows minimum, maximum and average weights using only in-range records, so out-of-range or tare-error weighings do not distort them; totals still include every record.
 2. Stock posting is **off by default**. It is controlled from the **Automatic stock update** panel on the scale-records page (administrators and managers).
 3. When enabled, only records **weighed and imported after the moment you enable it** are posted. Historical rows are never backfilled automatically, so enabling the toggle cannot inflate stock with past weighings.
 4. Each eligible record adds stock according to the product: **products sold by weight** add the real weight in kilograms; **products sold by unit** add one selling unit per weighing (each label represents one package), even when the product has a reference weight such as 180 g. The movement is `production_in` with reference type `scale_record`.

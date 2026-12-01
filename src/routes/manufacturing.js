@@ -11,7 +11,7 @@ const productionStock = require('../lib/productionStock');
 const { requireRole } = require('../middleware/web');
 const config = require('../config');
 const { runScaleSync } = require('../lib/scaleSync');
-const { postScaleRecordStock } = require('../lib/scaleRecords');
+const { postScaleRecordStock, SCALE_STATS_SELECT } = require('../lib/scaleRecords');
 const { updateSettings } = require('../lib/settings');
 
 const round4 = materials.round4;
@@ -3159,25 +3159,8 @@ router.get('/scale-records', async (req, res, next) => {
     const { where, params, lot, product, label, range, duplicates, unmatched } = filters;
     const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
     const statsRow = await one(
-      `SELECT
-         COUNT(*) AS items,
-         COALESCE(SUM(sr.real_weight), 0) AS total_real_weight,
-         COALESCE(SUM(sr.printed_weight), 0) AS total_printed_weight,
-         COALESCE(SUM(sr.printed_price), 0) AS total_printed_price,
-         COALESCE(AVG(sr.real_weight), 0) AS average_weight,
-         COALESCE(MIN(sr.real_weight), 0) AS min_weight,
-         COALESCE(MAX(sr.real_weight), 0) AS max_weight,
-         COUNT(DISTINCT CASE WHEN sr.label_id IS NOT NULL AND sr.label_id <> '' AND sr.label_id <> '0' THEN sr.label_id END) AS labels,
-         COUNT(DISTINCT CASE WHEN sr.box_id IS NOT NULL AND sr.box_id <> '' AND sr.box_id <> '0' THEN sr.box_id END) AS boxes,
-         COUNT(DISTINCT CASE WHEN sr.pallet_id IS NOT NULL AND sr.pallet_id <> '' AND sr.pallet_id <> '0' THEN sr.pallet_id END) AS pallets,
-         COALESCE(SUM(sr.in_range = 1), 0) AS in_range,
-         COALESCE(SUM(sr.in_range = 0), 0) AS out_of_range,
-         COALESCE(SUM(sr.in_range IS NULL), 0) AS unknown_range,
-         COALESCE(SUM(sr.duplicate_label = 1), 0) AS duplicates,
-         COALESCE(SUM(sr.product_id IS NULL), 0) AS unmatched
-       FROM scale_records sr
-       LEFT JOIN products p ON p.id = sr.product_id
-       ${whereSql}`,
+      `${SCALE_STATS_SELECT}
+        ${whereSql}`,
       params,
     );
 

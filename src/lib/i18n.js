@@ -1197,7 +1197,8 @@ const ES = {
   'Boxes': 'Cajas',
   'Pallets': 'Pallets',
   'Filtered summary': 'Resumen filtrado',
-  'Weights are shown in kilograms.': 'Los pesos se muestran en kilogramos.',
+  'Weights are shown in kilograms. Minimum, maximum and average use only in-range records.':
+    'Los pesos se muestran en kilogramos. El mínimo, el máximo y el promedio consideran solo registros dentro de rango.',
   'Average weight': 'Peso promedio',
   'Minimum weight': 'Peso mínimo',
   'Maximum weight': 'Peso máximo',
