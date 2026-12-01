@@ -4,6 +4,7 @@
   <%- include('/layouts/header') %>
   <main class="flex-1 p-4 md:p-6">
     <div class="mx-auto max-w-[1600px]">
+      <% const showDateFilter = doc.kind === 'sales_invoice' || doc.kind === 'purchase_invoice'; %>
 
       <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
@@ -151,8 +152,22 @@
                 <% }) %>
               </select>
             </div>
+            <% if (showDateFilter) { %>
+              <div class="w-full sm:w-36">
+                <label for="from" class="form-label"><%= t('From') %></label>
+                <input id="from" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}" placeholder="dd/mm/yyyy" maxlength="10" name="from" value="<%= h.dateInput(dateFrom) %>" class="form-input">
+              </div>
+              <div class="w-full sm:w-36">
+                <label for="to" class="form-label"><%= t('To') %></label>
+                <input id="to" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}" placeholder="dd/mm/yyyy" maxlength="10" name="to" value="<%= h.dateInput(dateTo) %>" class="form-input">
+              </div>
+              <div class="flex flex-wrap items-center gap-1 pb-0.5">
+                <a href="<%= h.buildQuery(doc.basePath, { q: search, status: activeStatus, from: h.dateInput(thisMonth.from), to: h.dateInput(thisMonth.to) }) %>" class="btn btn-secondary btn-sm"><%= t('This month') %></a>
+                <a href="<%= h.buildQuery(doc.basePath, { q: search, status: activeStatus, from: h.dateInput(previousMonth.from), to: h.dateInput(previousMonth.to) }) %>" class="btn btn-secondary btn-sm"><%= t('Previous month') %></a>
+              </div>
+            <% } %>
             <button type="submit" class="btn btn-secondary">Apply</button>
-            <% if (search || activeStatus) { %><a href="<%= doc.basePath %>" class="btn btn-ghost">Reset</a><% } %>
+            <% if (search || activeStatus || dateFrom || dateTo) { %><a href="<%= doc.basePath %>" class="btn btn-ghost">Reset</a><% } %>
           </form>
           <span class="shrink-0 rounded-full bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">
             <%= h.pluralize(pagination.total, doc.singularLower, doc.titleLower) %>

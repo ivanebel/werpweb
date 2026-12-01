@@ -261,6 +261,15 @@ function addDaysISO(dateStr, days) {
   return d.toISOString().slice(0, 10);
 }
 
+function monthBounds(offset = 0) {
+  const now = new Date();
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth() + (Number(offset) || 0);
+  const first = new Date(Date.UTC(year, month, 1));
+  const last = new Date(Date.UTC(year, month + 1, 0));
+  return { from: first.toISOString().slice(0, 10), to: last.toISOString().slice(0, 10) };
+}
+
 // Lot numbers are commonly the production date written as DD.MM.YY.
 function lotFromDate(dateStr) {
   const match = String(dateStr || '').slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -366,6 +375,7 @@ function forLocale(locale = DEFAULT_LOCALE) {
     buildQuery,
     todayISO,
     addDaysISO,
+    monthBounds,
     weekStartISO,
     formatDuration,
     formatTime,
@@ -415,6 +425,7 @@ module.exports = {
   buildQuery,
   todayISO,
   addDaysISO,
+  monthBounds,
   weekStartISO,
   formatDuration,
   formatTime,

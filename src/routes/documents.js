@@ -3,7 +3,7 @@
 const express = require('express');
 const { getPool, query, one, withTransaction } = require('../db');
 const { nextNumber } = require('../lib/sequences');
-const { pagination, toNumber, todayISO, addDaysISO, formatMoney } = require('../lib/helpers');
+const { pagination, toNumber, todayISO, addDaysISO, monthBounds, formatMoney } = require('../lib/helpers');
 const { translator } = require('../lib/i18n');
 const { requireRole } = require('../middleware/web');
 const arca = require('../lib/arca');
@@ -1183,6 +1183,13 @@ function makeDocumentRouter(config) {
       const lc = localizeDocConfig(config, req.locale);
       const search = String(req.query.q || '').trim();
       const status = String(req.query.status || '');
+      const fromRaw = String(req.query.from || '').trim();
+      const toRaw = String(req.query.to || '').trim();
+      let dateFrom = fromRaw ? parseDateInput(fromRaw) : null;
+      let dateTo = toRaw ? parseDateInput(toRaw) : null;
+      if (dateFrom && dateTo && dateFrom > dateTo) {
+        [dateFrom, dateTo] = [dateTo, dateFrom];
+      }
       const where = [];
       const params = [];
       if (search) {
@@ -1194,6 +1201,14 @@ function makeDocumentRouter(config) {
       if (status) {
         where.push('t.status = ?');
         params.push(status);
+      }
+      if (dateFrom) {
+        where.push(`t.\`${config.dateField}\` >= ?`);
+        params.push(dateFrom);
+      }
+      if (dateTo) {
+        where.push(`t.\`${config.dateField}\` <= ?`);
+        params.push(dateTo);
       }
       const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
       const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
@@ -1313,6 +1328,10 @@ function makeDocumentRouter(config) {
         pagination: pag,
         search,
         activeStatus: status,
+        dateFrom,
+        dateTo,
+        thisMonth: monthBounds(0),
+        previousMonth: monthBounds(-1),
         orderRequirements,
         stats: {
           openCount,
