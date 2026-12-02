@@ -15,7 +15,8 @@
 
         <div>
           <label for="employee_no" class="form-label"><%= t('Employee number') %></label>
-          <input id="employee_no" name="employee_no" type="text" inputmode="numeric" autocomplete="username" value="<%= employeeNo %>" class="form-input text-base" placeholder="<%= t('Your employee number') %>" required autofocus>
+          <input id="employee_no" name="employee_no" type="text" inputmode="text" autocomplete="username" autocapitalize="characters" spellcheck="false" value="<%= employeeNo %>" class="form-input text-base" placeholder="EMP-0005" required autofocus>
+          <p class="form-help"><%= t('Enter the full employee number, including its prefix. For example EMP-0005.') %></p>
         </div>
 
         <div>

@@ -1465,6 +1465,8 @@ const ES = {
   'Employee attendance': 'Asistencia del empleado',
   'Employee number': 'Número de empleado',
   'Your employee number': 'Tu número de empleado',
+  'Enter the full employee number, including its prefix. For example EMP-0005.':
+    'Ingresá el número de empleado completo, con su prefijo. Por ejemplo EMP-0005.',
   'PIN': 'PIN',
   'Sign in': 'Ingresar',
   'Use the employee number and PIN provided by your supervisor.':
