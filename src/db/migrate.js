@@ -345,6 +345,41 @@ async function upgradeSchema(conn, dbName) {
       WHERE r.punch_count = 0`,
   );
 
+  // ------------------------------------------------- attendance QR portal
+  await addColumn(conn, dbName, 'attendance_punches', 'site_id', 'INT UNSIGNED NULL AFTER source');
+  await addColumn(conn, dbName, 'attendance_punches', 'latitude', 'DECIMAL(10,7) NULL AFTER site_id');
+  await addColumn(conn, dbName, 'attendance_punches', 'longitude', 'DECIMAL(10,7) NULL AFTER latitude');
+  await addColumn(conn, dbName, 'attendance_punches', 'accuracy_m', 'INT UNSIGNED NULL AFTER longitude');
+  await addColumn(conn, dbName, 'attendance_punches', 'distance_m', 'INT UNSIGNED NULL AFTER accuracy_m');
+  await addColumn(conn, dbName, 'attendance_punches', 'location_status', "ENUM('ok','outside','denied','unavailable','no_geofence') NULL AFTER distance_m");
+  await addColumn(conn, dbName, 'attendance_punches', 'ip_address', 'VARCHAR(45) NULL AFTER location_status');
+  await addColumn(conn, dbName, 'attendance_punches', 'user_agent', 'VARCHAR(255) NULL AFTER ip_address');
+  await addIndex(conn, dbName, 'attendance_punches', 'idx_attendance_punches_site', 'KEY `idx_attendance_punches_site` (`site_id`, `punch_at`)');
+
+  const [punchSourceColumns] = await conn.query(
+    `SELECT COLUMN_TYPE AS column_type
+       FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'attendance_punches' AND COLUMN_NAME = 'source'
+      LIMIT 1`,
+    [dbName],
+  );
+  if (punchSourceColumns.length && !String(punchSourceColumns[0].column_type || punchSourceColumns[0].COLUMN_TYPE).includes("'web'")) {
+    await conn.query("ALTER TABLE attendance_punches MODIFY COLUMN source ENUM('manual','import','web') NOT NULL DEFAULT 'manual'");
+    console.log('[migrate] added web attendance punch source');
+  }
+
+  const [recordSourceColumns] = await conn.query(
+    `SELECT COLUMN_TYPE AS column_type
+       FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'attendance_records' AND COLUMN_NAME = 'source'
+      LIMIT 1`,
+    [dbName],
+  );
+  if (recordSourceColumns.length && !String(recordSourceColumns[0].column_type || recordSourceColumns[0].COLUMN_TYPE).includes("'mixed'")) {
+    await conn.query("ALTER TABLE attendance_records MODIFY COLUMN source ENUM('manual','import','web','mixed') NOT NULL DEFAULT 'manual'");
+    console.log('[migrate] added web attendance record source');
+  }
+
   // --------------------------------------------------------- ARCA invoicing
   await addColumn(conn, dbName, 'sales_invoices', 'document_type_code', 'SMALLINT UNSIGNED NULL AFTER invoice_no');
   await addColumn(conn, dbName, 'sales_invoices', 'cae', 'VARCHAR(14) NULL AFTER document_type_code');

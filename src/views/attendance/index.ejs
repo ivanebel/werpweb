@@ -44,6 +44,16 @@
             <%- include('/partials/icon', { name: 'upload', className: 'h-4 w-4' }) %>
             <%= t('Import JSON') %>
           </a>
+          <% if (canManageAttendance) { %>
+            <a href="/attendance/sites" class="btn btn-secondary btn-sm">
+              <%- include('/partials/icon', { name: 'barcode', className: 'h-4 w-4' }) %>
+              <%= t('Sites & QR') %>
+            </a>
+            <a href="/attendance/portal-accounts" class="btn btn-secondary btn-sm">
+              <%- include('/partials/icon', { name: 'shield', className: 'h-4 w-4' }) %>
+              <%= t('Portal PINs') %>
+            </a>
+          <% } %>
           <a href="/attendance/new<%= employeeFilterId ? '?employee_id=' + employeeFilterId : '' %>" class="btn btn-primary btn-sm">
             <%- include('/partials/icon', { name: 'plus', className: 'h-4 w-4' }) %>
             <%= t('Record time') %>
@@ -247,6 +257,9 @@
                               </a>
                             </div>
                             <div class="mt-1.5 flex flex-wrap items-center gap-1">
+                              <% if (record.has_web_punch) { %>
+                                <span class="inline-flex items-center rounded-full bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-700 ring-1 ring-inset ring-brand-600/20 dark:bg-brand-500/15 dark:text-brand-300" title="<%= t('Contains QR punches') %>"><%= t('QR') %></span>
+                              <% } %>
                               <span class="inline-flex items-center gap-1 rounded-full bg-white/70 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600 ring-1 ring-inset ring-black/5 dark:bg-gray-900/40 dark:text-gray-300 dark:ring-white/10">
                                 <span class="h-1.5 w-1.5 rounded-full <%= h.statusDot(record.punctuality) %>"></span>
                                 <%= h.statusInfo(record.punctuality).label %>

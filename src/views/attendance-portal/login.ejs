@@ -1,0 +1,43 @@
+<%- include('/layouts/head') %>
+<%- include('/partials/flash') %>
+<main class="flex min-h-screen flex-col items-center justify-center px-4 py-8">
+  <div class="w-full max-w-sm">
+    <div class="mb-6 text-center">
+      <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-500 text-xl font-bold text-white shadow-theme-md">W</span>
+      <h1 class="mt-4 text-2xl font-bold text-gray-900 dark:text-white"><%= t('Employee attendance') %></h1>
+      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400"><%= settings.company_name %></p>
+    </div>
+
+    <div class="card p-6">
+      <form method="POST" action="/attendance/portal/login" class="space-y-5">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="next" value="<%= nextUrl %>">
+
+        <div>
+          <label for="employee_no" class="form-label"><%= t('Employee number') %></label>
+          <input id="employee_no" name="employee_no" type="text" inputmode="numeric" autocomplete="username" value="<%= employeeNo %>" class="form-input text-base" placeholder="<%= t('Your employee number') %>" required autofocus>
+        </div>
+
+        <div>
+          <label for="pin" class="form-label"><%= t('PIN') %></label>
+          <input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" class="form-input text-base tracking-[0.3em]" placeholder="••••••" required>
+        </div>
+
+        <button type="submit" class="btn btn-primary w-full py-3 text-base">
+          <%- include('/partials/icon', { name: 'user-circle', className: 'h-5 w-5' }) %>
+          <%= t('Sign in') %>
+        </button>
+      </form>
+
+      <p class="mt-5 text-center text-xs leading-relaxed text-gray-400">
+        <%= t('Use the employee number and PIN provided by your supervisor.') %>
+      </p>
+    </div>
+
+    <p class="mt-6 text-center text-xs text-gray-400">
+      <%= t('This portal is only for clocking in and out.') %>
+    </p>
+  </div>
+</main>
+</body>
+</html>

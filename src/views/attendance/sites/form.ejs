@@ -1,0 +1,130 @@
+<%- include('/layouts/head') %>
+<%- include('/layouts/sidebar') %>
+<div class="flex min-h-screen flex-col lg:pl-[290px]">
+  <%- include('/layouts/header') %>
+  <main class="flex-1 p-4 md:p-6">
+    <div class="mx-auto max-w-[900px]">
+      <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <h1 class="page-title"><%= mode === 'edit' ? t('Edit attendance site') : t('New attendance site') %></h1>
+          <p class="page-subtitle"><%= t('A fixed QR code is printed for this site. Employees scan it and confirm with their PIN.') %></p>
+        </div>
+        <a href="/attendance/sites" class="btn btn-secondary btn-sm"><%= t('Back to sites') %></a>
+      </div>
+
+      <% if (Object.keys(errors || {}).length) { %>
+        <div class="mb-5 rounded-xl border border-error-200 bg-error-50 p-4 dark:border-error-500/30 dark:bg-error-500/10">
+          <p class="text-sm font-semibold text-error-700 dark:text-error-400"><%= t('Please fix the following:') %></p>
+          <ul class="mt-1 list-inside list-disc text-sm text-error-600 dark:text-error-400">
+            <% Object.values(errors).forEach((message) => { %><li><%= message %></li><% }) %>
+          </ul>
+        </div>
+      <% } %>
+
+      <form method="POST" action="<%= action %>" class="card">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="grid grid-cols-1 gap-5 p-5 md:grid-cols-2 md:p-6">
+          <div>
+            <label for="code" class="form-label"><%= t('Code') %> <span class="text-error-500">*</span></label>
+            <input id="code" name="code" type="text" value="<%= row.code || '' %>" maxlength="30" class="form-input font-mono <%= errors.code ? 'form-input-error' : '' %>" placeholder="PLANTA" required>
+            <% if (errors.code) { %><p class="form-error"><%= errors.code %></p><% } %>
+          </div>
+          <div>
+            <label for="name" class="form-label"><%= t('Name') %> <span class="text-error-500">*</span></label>
+            <input id="name" name="name" type="text" value="<%= row.name || '' %>" maxlength="120" class="form-input <%= errors.name ? 'form-input-error' : '' %>" placeholder="<%= t('Factory entrance') %>" required>
+            <% if (errors.name) { %><p class="form-error"><%= errors.name %></p><% } %>
+          </div>
+          <div>
+            <label for="kind" class="form-label"><%= t('Type') %></label>
+            <select id="kind" name="kind" class="form-select">
+              <option value="factory" <%= row.kind === 'factory' ? 'selected' : '' %>><%= t('Factory') %></option>
+              <option value="pos" <%= row.kind === 'pos' ? 'selected' : '' %>><%= t('Point of sale') %></option>
+              <option value="other" <%= row.kind === 'other' ? 'selected' : '' %>><%= t('Other') %></option>
+            </select>
+          </div>
+          <div>
+            <label for="pos_location_id" class="form-label"><%= t('Point of sale') %></label>
+            <select id="pos_location_id" name="pos_location_id" class="form-select">
+              <option value=""><%= t('None') %></option>
+              <% locations.forEach((location) => { %>
+                <option value="<%= location.id %>" <%= String(row.pos_location_id || '') === String(location.id) ? 'selected' : '' %>><%= location.code %> · <%= location.name %><%= location.status === 'inactive' ? ` (${t('inactive')})` : '' %></option>
+              <% }) %>
+            </select>
+            <% if (errors.pos_location_id) { %><p class="form-error"><%= errors.pos_location_id %></p><% } %>
+          </div>
+
+          <div class="md:col-span-2">
+            <div class="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+              <div>
+                <h2 class="text-xs font-semibold uppercase tracking-wide text-gray-400"><%= t('Geofence') %></h2>
+                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400"><%= t('Optional. When configured, punches outside the radius are recorded but flagged for review.') %></p>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" data-use-location>
+                <%- include('/partials/icon', { name: 'map-pin', className: 'h-4 w-4' }) %>
+                <%= t('Use my current location') %>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label for="geofence_lat" class="form-label"><%= t('Latitude') %></label>
+            <input id="geofence_lat" name="geofence_lat" type="text" inputmode="decimal" value="<%= row.geofence_lat ?? '' %>" class="form-input font-mono <%= errors.geofence_lat ? 'form-input-error' : '' %>" placeholder="-33.123456">
+            <% if (errors.geofence_lat) { %><p class="form-error"><%= errors.geofence_lat %></p><% } %>
+          </div>
+          <div>
+            <label for="geofence_lng" class="form-label"><%= t('Longitude') %></label>
+            <input id="geofence_lng" name="geofence_lng" type="text" inputmode="decimal" value="<%= row.geofence_lng ?? '' %>" class="form-input font-mono <%= errors.geofence_lng ? 'form-input-error' : '' %>" placeholder="-58.123456">
+            <% if (errors.geofence_lng) { %><p class="form-error"><%= errors.geofence_lng %></p><% } %>
+          </div>
+          <div>
+            <label for="radius_m" class="form-label"><%= t('Radius (meters)') %></label>
+            <input id="radius_m" name="radius_m" type="number" min="0" max="100000" step="1" value="<%= row.radius_m ?? 150 %>" class="form-input <%= errors.radius_m ? 'form-input-error' : '' %>">
+            <% if (errors.radius_m) { %><p class="form-error"><%= errors.radius_m %></p><% } %>
+          </div>
+          <div>
+            <label for="status" class="form-label"><%= t('Status') %></label>
+            <select id="status" name="status" class="form-select">
+              <option value="active" <%= row.status !== 'inactive' ? 'selected' : '' %>><%= t('Active') %></option>
+              <option value="inactive" <%= row.status === 'inactive' ? 'selected' : '' %>><%= t('Inactive') %></option>
+            </select>
+          </div>
+          <div class="md:col-span-2">
+            <label for="notes" class="form-label"><%= t('Notes') %></label>
+            <textarea id="notes" name="notes" rows="3" class="form-textarea" maxlength="500"><%= row.notes || '' %></textarea>
+          </div>
+        </div>
+
+        <div class="flex flex-col-reverse justify-end gap-3 border-t border-gray-100 px-5 py-4 dark:border-gray-800 sm:flex-row md:px-6">
+          <a href="/attendance/sites" class="btn btn-secondary"><%= t('Cancel') %></a>
+          <% if (mode === 'edit') { %>
+            <a href="/attendance/sites/<%= row.id %>/qr" class="btn btn-secondary"><%= t('View QR') %></a>
+          <% } %>
+          <button type="submit" class="btn btn-primary"><%= mode === 'edit' ? t('Save changes') : t('Create site') %></button>
+        </div>
+      </form>
+    </div>
+  </main>
+  <%- include('/layouts/footer') %>
+</div>
+
+<script>
+  (function () {
+    const button = document.querySelector('[data-use-location]');
+    if (!button) return;
+    button.addEventListener('click', function () {
+      if (!navigator.geolocation) return;
+      button.disabled = true;
+      navigator.geolocation.getCurrentPosition(
+        function (position) {
+          document.getElementById('geofence_lat').value = position.coords.latitude.toFixed(7);
+          document.getElementById('geofence_lng').value = position.coords.longitude.toFixed(7);
+          button.disabled = false;
+        },
+        function () {
+          button.disabled = false;
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 }
+      );
+    });
+  })();
+</script>

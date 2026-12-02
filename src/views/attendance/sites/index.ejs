@@ -1,0 +1,86 @@
+<%- include('/layouts/head') %>
+<%- include('/layouts/sidebar') %>
+<div class="flex min-h-screen flex-col lg:pl-[290px]">
+  <%- include('/layouts/header') %>
+  <main class="flex-1 p-4 md:p-6">
+    <div class="mx-auto max-w-[1300px]">
+      <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <h1 class="page-title"><%= t('Attendance sites') %></h1>
+          <p class="page-subtitle"><%= t('Print a QR for each place where employees clock in. The QR identifies the site; the employee signs in with their PIN.') %></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <a href="/attendance/portal-accounts" class="btn btn-secondary btn-sm"><%= t('Portal PINs') %></a>
+          <a href="/attendance/sites/new" class="btn btn-primary btn-sm">
+            <%- include('/partials/icon', { name: 'plus', className: 'h-4 w-4' }) %>
+            <%= t('New site') %>
+          </a>
+        </div>
+      </div>
+
+      <div class="mb-5 rounded-xl border border-blue-light-200 bg-blue-light-50 px-4 py-3 text-sm text-blue-light-700 dark:border-blue-light-500/30 dark:bg-blue-light-500/10 dark:text-blue-light-300">
+        <%= t('The QR links to {base}/a/<token>. Set APP_PUBLIC_URL so printed codes point to the public server.', { base: publicBase }) %>
+      </div>
+
+      <div class="card">
+        <div class="table-wrap">
+          <table class="table-base min-w-[1000px]">
+            <thead>
+              <tr>
+                <th class="table-th"><%= t('Site') %></th>
+                <th class="table-th"><%= t('Type') %></th>
+                <th class="table-th"><%= t('Point of sale') %></th>
+                <th class="table-th"><%= t('Geofence') %></th>
+                <th class="table-th"><%= t('Status') %></th>
+                <th class="table-th text-right"><%= t('Punches') %></th>
+                <th class="table-th text-right"><%= t('Actions') %></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% sites.forEach((site) => { %>
+                <tr class="table-row">
+                  <td class="table-td">
+                    <p class="font-medium text-gray-900 dark:text-white/90"><%= site.name %></p>
+                    <p class="mt-0.5 font-mono text-xs text-gray-400"><%= site.code %></p>
+                  </td>
+                  <td class="table-td capitalize"><%= site.kind === 'pos' ? t('Point of sale') : site.kind === 'factory' ? t('Factory') : t('Other') %></td>
+                  <td class="table-td"><%= site.pos_name ? `${site.pos_code ? `${site.pos_code} · ` : ''}${site.pos_name}` : '—' %></td>
+                  <td class="table-td text-gray-500 dark:text-gray-400">
+                    <% if (site.geofence_lat !== null && site.geofence_lng !== null) { %>
+                      <span class="font-mono text-xs"><%= site.geofence_lat %>, <%= site.geofence_lng %></span>
+                      <span class="mt-0.5 block text-[11px]"><%= site.radius_m %> m</span>
+                    <% } else { %>
+                      <span class="text-xs text-warning-600 dark:text-warning-400"><%= t('Not configured') %></span>
+                    <% } %>
+                  </td>
+                  <td class="table-td"><span class="badge <%= site.status === 'active' ? 'bg-success-50 text-success-700 dark:bg-success-500/15 dark:text-success-400' : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300' %>"><%= t(site.status === 'active' ? 'Active' : 'Inactive') %></span></td>
+                  <td class="table-td text-right"><%= h.formatNumber(site.punch_count, 0) %></td>
+                  <td class="table-td text-right">
+                    <div class="flex flex-wrap items-center justify-end gap-1">
+                      <a href="/attendance/sites/<%= site.id %>/qr" class="btn btn-secondary btn-sm"><%= t('QR') %></a>
+                      <a href="/attendance/sites/<%= site.id %>/edit" class="btn btn-secondary btn-sm"><%= t('Edit') %></a>
+                      <form method="POST" action="/attendance/sites/<%= site.id %>/delete" data-confirm="<%= t('Delete attendance site {name}?', { name: site.name }) %>">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <button type="submit" class="btn btn-danger btn-sm"><%= t('Delete') %></button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              <% }) %>
+              <% if (!sites.length) { %>
+                <tr>
+                  <td colspan="7" class="px-6 py-16 text-center">
+                    <p class="text-sm font-medium text-gray-700 dark:text-gray-300"><%= t('No attendance sites yet') %></p>
+                    <p class="mt-1 text-sm text-gray-400"><%= t('Create one site for the factory and one for each store.') %></p>
+                    <a href="/attendance/sites/new" class="btn btn-primary btn-sm mt-4"><%= t('New site') %></a>
+                  </td>
+                </tr>
+              <% } %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+  <%- include('/layouts/footer') %>
+</div>

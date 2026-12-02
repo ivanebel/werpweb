@@ -1,9 +1,14 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const express = require('express');
 const multer = require('multer');
+const bcrypt = require('bcryptjs');
 const { query, one, withTransaction } = require('../db');
 const { todayISO, weekStartISO, addDaysISO } = require('../lib/helpers');
+const { requireRole } = require('../middleware/web');
+const config = require('../config');
+const { renderQrSvg } = require('../lib/barcodes');
 const {
   assignmentForDate,
   computeAttendance,
@@ -17,9 +22,14 @@ const {
   parseAttendanceFile,
   planAttendanceImport,
 } = require('../lib/attendanceImport');
+const {
+  filterImportedPunches,
+  refreshAttendanceRecord,
+} = require('../lib/attendancePortal');
 
 const router = express.Router();
 const basePath = '/attendance';
+const manageAttendance = requireRole('admin', 'manager');
 const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 const IMPORT_SESSION_MAX_AGE = 60 * 60 * 1000;
 
@@ -91,8 +101,12 @@ function toDbDateTime(value) {
   return parsed.toISOString().replace('T', ' ').slice(0, 19);
 }
 
-async function savePunches(conn, recordId, punches, source) {
-  await conn.query('DELETE FROM attendance_punches WHERE attendance_record_id = ?', [recordId]);
+async function savePunches(conn, recordId, punches, source, { replaceAll = true } = {}) {
+  if (replaceAll) {
+    await conn.query('DELETE FROM attendance_punches WHERE attendance_record_id = ?', [recordId]);
+  } else {
+    await conn.query('DELETE FROM attendance_punches WHERE attendance_record_id = ? AND source = ?', [recordId, source]);
+  }
   if (!punches.length) return;
   await conn.query(
     'INSERT INTO attendance_punches (attendance_record_id, punch_at, source) VALUES ?',
@@ -169,7 +183,9 @@ async function writeImportedRecord(conn, { employeeId, date, metrics, punches, e
     inserted = true;
   }
 
-  await savePunches(conn, recordId, punches, 'import');
+  const filteredPunches = await filterImportedPunches(conn, recordId, punches);
+  await savePunches(conn, recordId, filteredPunches, 'import', { replaceAll: false });
+  await refreshAttendanceRecord(conn, { employeeId, workDate: date });
   return { recordId, inserted };
 }
 
@@ -290,6 +306,375 @@ async function validateAttendance(body, existingId = 0) {
   };
 }
 
+function publicBase(req) {
+  const configured = String(config.telegram.appPublicUrl || '').trim().replace(/\/+$/, '');
+  if (configured) return configured;
+  return `${req.protocol}://${req.get('host')}`;
+}
+
+function randomSiteToken() {
+  return crypto.randomBytes(32).toString('hex');
+}
+
+function siteDefaults() {
+  return {
+    code: '',
+    name: '',
+    kind: 'factory',
+    pos_location_id: '',
+    geofence_lat: '',
+    geofence_lng: '',
+    radius_m: '150',
+    status: 'active',
+    notes: '',
+  };
+}
+
+function normalizeSiteInput(body = {}) {
+  const latitude = String(body.geofence_lat || '').trim();
+  const longitude = String(body.geofence_lng || '').trim();
+  const posId = Number.parseInt(body.pos_location_id, 10);
+  const radius = Number.parseInt(body.radius_m, 10);
+  return {
+    code: String(body.code || '').trim().toUpperCase().slice(0, 30),
+    name: String(body.name || '').trim().slice(0, 120),
+    kind: ['factory', 'pos', 'other'].includes(body.kind) ? body.kind : 'other',
+    pos_location_id: Number.isInteger(posId) && posId > 0 ? posId : null,
+    geofence_lat: latitude,
+    geofence_lng: longitude,
+    radius_m: Number.isInteger(radius) && radius >= 0 ? radius : 0,
+    status: body.status === 'inactive' ? 'inactive' : 'active',
+    notes: String(body.notes || '').trim().slice(0, 500) || null,
+  };
+}
+
+async function validateSite(values, req, existingId = null) {
+  const errors = {};
+  if (!/^[A-Z0-9_-]{2,30}$/.test(values.code)) {
+    errors.code = req.t('Use 2-30 letters, numbers, hyphens or underscores.');
+  }
+  if (!values.name) errors.name = req.t('Name is required.');
+  if (values.pos_location_id) {
+    const location = await one('SELECT id FROM pos_locations WHERE id = ? LIMIT 1', [values.pos_location_id]);
+    if (!location) errors.pos_location_id = req.t('Select a valid point of sale.');
+  }
+  if (values.geofence_lat || values.geofence_lng) {
+    const latitude = Number(values.geofence_lat);
+    const longitude = Number(values.geofence_lng);
+    if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
+      errors.geofence_lat = req.t('Enter a latitude between -90 and 90.');
+    }
+    if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+      errors.geofence_lng = req.t('Enter a longitude between -180 and 180.');
+    }
+    if (!values.geofence_lat || !values.geofence_lng) {
+      errors.geofence_lng = req.t('Enter both latitude and longitude, or leave both blank.');
+    }
+  }
+  if (values.radius_m > 100000) errors.radius_m = req.t('Enter a radius up to 100,000 meters.');
+  if (values.code) {
+    const duplicate = existingId
+      ? await one('SELECT id FROM attendance_sites WHERE code = ? AND id <> ? LIMIT 1', [values.code, existingId])
+      : await one('SELECT id FROM attendance_sites WHERE code = ? LIMIT 1', [values.code]);
+    if (duplicate) errors.code = req.t('This code is already in use.');
+  }
+  return errors;
+}
+
+async function renderSiteForm(req, res, { status = 200, mode = 'create', row = null, errors = {} } = {}) {
+  const locations = await query('SELECT id, code, name, status FROM pos_locations ORDER BY name');
+  return res.status(status).render('attendance/sites/form', {
+    title: mode === 'edit' ? req.t('Edit attendance site') : req.t('New attendance site'),
+    active: 'attendance',
+    breadcrumbs: [
+      { label: req.t('Attendance'), href: basePath },
+      { label: req.t('Attendance sites'), href: `${basePath}/sites` },
+      { label: mode === 'edit' ? req.t('Edit attendance site') : req.t('New attendance site') },
+    ],
+    mode,
+    action: mode === 'edit' ? `${basePath}/sites/${row.id}` : `${basePath}/sites`,
+    row: row || siteDefaults(),
+    locations,
+    errors,
+  });
+}
+
+async function renderPortalAccounts(req, res, { status = 200 } = {}) {
+  const employees = await query(
+    `SELECT e.id, e.employee_no, e.first_name, e.last_name, e.department, e.status,
+            c.status AS credential_status, c.last_login_at, c.failed_attempts, c.locked_until,
+            (c.locked_until IS NOT NULL AND c.locked_until > NOW()) AS is_locked,
+            (c.employee_id IS NOT NULL) AS has_portal
+       FROM employees e
+       LEFT JOIN employee_portal_credentials c ON c.employee_id = e.id
+      ORDER BY e.last_name, e.first_name`,
+  );
+  return res.status(status).render('attendance/portal-accounts', {
+    title: req.t('Attendance portal PINs'),
+    active: 'attendance',
+    breadcrumbs: [
+      { label: req.t('Attendance'), href: basePath },
+      { label: req.t('Attendance portal PINs') },
+    ],
+    employees,
+  });
+}
+
+// ---------------------------------------------------------------- sites
+router.get('/sites', manageAttendance, async (req, res, next) => {
+  try {
+    const sites = await query(
+      `SELECT s.*, p.code AS pos_code, p.name AS pos_name,
+              (SELECT COUNT(*) FROM attendance_punches ap WHERE ap.site_id = s.id) AS punch_count
+         FROM attendance_sites s
+         LEFT JOIN pos_locations p ON p.id = s.pos_location_id
+        ORDER BY s.status, s.name`,
+    );
+    res.render('attendance/sites/index', {
+      title: req.t('Attendance sites'),
+      active: 'attendance',
+      breadcrumbs: [
+        { label: req.t('Attendance'), href: basePath },
+        { label: req.t('Attendance sites') },
+      ],
+      sites,
+      publicBase: publicBase(req),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/sites/new', manageAttendance, async (req, res, next) => {
+  try {
+    return await renderSiteForm(req, res);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/sites', manageAttendance, async (req, res, next) => {
+  try {
+    const values = normalizeSiteInput(req.body);
+    const errors = await validateSite(values, req);
+    if (Object.keys(errors).length) {
+      return renderSiteForm(req, res, { status: 422, row: values, errors });
+    }
+    await query(
+      `INSERT INTO attendance_sites
+         (code, name, kind, pos_location_id, token, geofence_lat, geofence_lng, radius_m, status, notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        values.code,
+        values.name,
+        values.kind,
+        values.pos_location_id,
+        randomSiteToken(),
+        values.geofence_lat || null,
+        values.geofence_lng || null,
+        values.radius_m,
+        values.status,
+        values.notes,
+      ],
+    );
+    req.flash('success', req.t('Attendance site created.'));
+    return res.redirect(`${basePath}/sites`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/sites/:id(\\d+)/edit', manageAttendance, async (req, res, next) => {
+  try {
+    const site = await one('SELECT * FROM attendance_sites WHERE id = ? LIMIT 1', [req.params.id]);
+    if (!site) {
+      return next(Object.assign(new Error(req.t('Attendance site not found.')), { status: 404 }));
+    }
+    return renderSiteForm(req, res, { mode: 'edit', row: site });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/sites/:id(\\d+)', manageAttendance, async (req, res, next) => {
+  try {
+    const site = await one('SELECT * FROM attendance_sites WHERE id = ? LIMIT 1', [req.params.id]);
+    if (!site) {
+      return next(Object.assign(new Error(req.t('Attendance site not found.')), { status: 404 }));
+    }
+    const values = normalizeSiteInput(req.body);
+    const errors = await validateSite(values, req, site.id);
+    if (Object.keys(errors).length) {
+      return renderSiteForm(req, res, {
+        status: 422,
+        mode: 'edit',
+        row: { ...site, ...values },
+        errors,
+      });
+    }
+    await query(
+      `UPDATE attendance_sites
+          SET code = ?, name = ?, kind = ?, pos_location_id = ?, geofence_lat = ?,
+              geofence_lng = ?, radius_m = ?, status = ?, notes = ?
+        WHERE id = ?`,
+      [
+        values.code,
+        values.name,
+        values.kind,
+        values.pos_location_id,
+        values.geofence_lat || null,
+        values.geofence_lng || null,
+        values.radius_m,
+        values.status,
+        values.notes,
+        site.id,
+      ],
+    );
+    req.flash('success', req.t('Attendance site updated.'));
+    return res.redirect(`${basePath}/sites`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/sites/:id(\\d+)/token', manageAttendance, async (req, res, next) => {
+  try {
+    const site = await one('SELECT id, name FROM attendance_sites WHERE id = ? LIMIT 1', [req.params.id]);
+    if (!site) {
+      return next(Object.assign(new Error(req.t('Attendance site not found.')), { status: 404 }));
+    }
+    await query('UPDATE attendance_sites SET token = ? WHERE id = ?', [randomSiteToken(), site.id]);
+    req.flash('success', req.t('QR token rotated. Print the new QR code.'));
+    return res.redirect(`${basePath}/sites/${site.id}/qr`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/sites/:id(\\d+)/delete', manageAttendance, async (req, res, next) => {
+  try {
+    const site = await one('SELECT id FROM attendance_sites WHERE id = ? LIMIT 1', [req.params.id]);
+    if (!site) {
+      return next(Object.assign(new Error(req.t('Attendance site not found.')), { status: 404 }));
+    }
+    const used = await one('SELECT COUNT(*) AS total FROM attendance_punches WHERE site_id = ?', [site.id]);
+    if (Number(used.total) > 0) {
+      req.flash('error', req.t('This site already has punches. Mark it inactive instead of deleting it.'));
+      return res.redirect(`${basePath}/sites`);
+    }
+    await query('DELETE FROM attendance_sites WHERE id = ?', [site.id]);
+    req.flash('success', req.t('Attendance site deleted.'));
+    return res.redirect(`${basePath}/sites`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/sites/:id(\\d+)/qr', manageAttendance, async (req, res, next) => {
+  try {
+    const site = await one(
+      `SELECT s.*, p.code AS pos_code, p.name AS pos_name
+         FROM attendance_sites s
+         LEFT JOIN pos_locations p ON p.id = s.pos_location_id
+        WHERE s.id = ? LIMIT 1`,
+      [req.params.id],
+    );
+    if (!site) {
+      return next(Object.assign(new Error(req.t('Attendance site not found.')), { status: 404 }));
+    }
+    const base = publicBase(req);
+    const qrUrl = `${base}/a/${site.token}`;
+    const qrSvg = renderQrSvg(qrUrl);
+    res.render('attendance/sites/qr', {
+      title: req.t('QR code for {site}', { site: site.name }),
+      active: 'attendance',
+      breadcrumbs: [
+        { label: req.t('Attendance'), href: basePath },
+        { label: req.t('Attendance sites'), href: `${basePath}/sites` },
+        { label: site.name },
+      ],
+      site,
+      qrUrl,
+      qrSvg,
+      localWarning: !/^https:\/\//i.test(base) || /localhost|127\.0\.0\.1|\[::1\]/i.test(base),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ------------------------------------------------------- portal credentials
+router.get('/portal-accounts', manageAttendance, async (req, res, next) => {
+  try {
+    return await renderPortalAccounts(req, res);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/portal-accounts/:id(\\d+)/pin', manageAttendance, async (req, res, next) => {
+  try {
+    const employee = await one('SELECT id, employee_no FROM employees WHERE id = ? LIMIT 1', [req.params.id]);
+    if (!employee) {
+      return next(Object.assign(new Error(req.t('Employee not found.')), { status: 404 }));
+    }
+    const pin = String(req.body.pin || '').trim();
+    const confirm = String(req.body.pin_confirm || '').trim();
+    if (!/^\d{6,10}$/.test(pin)) {
+      req.flash('error', req.t('The PIN must contain 6 to 10 digits.'));
+      return res.redirect(`${basePath}/portal-accounts`);
+    }
+    if (pin !== confirm) {
+      req.flash('error', req.t('The PIN confirmation does not match.'));
+      return res.redirect(`${basePath}/portal-accounts`);
+    }
+    const pinHash = await bcrypt.hash(pin, 10);
+    await query(
+      `INSERT INTO employee_portal_credentials (employee_id, pin_hash, status)
+       VALUES (?, ?, 'active')
+       ON DUPLICATE KEY UPDATE
+         pin_hash = VALUES(pin_hash),
+         status = 'active',
+         failed_attempts = 0,
+         locked_until = NULL`,
+      [employee.id, pinHash],
+    );
+    req.flash('success', req.t('PIN updated for employee {number}.', { number: employee.employee_no }));
+    return res.redirect(`${basePath}/portal-accounts`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/portal-accounts/:id(\\d+)/status', manageAttendance, async (req, res, next) => {
+  try {
+    const credential = await one('SELECT * FROM employee_portal_credentials WHERE employee_id = ? LIMIT 1', [req.params.id]);
+    if (!credential) {
+      req.flash('error', req.t('Set a PIN before enabling the portal.'));
+      return res.redirect(`${basePath}/portal-accounts`);
+    }
+    const status = req.body.status === 'inactive' ? 'inactive' : 'active';
+    await query('UPDATE employee_portal_credentials SET status = ? WHERE employee_id = ?', [status, req.params.id]);
+    req.flash('success', req.t(status === 'active' ? 'Portal access enabled.' : 'Portal access disabled.'));
+    return res.redirect(`${basePath}/portal-accounts`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/portal-accounts/:id(\\d+)/unlock', manageAttendance, async (req, res, next) => {
+  try {
+    await query(
+      'UPDATE employee_portal_credentials SET failed_attempts = 0, locked_until = NULL WHERE employee_id = ?',
+      [req.params.id],
+    );
+    req.flash('success', req.t('Portal access unlocked.'));
+    return res.redirect(`${basePath}/portal-accounts`);
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/', async (req, res, next) => {
   try {
     const weekStart = weekStartISO(req.query.week || todayISO());
@@ -327,7 +712,7 @@ router.get('/', async (req, res, next) => {
       : [];
     const punchRows = employeeIds.length
       ? await query(
-        `SELECT p.attendance_record_id, p.punch_at
+        `SELECT p.attendance_record_id, p.punch_at, p.source
            FROM attendance_punches p
            JOIN attendance_records r ON r.id = p.attendance_record_id
           WHERE r.employee_id IN (${placeholders})
@@ -337,13 +722,16 @@ router.get('/', async (req, res, next) => {
       )
       : [];
     const punchesByRecord = new Map();
+    const webPunchRecords = new Set();
     for (const punch of punchRows) {
       const key = String(punch.attendance_record_id);
       if (!punchesByRecord.has(key)) punchesByRecord.set(key, []);
       punchesByRecord.get(key).push(punch.punch_at);
+      if (punch.source === 'web') webPunchRecords.add(key);
     }
     for (const record of attendance) {
       record.punches = punchesByRecord.get(String(record.id)) || [];
+      record.has_web_punch = webPunchRecords.has(String(record.id));
     }
 
     const assignmentsByEmployee = new Map();
@@ -399,6 +787,7 @@ router.get('/', async (req, res, next) => {
       title: req.t('Attendance'),
       active: 'attendance',
       breadcrumbs: [{ label: req.t('Attendance') }],
+      canManageAttendance: ['admin', 'manager'].includes(req.session.user.role),
       weekStart,
       weekEnd,
       weekDays,

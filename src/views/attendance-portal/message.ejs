@@ -1,0 +1,14 @@
+<%- include('/layouts/head') %>
+<%- include('/partials/flash') %>
+<main class="flex min-h-screen items-center justify-center px-4 py-8">
+  <div class="w-full max-w-sm text-center">
+    <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-warning-50 text-warning-600 dark:bg-warning-500/15 dark:text-warning-400">
+      <%- include('/partials/icon', { name: 'exclamation-triangle', className: 'h-7 w-7' }) %>
+    </span>
+    <h1 class="mt-4 text-xl font-bold text-gray-900 dark:text-white"><%= title %></h1>
+    <p class="mt-2 text-sm leading-relaxed text-gray-500 dark:text-gray-400"><%= message %></p>
+    <a href="/attendance/portal" class="btn btn-primary mt-6 w-full py-3"><%= t('Go to attendance portal') %></a>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,22 @@
+<% if (!state.punches.length) { %>
+  <p class="py-4 text-center text-sm text-gray-400"><%= t('No punches recorded today.') %></p>
+<% } else { %>
+  <ul class="divide-y divide-gray-100 dark:divide-gray-800">
+    <% state.punches.forEach((punch) => { %>
+      <li class="flex items-center justify-between gap-3 py-2.5">
+        <div class="flex items-center gap-2">
+          <span class="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-300">
+            <%- include('/partials/icon', { name: 'clock', className: 'h-4 w-4' }) %>
+          </span>
+          <div>
+            <p class="text-sm font-semibold text-gray-800 dark:text-gray-200"><%= h.formatTime(punch.punch_at) %></p>
+            <p class="text-[11px] text-gray-400">
+              <%= punch.source === 'web' ? t('QR') : punch.source === 'import' ? t('Time clock') : t('Manual') %>
+              <% if (punch.location_status) { %> · <span class="<%= punch.location_status === 'ok' ? 'text-success-600 dark:text-success-400' : punch.location_status === 'outside' ? 'text-warning-600 dark:text-warning-400' : 'text-gray-400' %>"><%= locationLabel(punch.location_status, t) %></span><% } %>
+            </p>
+          </div>
+        </div>
+      </li>
+    <% }) %>
+  </ul>
+<% } %>

@@ -22,6 +22,8 @@
     "test:manufacturing": "node tests/manufacturing-test.mjs",
     "test:incidents-unit": "node tests/incidents-unit-test.mjs",
     "test:incidents": "node tests/incidents-test.mjs",
+    "test:attendance-portal-unit": "node tests/attendance-portal-unit-test.mjs",
+    "test:attendance-portal": "node tests/attendance-portal-test.mjs",
     "test:scale-stock": "node tests/scale-stock-test.mjs",
     "test:machines": "node tests/machines-test.mjs",
     "test:production-floor": "node tests/production-floor-test.mjs",

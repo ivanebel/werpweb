@@ -211,7 +211,7 @@ CREATE TABLE IF NOT EXISTS attendance_records (
   grace_minutes              INT UNSIGNED NOT NULL DEFAULT 0,
   early_leave_grace_minutes  INT UNSIGNED NOT NULL DEFAULT 0,
   punctuality                ENUM('on_time','late','early_leave','late_early','incomplete','day_off','unscheduled') NOT NULL DEFAULT 'unscheduled',
-  source                     ENUM('manual','import') NOT NULL DEFAULT 'manual',
+  source                     ENUM('manual','import','web','mixed') NOT NULL DEFAULT 'manual',
   punch_count                INT UNSIGNED NOT NULL DEFAULT 0,
   notes                      VARCHAR(500) NULL,
   created_by                 INT UNSIGNED NULL,
@@ -233,10 +233,19 @@ CREATE TABLE IF NOT EXISTS attendance_punches (
   id                    INT UNSIGNED NOT NULL AUTO_INCREMENT,
   attendance_record_id  INT UNSIGNED NOT NULL,
   punch_at              DATETIME NOT NULL,
-  source                ENUM('manual','import') NOT NULL DEFAULT 'manual',
+  source                ENUM('manual','import','web') NOT NULL DEFAULT 'manual',
+  site_id               INT UNSIGNED NULL,
+  latitude              DECIMAL(10,7) NULL,
+  longitude             DECIMAL(10,7) NULL,
+  accuracy_m            INT UNSIGNED NULL,
+  distance_m            INT UNSIGNED NULL,
+  location_status       ENUM('ok','outside','denied','unavailable','no_geofence') NULL,
+  ip_address            VARCHAR(45) NULL,
+  user_agent            VARCHAR(255) NULL,
   created_at            TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_attendance_punches_record (attendance_record_id, punch_at),
+  KEY idx_attendance_punches_site (site_id, punch_at),
   CONSTRAINT fk_attendance_punches_record FOREIGN KEY (attendance_record_id)
     REFERENCES attendance_records (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -2130,4 +2139,46 @@ CREATE TABLE IF NOT EXISTS incident_attachments (
     REFERENCES incident_updates (id) ON DELETE SET NULL,
   CONSTRAINT fk_incident_attachments_user FOREIGN KEY (uploaded_by)
     REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- Attendance portal: fixed QR per site and PIN credentials for employees.
+-- Punches recorded from the portal are merged with clock imports.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS attendance_sites (
+  id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  code            VARCHAR(30) NOT NULL,
+  name            VARCHAR(120) NOT NULL,
+  kind            ENUM('factory','pos','other') NOT NULL DEFAULT 'other',
+  pos_location_id INT UNSIGNED NULL,
+  token           CHAR(64) NOT NULL,
+  geofence_lat    DECIMAL(10,7) NULL,
+  geofence_lng    DECIMAL(10,7) NULL,
+  radius_m        INT UNSIGNED NOT NULL DEFAULT 150,
+  timezone        VARCHAR(64) NOT NULL DEFAULT 'America/Argentina/Buenos_Aires',
+  status          ENUM('active','inactive') NOT NULL DEFAULT 'active',
+  notes           VARCHAR(500) NULL,
+  created_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_attendance_sites_code (code),
+  UNIQUE KEY uq_attendance_sites_token (token),
+  KEY idx_attendance_sites_pos (pos_location_id),
+  KEY idx_attendance_sites_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS employee_portal_credentials (
+  employee_id     INT UNSIGNED NOT NULL,
+  pin_hash        VARCHAR(255) NOT NULL,
+  failed_attempts INT UNSIGNED NOT NULL DEFAULT 0,
+  locked_until    DATETIME NULL,
+  last_login_at   DATETIME NULL,
+  last_login_ip   VARCHAR(45) NULL,
+  status          ENUM('active','inactive') NOT NULL DEFAULT 'active',
+  created_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (employee_id),
+  CONSTRAINT fk_employee_portal_employee FOREIGN KEY (employee_id)
+    REFERENCES employees (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

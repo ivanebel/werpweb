@@ -1,0 +1,41 @@
+<%- include('/layouts/head') %>
+<%- include('/partials/flash') %>
+<main class="flex min-h-screen flex-col px-4 py-6 sm:justify-center">
+  <div class="mx-auto w-full max-w-md">
+    <div class="mb-5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-500 text-sm font-bold text-white"><%= h.initials(employee.first_name + ' ' + employee.last_name) %></span>
+        <div>
+          <p class="text-sm font-semibold text-gray-900 dark:text-white"><%= employee.first_name %> <%= employee.last_name %></p>
+          <p class="text-xs text-gray-400"><%= t('Employee') %> <%= employee.employee_no %></p>
+        </div>
+      </div>
+      <form method="POST" action="/attendance/portal/logout">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="btn btn-ghost btn-sm"><%= t('Sign out') %></button>
+      </form>
+    </div>
+
+    <div class="card p-6 text-center">
+      <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">
+        <%- include('/partials/icon', { name: 'barcode', className: 'h-7 w-7' }) %>
+      </span>
+      <h1 class="mt-4 text-xl font-bold text-gray-900 dark:text-white"><%= t('Scan the QR at your site') %></h1>
+      <p class="mt-2 text-sm leading-relaxed text-gray-500 dark:text-gray-400">
+        <%= t('Open the camera on your phone and scan the QR code posted at your work site to clock in or out.') %>
+      </p>
+      <p class="mt-4 text-xs text-gray-400"><%= t('Current time') %>: <span class="font-semibold tabular-nums text-gray-700 dark:text-gray-200"><%= today.time %></span></p>
+    </div>
+
+    <div class="card mt-5">
+      <div class="border-b border-gray-100 px-5 py-4 dark:border-gray-800">
+        <p class="text-xs font-semibold uppercase tracking-wide text-gray-400"><%= t('Today’s punches') %></p>
+      </div>
+      <div class="px-5 py-2">
+        <%- include('/attendance-portal/partials/punches', { state, locationLabel }) %>
+      </div>
+    </div>
+  </div>
+</main>
+</body>
+</html>

@@ -42,6 +42,7 @@ const taxRoutes = require('./routes/taxes');
 const salesArcaImportRoutes = require('./routes/salesArcaImport');
 const emailRoutes = require('./routes/emails');
 const incidentRoutes = require('./routes/incidents');
+const attendancePortalRoutes = require('./routes/attendancePortal');
 const settingsRoutes = require('./routes/settings');
 
 async function createApp() {
@@ -140,6 +141,7 @@ async function createApp() {
 
   app.use(languageRoutes);
   app.use(authRoutes);
+  app.use(attendancePortalRoutes);
   app.use(requireAuth);
 
   app.use('/', dashboardRoutes);
