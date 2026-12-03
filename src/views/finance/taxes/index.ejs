@@ -30,7 +30,7 @@
             <span class="badge bg-brand-50 text-brand-700 ring-brand-600/20 dark:bg-brand-500/15 dark:text-brand-400"><%= t('Management estimate') %></span>
           </div>
           <p class="page-subtitle"><%= t('Calculate VAT, Ingresos Brutos, perceptions, withholdings and municipal tax for a date range.') %></p>
-          <p class="mt-1 text-xs text-gray-400"><%= t('Based on issued sales invoices, received purchase invoices and customer payment withholdings. Not a statutory tax return.') %></p>
+          <p class="mt-1 text-xs text-gray-400"><%= t('Based on issued sales invoices, POS sales when enabled, received purchase invoices and customer payment withholdings. Not a statutory tax return.') %></p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <a href="/finance/taxes/perceptions?<%= `from=${range.from}&to=${range.to}` %>" class="btn btn-secondary btn-sm">
@@ -130,7 +130,11 @@
         <div class="card p-5">
           <p class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Gross sales') %></p>
           <p class="mt-2 text-2xl font-bold text-gray-900 dark:text-white"><%= money(report.sales.gross) %></p>
-          <p class="mt-1 text-xs text-gray-400"><%= t('{count} invoices · Net {net}', { count: report.sales.count, net: money(report.sales.net) }) %></p>
+          <p class="mt-1 text-xs text-gray-400">
+            <%= report.sales.pos.included
+              ? t('{count} invoices + {posCount} POS tickets · Net {net}', { count: report.sales.count, posCount: report.sales.pos.count, net: money(report.sales.net) })
+              : t('{count} invoices · Net {net} (POS sales excluded)', { count: report.sales.count, net: money(report.sales.net) }) %>
+          </p>
         </div>
       </div>
 
@@ -414,6 +418,65 @@
       <div class="card mb-5">
         <div class="card-header">
           <div>
+            <h2 class="card-title"><%= t('POS sales') %></h2>
+            <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('Retail tickets from the point-of-sale module. Credit notes reduce the period totals.') %></p>
+          </div>
+          <span class="rounded-full bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300"><%= t('{count} POS tickets', { count: report.sales.pos.count }) %></span>
+        </div>
+        <% if (!report.sales.pos.included) { %>
+          <div class="border-b border-warning-200 bg-warning-50 px-5 py-3 text-sm text-warning-700 dark:border-warning-500/30 dark:bg-warning-500/10 dark:text-warning-300">
+            <%= t('These POS sales are excluded from the tax totals. Enable them in Tax settings.') %>
+          </div>
+        <% } %>
+        <div class="table-wrap max-h-[420px] overflow-y-auto">
+          <table class="table-base min-w-[900px]">
+            <thead>
+              <tr>
+                <th class="table-th"><%= t('Date') %></th>
+                <th class="table-th"><%= t('Ticket') %></th>
+                <th class="table-th"><%= t('Point of sale') %></th>
+                <th class="table-th"><%= t('Type') %></th>
+                <th class="table-th text-right"><%= t('Net') %></th>
+                <th class="table-th text-right"><%= t('VAT') %></th>
+                <th class="table-th text-right"><%= t('Gross') %></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% report.sales.pos.rows.forEach((sale) => { %>
+                <tr class="table-row">
+                  <td class="table-td whitespace-nowrap"><%= h.formatDate(sale.date, locale) %></td>
+                  <td class="table-td whitespace-nowrap"><span class="font-medium text-gray-900 dark:text-white/90"><%= sale.ticket_number %></span></td>
+                  <td class="table-td"><%= sale.pos_code ? `${sale.pos_code} · ` : '' %><%= sale.pos_name %></td>
+                  <td class="table-td">
+                    <span class="text-gray-600 dark:text-gray-300"><%= sale.ticket_type || '—' %></span>
+                    <% if (sale.sign < 0) { %><span class="ml-2 badge bg-blue-light-50 text-blue-light-700 dark:bg-blue-light-500/15 dark:text-blue-light-300"><%= t('Credit note') %></span><% } %>
+                  </td>
+                  <td class="table-td text-right"><%= money(sale.net) %></td>
+                  <td class="table-td text-right"><%= money(sale.vat) %></td>
+                  <td class="table-td text-right font-semibold"><%= money(sale.gross) %></td>
+                </tr>
+              <% }) %>
+              <% if (!report.sales.pos.rows.length) { %>
+                <tr><td colspan="7" class="px-6 py-10 text-center text-sm text-gray-400"><%= t('No POS sales in this period.') %></td></tr>
+              <% } %>
+            </tbody>
+            <% if (report.sales.pos.rows.length) { %>
+              <tfoot>
+                <tr class="border-t-2 border-gray-200 bg-gray-50 font-semibold dark:border-gray-700 dark:bg-gray-800/60">
+                  <td colspan="4" class="px-5 py-3 text-sm"><%= t('Total') %></td>
+                  <td class="px-3 py-3 text-right text-sm"><%= money(report.sales.pos.net) %></td>
+                  <td class="px-3 py-3 text-right text-sm"><%= money(report.sales.pos.vat) %></td>
+                  <td class="px-3 py-3 text-right text-sm"><%= money(report.sales.pos.gross) %></td>
+                </tr>
+              </tfoot>
+            <% } %>
+          </table>
+        </div>
+      </div>
+
+      <div class="card mb-5">
+        <div class="card-header">
+          <div>
             <h2 class="card-title"><%= t('Purchase invoices') %></h2>
             <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('Net, VAT, gross and IIBB perceptions by received invoice.') %></p>
           </div>
@@ -520,7 +583,7 @@
         <p class="mt-2"><%= t('VAT is extracted from tax-inclusive sales and purchase invoice lines, grouped by rate. Document discounts are allocated proportionally. Output VAT minus input VAT is the estimated VAT position.') %></p>
         <p class="mt-1"><%= t('IIBB uses the Convenio Multilateral coefficients agreed for the fiscal year. The total IIBB tax base is net sales without VAT; each jurisdiction base is the total base times its coefficient, then multiplied by the jurisdiction IIBB rate. IIBB perceptions, IIBB levies linked to purchase invoices and IIBB withholdings classified from customer payments reduce the jurisdiction balance.') %></p>
         <p class="mt-1"><%= t('Municipal tax applies the default jurisdiction municipal rate to gross sales.') %></p>
-        <p class="mt-1"><%= t('Credit notes reduce the corresponding sales, purchase and tax amounts in their document period. Draft and cancelled documents are excluded. POS sales are not included in this estimate.') %></p>
+        <p class="mt-1"><%= t('Credit notes reduce the corresponding sales, purchase and tax amounts in their document period. Draft and cancelled documents are excluded. POS sales are included when enabled in Tax settings.') %></p>
         <p class="mt-1"><%= t('This is a management estimate, not a statutory tax return. Confirm rates and treatment with your accountant before filing.') %></p>
       </div>
     </div>

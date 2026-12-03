@@ -233,6 +233,16 @@ function dashboardAlerts(report, req, range, canManageTaxes) {
         href: '/purchases?status=draft',
         action: t('Review purchase invoices'),
       });
+    } else if (alert.code === 'pos_sales_excluded') {
+      alerts.push({
+        tone: 'info',
+        title: t('POS sales are excluded'),
+        message: canManageTaxes
+          ? t('{count} POS sales are not included in this estimate. Enable them in Tax settings.', { count: alert.count })
+          : t('{count} POS sales are not included in this estimate. Ask an administrator to enable them in Tax settings.', { count: alert.count }),
+        href: canManageTaxes ? `${basePath}/settings` : null,
+        action: canManageTaxes ? t('Tax settings') : null,
+      });
     }
   }
   return alerts;
@@ -967,18 +977,20 @@ router.post('/settings/coefficients', adminOnly, async (req, res, next) => {
 router.post('/settings', adminOnly, async (req, res, next) => {
   try {
     const jurisdictionId = Number(req.body.default_jurisdiction_id);
+    const includePosSales = req.body.include_pos_sales === '1' ? 1 : 0;
     const jurisdiction = await loadJurisdiction(jurisdictionId);
     if (!jurisdiction) {
       req.flash('error', 'Select an active default jurisdiction.');
       return res.redirect(`${basePath}/settings`);
     }
     await query(
-      `INSERT INTO tax_settings (id, default_jurisdiction_id, updated_by)
-       VALUES (1, ?, ?)
+      `INSERT INTO tax_settings (id, default_jurisdiction_id, include_pos_sales, updated_by)
+       VALUES (1, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
          default_jurisdiction_id = VALUES(default_jurisdiction_id),
+         include_pos_sales = VALUES(include_pos_sales),
          updated_by = VALUES(updated_by)`,
-      [jurisdictionId, req.session.user.id],
+      [jurisdictionId, includePosSales, req.session.user.id],
     );
     req.flash('success', 'Tax settings saved.');
     return res.redirect(`${basePath}/settings`);

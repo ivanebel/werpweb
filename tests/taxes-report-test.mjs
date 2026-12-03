@@ -17,13 +17,22 @@ const range = taxes.monthRange(today, 0);
 let supplierId = null;
 let jurisdictionId = null;
 let levyId = null;
+let posLocationId = null;
+let posSaleId = null;
+let originalIncludePos = null;
 const billNumbers = [`TST-TAX-${suffix}-A`, `TST-TAX-${suffix}-B`];
+const posTicketNumber = `TST-POS-${suffix}`;
 
 const cleanup = async () => {
+  if (posSaleId) await db.query('DELETE FROM pos_sales WHERE id = ?', [posSaleId]);
+  if (posLocationId) await db.query('DELETE FROM pos_locations WHERE id = ?', [posLocationId]);
   await db.query('DELETE FROM purchase_invoices WHERE bill_no IN (?, ?)', billNumbers);
   if (levyId) await db.query('DELETE FROM tax_levies WHERE id = ?', [levyId]);
   if (supplierId) await db.query('DELETE FROM suppliers WHERE id = ?', [supplierId]);
   if (jurisdictionId) await db.query('DELETE FROM tax_jurisdictions WHERE id = ?', [jurisdictionId]);
+  if (originalIncludePos !== null) {
+    await db.query('UPDATE tax_settings SET include_pos_sales = ? WHERE id = 1', [originalIncludePos]);
+  }
 };
 
 (async () => {
@@ -75,6 +84,33 @@ const cleanup = async () => {
     [billNumbers[1], supplierId, range.from],
   );
 
+  // A POS sale with a 21% line must be included in VAT and IIBB when enabled.
+  const setting = await db.one('SELECT include_pos_sales FROM tax_settings WHERE id = 1');
+  originalIncludePos = setting ? Number(setting.include_pos_sales) : null;
+  await db.query(
+    `INSERT INTO tax_settings (id, include_pos_sales) VALUES (1, 1)
+     ON DUPLICATE KEY UPDATE include_pos_sales = 1`,
+  );
+  const posLocation = await db.query(
+    `INSERT INTO pos_locations (code, name, status)
+     VALUES (?, 'Tax report test POS', 'active')`,
+    [`TP-${suffix}`],
+  );
+  posLocationId = posLocation.insertId;
+  const posSale = await db.query(
+    `INSERT INTO pos_sales
+       (pos_id, ticket_type, ticket_number, sale_date, payment_method, subtotal, tax_total, total)
+     VALUES (?, 'Ticket', ?, ?, 'cash', 1210, 210, 1210)`,
+    [posLocationId, posTicketNumber, `${range.from} 10:00:00`],
+  );
+  posSaleId = posSale.insertId;
+  await db.query(
+    `INSERT INTO pos_sale_items
+       (sale_id, description, quantity, unit_price, tax_rate, line_total)
+     VALUES (?, 'POS test item', 1, 1210, 21, 1210)`,
+    [posSaleId],
+  );
+
   const report = await taxes.buildTaxReport(range.from, range.to);
   const iibbRow = report.iibb.rows.find((row) => row.jurisdiction_id === jurisdictionId);
 
@@ -86,8 +122,23 @@ const cleanup = async () => {
   assert.equal(report.alerts.some((alert) => alert.code === 'inferred_iibb_levies'), true);
   assert.equal(report.purchases.draft.count >= 1, true);
   assert.equal(report.alerts.some((alert) => alert.code === 'draft_purchases'), true);
+  assert.equal(report.sales.pos.included, true);
+  const posRow = report.sales.pos.rows.find((sale) => sale.ticket_number === posTicketNumber);
+  assert.ok(posRow, 'POS sale should appear in the tax report');
+  assert.equal(posRow.net, 1000);
+  assert.equal(posRow.vat, 210);
+  assert.ok(report.sales.pos.net >= 1000);
+  assert.ok(report.sales.net >= report.sales.pos.net);
 
-  console.log('Tax report purchase levy checks passed');
+  // When the setting is off the POS rows are still visible but excluded from
+  // the tax bases and VAT.
+  await db.query('UPDATE tax_settings SET include_pos_sales = 0 WHERE id = 1');
+  const excludedReport = await taxes.buildTaxReport(range.from, range.to);
+  assert.equal(excludedReport.sales.pos.included, false);
+  assert.equal(excludedReport.sales.net, excludedReport.sales.invoiceNet);
+  assert.equal(excludedReport.alerts.some((alert) => alert.code === 'pos_sales_excluded'), true);
+
+  console.log('Tax report checks passed');
 })()
   .catch((error) => {
     console.error(error);

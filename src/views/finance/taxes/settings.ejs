@@ -70,6 +70,13 @@
               <% if (Math.abs(displayCoefficientTotal - 100) > 0.01) { %>
                 <p class="text-xs text-warning-600 dark:text-warning-400"><%= t('Active jurisdiction coefficients should total 100% so IIBB is calculated on the whole tax base.') %></p>
               <% } %>
+              <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-100 bg-gray-50 p-3 text-sm dark:border-gray-800 dark:bg-gray-800/60">
+                <input type="checkbox" name="include_pos_sales" value="1" class="form-checkbox mt-0.5" <%= !taxSettings || Number(taxSettings.include_pos_sales) === 1 ? 'checked' : '' %>>
+                <span>
+                  <span class="block font-medium text-gray-700 dark:text-gray-200"><%= t('Include POS sales') %></span>
+                  <span class="mt-0.5 block text-xs text-gray-500 dark:text-gray-400"><%= t('Add POS sales to VAT, IIBB and municipal tax bases. Disable this if POS sales are already recorded as sales invoices.') %></span>
+                </span>
+              </label>
               <button type="submit" class="btn btn-primary w-full" <%= activeJurisdictions.length ? '' : 'disabled' %>>
                 <%- include('/partials/icon', { name: 'check', className: 'h-4 w-4' }) %>
                 <%= t('Save default jurisdiction') %>

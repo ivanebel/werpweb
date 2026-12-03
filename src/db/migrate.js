@@ -546,6 +546,7 @@ async function upgradeSchema(conn, dbName) {
     'fk_payment_adjustments_jurisdiction',
     'FOREIGN KEY (`jurisdiction_id`) REFERENCES `tax_jurisdictions` (`id`) ON DELETE SET NULL',
   );
+  await addColumn(conn, dbName, 'tax_settings', 'include_pos_sales', 'TINYINT(1) NOT NULL DEFAULT 1 AFTER default_jurisdiction_id');
   await conn.query('INSERT IGNORE INTO tax_settings (id) VALUES (1)');
   const [taxJurisdictionCount] = await conn.query('SELECT COUNT(*) AS count FROM tax_jurisdictions');
   if (Number(taxJurisdictionCount[0].count) === 0) {

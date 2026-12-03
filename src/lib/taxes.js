@@ -48,6 +48,11 @@ function documentSign(typeName) {
   return isCreditNote(typeName) ? -1 : 1;
 }
 
+function isPosCreditNote(ticketType) {
+  const text = normalizeTaxText(ticketType);
+  return text.includes('CREDITO') || text.includes('CREDIT NOTE') || text.includes('NOTA DE CREDITO');
+}
+
 function normalizeTaxText(value) {
   return String(value || '')
     .normalize('NFD')
@@ -368,6 +373,20 @@ async function loadPurchaseInvoices(from, to) {
   );
 }
 
+async function loadPosSales(from, to) {
+  return query(
+    `SELECT s.id, s.ticket_type, s.ticket_number, s.sale_date AS date,
+            s.subtotal, s.discount_total, s.tax_total, s.total,
+            l.code AS pos_code, l.name AS pos_name
+       FROM pos_sales s
+       JOIN pos_locations l ON l.id = s.pos_id
+      WHERE s.sale_date >= ?
+        AND s.sale_date < DATE_ADD(?, INTERVAL 1 DAY)
+      ORDER BY s.sale_date, s.id`,
+    [from, to],
+  );
+}
+
 async function loadPerceptions(from, to) {
   return query(
     `SELECT p.id, p.invoice_id, p.amount, p.reference, p.notes,
@@ -442,10 +461,11 @@ async function loadWithholdings(from, to) {
 async function buildTaxReport(from, to) {
   const range = normalizeRange(from, to);
   const fiscalYear = normalizeFiscalYear(String(range.from).slice(0, 4));
-  const [settings, jurisdictions, salesInvoices, purchaseInvoices, purchaseLevies, perceptions, withholdings, annualCoefficients, draftPurchases] = await Promise.all([
+  const [settings, jurisdictions, salesInvoices, posSaleRows, purchaseInvoices, purchaseLevies, perceptions, withholdings, annualCoefficients, draftPurchases] = await Promise.all([
     loadTaxSettings(),
     loadJurisdictions(),
     loadSalesInvoices(range.from, range.to),
+    loadPosSales(range.from, range.to),
     loadPurchaseInvoices(range.from, range.to),
     loadPurchaseLevies(range.from, range.to),
     loadPerceptions(range.from, range.to),
@@ -454,8 +474,9 @@ async function buildTaxReport(from, to) {
     loadDraftPurchaseSummary(range.from, range.to),
   ]);
 
-  const [salesItems, purchaseItems] = await Promise.all([
+  const [salesItems, posSaleItems, purchaseItems] = await Promise.all([
     loadInvoiceItems('sales_invoice_items', 'invoice_id', salesInvoices.map((row) => Number(row.id))),
+    loadInvoiceItems('pos_sale_items', 'sale_id', posSaleRows.map((row) => Number(row.id))),
     loadInvoiceItems('purchase_invoice_items', 'invoice_id', purchaseInvoices.map((row) => Number(row.id))),
   ]);
 
@@ -463,6 +484,17 @@ async function buildTaxReport(from, to) {
     ...invoice,
     ...invoiceTax(invoice, salesItems.get(Number(invoice.id)) || []),
   }));
+  const posSales = posSaleRows.map((sale) => {
+    const documentTypeName = isPosCreditNote(sale.ticket_type) ? 'NOTA DE CREDITO' : 'FACTURA';
+    return {
+      ...sale,
+      document_type_name: documentTypeName,
+      ...invoiceTax(
+        { ...sale, levy_total: 0, document_type_name: documentTypeName },
+        posSaleItems.get(Number(sale.id)) || [],
+      ),
+    };
+  });
   const purchases = purchaseInvoices.map((invoice) => ({
     ...invoice,
     ...invoiceTax(invoice, purchaseItems.get(Number(invoice.id)) || []),
@@ -498,13 +530,27 @@ async function buildTaxReport(from, to) {
   }
   const purchaseLevyTotal = round2(iibbLevyTotal + otherLevyTotal);
 
-  const grossSales = round2(sales.reduce((sum, invoice) => sum + invoice.gross, 0));
-  const netSales = round2(sales.reduce((sum, invoice) => sum + invoice.net, 0));
-  const outputVat = round2(sales.reduce((sum, invoice) => sum + invoice.vat, 0));
+  const invoiceGross = round2(sales.reduce((sum, invoice) => sum + invoice.gross, 0));
+  const invoiceNet = round2(sales.reduce((sum, invoice) => sum + invoice.net, 0));
+  const invoiceVat = round2(sales.reduce((sum, invoice) => sum + invoice.vat, 0));
+  const includePosSales = !settings
+    || settings.include_pos_sales === null
+    || settings.include_pos_sales === undefined
+    ? true
+    : Number(settings.include_pos_sales) === 1;
+  const posGross = round2(posSales.reduce((sum, sale) => sum + sale.gross, 0));
+  const posNet = round2(posSales.reduce((sum, sale) => sum + sale.net, 0));
+  const posVat = round2(posSales.reduce((sum, sale) => sum + sale.vat, 0));
+  const grossSales = round2(invoiceGross + (includePosSales ? posGross : 0));
+  const netSales = round2(invoiceNet + (includePosSales ? posNet : 0));
+  const outputVat = round2(invoiceVat + (includePosSales ? posVat : 0));
   const grossPurchases = round2(purchases.reduce((sum, invoice) => sum + invoice.gross, 0));
   const netPurchases = round2(purchases.reduce((sum, invoice) => sum + invoice.net, 0));
   const inputVat = round2(purchases.reduce((sum, invoice) => sum + invoice.vat, 0));
-  const vatByRate = buildVatByRate(sales, purchases);
+  const vatByRate = buildVatByRate(
+    includePosSales ? [...sales, ...posSales] : sales,
+    purchases,
+  );
   const vatNet = round2(outputVat - inputVat);
 
   const perceptionByJurisdiction = new Map();
@@ -629,7 +675,10 @@ async function buildTaxReport(from, to) {
   if (String(range.from).slice(0, 4) !== String(range.to).slice(0, 4)) {
     alerts.push({ code: 'multi_year_range', tone: 'warning', year: fiscalYear });
   }
-  if (!sales.length) alerts.push({ code: 'no_sales', tone: 'info' });
+  if (!sales.length && !posSales.length) alerts.push({ code: 'no_sales', tone: 'info' });
+  if (!includePosSales && posSales.length) {
+    alerts.push({ code: 'pos_sales_excluded', tone: 'info', count: posSales.length });
+  }
   if (!purchases.length) alerts.push({ code: 'no_purchases', tone: 'info' });
   if (unclassifiedCount > 0) alerts.push({ code: 'unclassified_withholdings', tone: 'warning', count: unclassifiedCount });
   if (unassignedIibbCount > 0) alerts.push({ code: 'unassigned_iibb', tone: 'warning', count: unassignedIibbCount });
@@ -655,6 +704,17 @@ async function buildTaxReport(from, to) {
     defaultJurisdiction,
     sales: {
       invoices: sales,
+      pos: {
+        rows: posSales,
+        gross: posGross,
+        net: posNet,
+        vat: posVat,
+        count: posSales.length,
+        included: includePosSales,
+      },
+      invoiceGross,
+      invoiceNet,
+      invoiceVat,
       gross: grossSales,
       net: netSales,
       vat: outputVat,
@@ -766,6 +826,7 @@ module.exports = {
   monthRange,
   normalizeRange,
   isCreditNote,
+  isPosCreditNote,
   documentSign,
   normalizeTaxText,
   looksLikeIibb,
@@ -780,6 +841,7 @@ module.exports = {
   normalizeFiscalYear,
   loadJurisdictionCoefficients,
   loadSalesInvoices,
+  loadPosSales,
   loadPurchaseInvoices,
   loadPerceptions,
   loadWithholdings,

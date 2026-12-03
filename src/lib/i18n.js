@@ -4166,6 +4166,28 @@ const ES = {
   'Levies recorded on purchase invoices in this period. They are treated as prepaid taxes.':
     'Percepciones registradas en facturas de compra del período. Se tratan como impuestos pagados por adelantado.',
   'Total purchase levies': 'Total de percepciones de compra',
+  'Retail tickets from the point-of-sale module. Credit notes reduce the period totals.':
+    'Tickets de venta del módulo POS. Las notas de crédito reducen los totales del período.',
+  '{count} POS tickets': '{count} tickets POS',
+  'These POS sales are excluded from the tax totals. Enable them in Tax settings.':
+    'Estas ventas POS están excluidas de los totales impositivos. Activalas en Configuración de impuestos.',
+  'No POS sales in this period.': 'No hay ventas POS en este período.',
+  '{count} invoices + {posCount} POS tickets · Net {net}':
+    '{count} facturas + {posCount} tickets POS · Neto {net}',
+  '{count} invoices · Net {net} (POS sales excluded)':
+    '{count} facturas · Neto {net} (ventas POS excluidas)',
+  'Based on issued sales invoices, POS sales when enabled, received purchase invoices and customer payment withholdings. Not a statutory tax return.':
+    'Basado en facturas de venta emitidas, ventas POS cuando están habilitadas, facturas de compra recibidas y retenciones de cobros a clientes. No es una declaración jurada.',
+  'Credit notes reduce the corresponding sales, purchase and tax amounts in their document period. Draft and cancelled documents are excluded. POS sales are included when enabled in Tax settings.':
+    'Las notas de crédito reducen las ventas, compras e impuestos correspondientes en el período de su documento. Los borradores y documentos cancelados se excluyen. Las ventas POS se incluyen cuando están habilitadas en Configuración de impuestos.',
+  'Include POS sales': 'Incluir ventas POS',
+  'Add POS sales to VAT, IIBB and municipal tax bases. Disable this if POS sales are already recorded as sales invoices.':
+    'Sumar las ventas POS a las bases de IVA, Ingresos Brutos y tasa municipal. Desactivá esta opción si las ventas POS ya están registradas como facturas de venta.',
+  'POS sales are excluded': 'Ventas POS excluidas',
+  '{count} POS sales are not included in this estimate. Enable them in Tax settings.':
+    '{count} ventas POS no se incluyen en esta estimación. Activalas en Configuración de impuestos.',
+  '{count} POS sales are not included in this estimate. Ask an administrator to enable them in Tax settings.':
+    '{count} ventas POS no se incluyen en esta estimación. Pedile a un administrador que las active en Configuración de impuestos.',
   'IIBB levies classified as other': 'Percepciones de IIBB clasificadas como otras',
   '{count} purchase levies are marked as Other but their name identifies them as IIBB. They are included in IIBB; set their tax affected to IIBB and choose the jurisdiction.':
     '{count} percepciones de compra están marcadas como Otras pero su nombre indica IIBB. Se incluyen en IIBB; configurá el impuesto afectado como IIBB y elegí la jurisdicción.',

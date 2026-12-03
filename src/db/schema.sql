@@ -1100,6 +1100,7 @@ CREATE TABLE IF NOT EXISTS telegram_audit_log (
 CREATE TABLE IF NOT EXISTS tax_settings (
   id                      TINYINT UNSIGNED NOT NULL DEFAULT 1,
   default_jurisdiction_id INT UNSIGNED NULL,
+  include_pos_sales       TINYINT(1) NOT NULL DEFAULT 1,
   updated_by              INT UNSIGNED NULL,
   updated_at              TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
