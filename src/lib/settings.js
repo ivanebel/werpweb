@@ -26,6 +26,12 @@ const DEFAULTS = {
   scale_auto_post_stock: '0',
   scale_auto_post_since: '',
   pos_sale_updates_stock: '0',
+  telegram_notifications_enabled: '0',
+  telegram_notify_time: '08:00',
+  telegram_weekly_day: '1',
+  telegram_task_reminders: '1',
+  telegram_daily_summary: '1',
+  telegram_weekly_summary: '1',
   // Outgoing email (SMTP). The password is kept in this table but is stripped
   // from res.locals.settings so it is never sent to a browser.
   smtp_host: '',

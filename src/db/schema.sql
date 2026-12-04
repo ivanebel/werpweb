@@ -1097,6 +1097,28 @@ CREATE TABLE IF NOT EXISTS telegram_audit_log (
     REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS telegram_notification_preferences (
+  user_id         INT UNSIGNED NOT NULL,
+  task_reminders  TINYINT(1) NOT NULL DEFAULT 1,
+  daily_summary   TINYINT(1) NOT NULL DEFAULT 1,
+  weekly_summary  TINYINT(1) NOT NULL DEFAULT 1,
+  created_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id),
+  CONSTRAINT fk_telegram_notification_preferences_user FOREIGN KEY (user_id)
+    REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Tracks the last calendar day each scheduled notification was sent so the
+-- scheduler stays idempotent across restarts and repeated ticks.
+CREATE TABLE IF NOT EXISTS telegram_notification_state (
+  notification_key VARCHAR(60) NOT NULL,
+  last_sent_on     DATE NULL,
+  last_sent_at     DATETIME NULL,
+  updated_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (notification_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS tax_settings (
   id                      TINYINT UNSIGNED NOT NULL DEFAULT 1,
   default_jurisdiction_id INT UNSIGNED NULL,

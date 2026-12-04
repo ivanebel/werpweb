@@ -30,7 +30,7 @@ Built with **Node.js + Express**, **EJS** server-rendered views, **MySQL 8** and
 - **Finance: taxes** - an Argentine-oriented management tax estimate for a date range: VAT by rate (output minus input), Ingresos Brutos by jurisdiction with annual Convenio Multilateral coefficients and rates, IIBB perceptions linked to purchase invoices, purchase invoice levies and withholdings classified from customer payments, and municipal tax. A levy/withholding registry lets each concept carry a code, type, affected tax, jurisdiction, default percentage and expiry date; invoice levies add to the bill total and are treated as prepaid taxes. IIBB levies reduce the matching jurisdiction balance. The IIBB base is net sales without VAT, allocated to each jurisdiction by its annual coefficient and then taxed at the jurisdiction rate; perceptions, IIBB levies and withholdings reduce the jurisdiction balance. Credit notes reduce the corresponding amounts; a negative net is shown as a credit balance. Administrators configure jurisdictions, coefficients and rates; managers can view the report and enter perceptions/classify withholdings. POS sales can be included in VAT, IIBB and municipal bases from Tax settings, and the report is not a statutory tax return.
 - **Documents** - printable sales orders, purchase orders, invoices and packing slips. Line unit prices are entered **net of VAT**; the form calculates VAT, the net line price and the gross line total automatically. Products marked **Sold / bought by weight** use the product's weight per selling unit, which can be adjusted on each line; the line shows total weight and calculates the total at the price per kg. Invoice detail, print and email views show both net and gross amounts.
 - **Outgoing email** - configure SMTP in the app and email purchase orders, purchase invoices, sales orders, sales invoices, supplier/customer payment orders and delivery notes. Messages contain the full document details as inline HTML with an optional signature, and every send attempt is recorded in the email log.
-- **Telegram bot (read-only)** - link an ERP account from **My profile**, then query active production orders, order details, material shortages, product stock and product prices from Telegram with Spanish commands. The bot is internal-only, read-only, uses long polling (no public webhook required) and does not expose financial reports or customer data.
+- **Telegram bot (read-only)** - link an ERP account from **My profile**, then query active production orders, order details, material shortages, product stock and product prices from Telegram with Spanish commands. The bot is internal-only, read-only, uses long polling (no public webhook required) and does not expose financial reports or customer data. The same bot can send scheduled task reminders and daily/weekly operational summaries to linked users.
 - **Search** across customers, suppliers, products, orders, invoices and POS tickets.
 - **Auth and roles** — session login, CSRF protection, flash messages and `admin` / `manager` / `staff` permissions.
 - **Settings** - company profile, currency, default tax rate, document footer, SMTP/email settings, ARCA WSAA/WSFE credentials (administrators only) and user management.
@@ -195,9 +195,21 @@ The Telegram bot is an internal, read-only way to check production from a phone.
    - `/desvincular` - remove the Telegram link
 7. The order link opens the read-only production page. Users must be signed in to the ERP in their browser.
 
-Only linked, active ERP users can query. Every command is written to `telegram_audit_log`. The bot never changes data. Price queries include the product cost price, so only link users who are allowed to see it. Automatic notifications are not implemented yet.
+Only linked, active ERP users can query. Every command is written to `telegram_audit_log`. The bot never changes data. Price queries include the product cost price, so only link users who are allowed to see it.
 
-If the app runs in multiple processes or containers, only one process should run the Telegram poller; otherwise Telegram returns a conflict error.
+### Telegram notifications
+
+The bot can also send messages on its own. Only users who linked their account with `/vincular` can receive them, because Telegram does not let a bot start a conversation with someone who has never messaged it.
+
+1. In **Company settings → Telegram notifications**, enable notifications, choose the send time and weekday for the weekly summary, and enable the categories you want. This section is administrator-only.
+2. Each linked user can turn categories on or off in **My profile → Telegram → Notifications**.
+3. **Task reminders** list overdue tasks and tasks due today. Assigned ERP users receive their own tasks; unassigned tasks, and tasks assigned to someone without a Telegram link, go to linked administrators and managers.
+4. **Daily summary** reports tasks, low stock, open incidents, active production and overdue invoices. It is sent to linked administrators and managers.
+5. **Weekly summary** reports the last seven days of tasks, invoiced sales, POS sales, stock, incidents and production. It is sent to linked administrators and managers on the selected weekday.
+6. The scheduler runs every five minutes and sends each category once per day after the configured time. `telegram_notification_state` prevents duplicates after a restart. Sending is logged in `telegram_audit_log` with direction `out`.
+7. Use **Send test notification** in Company settings to verify the current administrator's own link. If the bot is not configured, `TELEGRAM_ENABLED` and `TELEGRAM_BOT_TOKEN` must be set before linking or testing.
+
+If the app runs in multiple processes or containers, only one process should run the Telegram poller and notification scheduler; otherwise Telegram may return a conflict error and messages may be duplicated.
 
 ## Checks integration test
 
@@ -219,9 +231,10 @@ npm run test:cashflow
 npm run test:prices
 npm run test:taxes
 npm run test:telegram
+npm run test:telegram-notifications
 ```
 
-`npm run test:materials` checks the material-class allocation and costing helpers without a database. `npm run test:manufacturing` uses the configured development database: it creates its own products, class, BOM and production orders, verifies reservation and completion behaviour, and removes everything it created. `npm run test:scale-stock` also uses the development database: it creates temporary products and scale records to verify stock posting, duplicate labels, out-of-range skips and import backfill protection, then removes them. `npm run test:taxes-report` creates a temporary supplier, jurisdiction, levy and purchase invoices to verify IIBB levy classification and the draft-invoice warning, then removes them. `npm run test:incidents-unit` checks the incident status rules and date parsing without a database. `npm run test:incidents` creates temporary users and an incident to verify the lifecycle, timeline, assignment and status transitions, then removes them. `npm run test:attendance-portal-unit` checks distances, next-action detection and geofence classification without a database. `npm run test:attendance-portal` creates a temporary employee, site, shift and punches to verify QR punches, duplicate protection and clock-import merging, then removes them. `npm run test:pos-stock` creates temporary products and POS sales to verify optional stock deductions, zero-stock movements, credit notes and reversals, then removes them. `npm run test:tasks` checks recurrence and month-end clamping without a database and then creates temporary tasks to verify occurrence materialization, duplicate protection, completion, reopening, schedule edits, deactivation and deletion.
+`npm run test:materials` checks the material-class allocation and costing helpers without a database. `npm run test:manufacturing` uses the configured development database: it creates its own products, class, BOM and production orders, verifies reservation and completion behaviour, and removes everything it created. `npm run test:scale-stock` also uses the development database: it creates temporary products and scale records to verify stock posting, duplicate labels, out-of-range skips and import backfill protection, then removes them. `npm run test:taxes-report` creates a temporary supplier, jurisdiction, levy and purchase invoices to verify IIBB levy classification and the draft-invoice warning, then removes them. `npm run test:incidents-unit` checks the incident status rules and date parsing without a database. `npm run test:incidents` creates temporary users and an incident to verify the lifecycle, timeline, assignment and status transitions, then removes them. `npm run test:attendance-portal-unit` checks distances, next-action detection and geofence classification without a database. `npm run test:attendance-portal` creates a temporary employee, site, shift and punches to verify QR punches, duplicate protection and clock-import merging, then removes them. `npm run test:pos-stock` creates temporary products and POS sales to verify optional stock deductions, zero-stock movements, credit notes and reversals, then removes them. `npm run test:tasks` checks recurrence and month-end clamping without a database and then creates temporary tasks to verify occurrence materialization, duplicate protection, completion, reopening, schedule edits, deactivation and deletion. `npm run test:telegram-notifications` checks notification formatting and scheduling helpers without a database, then creates temporary users, links, preferences and tasks to verify recipient selection, role fallbacks and summary collection.
 
 ---
 
@@ -528,7 +541,7 @@ src/
     sequences.js         Per-year document numbering
     production.js        BOM snapshots, material allocation and production completion
     materials.js         Material classes, member costs, stock and BOM costing
-    telegram/            Telegram bot client, commands, links and read-only queries
+    telegram/            Telegram bot client, commands, links, notifications and read-only queries
     checks.js            Check statuses, history, payment links and reversal
     finance.js           Cost items, periods and profitability calculations
     simulator.js         Sales scenario, purchase plan and cash calculations

@@ -5229,6 +5229,45 @@ const ES = {
     'La fecha de fin debe ser igual o posterior a la fecha de inicio.',
   'Enter a recurrence interval of at least 1.': 'Ingresá un intervalo de al menos 1.',
   'Select the weekday for a weekly task.': 'Seleccioná el día de la semana para la tarea semanal.',
+  // ------------------------------------------------------ telegram alerts
+  'Notifications': 'Notificaciones',
+  'Choose which Telegram messages you want to receive.':
+    'Elegí qué mensajes de Telegram querés recibir.',
+  'Task reminders': 'Recordatorios de tareas',
+  'Overdue tasks and tasks due today.': 'Tareas vencidas y tareas que vencen hoy.',
+  'Daily summary': 'Resumen diario',
+  'Tasks, stock, incidents, production and overdue invoices.':
+    'Tareas, stock, incidentes, producción y facturas vencidas.',
+  'Weekly summary': 'Resumen semanal',
+  'Seven-day operational summary.': 'Resumen operativo de siete días.',
+  'Save preferences': 'Guardar preferencias',
+  'Scheduled task reminders and operational summaries for linked users.':
+    'Recordatorios de tareas y resúmenes operativos programados para usuarios vinculados.',
+  'Enable Telegram notifications': 'Habilitar notificaciones por Telegram',
+  'Only users who linked their Telegram account from My profile receive messages. The bot must be enabled with TELEGRAM_ENABLED and TELEGRAM_BOT_TOKEN.':
+    'Solo reciben mensajes los usuarios que vincularon su cuenta de Telegram desde Mi perfil. El bot debe estar habilitado con TELEGRAM_ENABLED y TELEGRAM_BOT_TOKEN.',
+  'Send time': 'Hora de envío',
+  "Uses the server's local time. Tasks and the daily summary are sent once per day after this time.":
+    'Usa la hora local del servidor. Las tareas y el resumen diario se envían una vez por día después de esta hora.',
+  'Weekly summary day': 'Día del resumen semanal',
+  'Enabled notifications': 'Notificaciones habilitadas',
+  'Overdue tasks and tasks due today. Assigned users get their own tasks; unassigned tasks go to linked administrators and managers.':
+    'Tareas vencidas y para hoy. Cada usuario asignado recibe las suyas; las tareas sin responsable van a administradores y managers vinculados.',
+  'Tasks, low stock, open incidents, active production and overdue invoices. Sent to linked administrators and managers.':
+    'Tareas, stock bajo, incidentes abiertos, producción activa y facturas vencidas. Se envía a administradores y managers vinculados.',
+  'A seven-day operational summary sent on the selected weekday to linked administrators and managers.':
+    'Resumen operativo de siete días enviado el día elegido a administradores y managers vinculados.',
+  'Telegram notification test': 'Prueba de notificaciones de Telegram',
+  'Save the settings first, then send a test to your own linked Telegram account.':
+    'Guardá primero la configuración y después enviá una prueba a tu propia cuenta de Telegram vinculada.',
+  'Send test notification': 'Enviar notificación de prueba',
+  'Test notification sent.': 'Notificación de prueba enviada.',
+  'Link your Telegram account from My profile first.':
+    'Vinculá tu cuenta de Telegram desde Mi perfil primero.',
+  'Could not send the test notification.': 'No se pudo enviar la notificación de prueba.',
+  'Telegram notification preferences saved.':
+    'Preferencias de notificaciones de Telegram guardadas.',
+  'Enter a valid notification time (HH:MM).': 'Ingresá una hora de notificación válida (HH:MM).',
 };
 
 function normalizeLocale(value) {

@@ -4,6 +4,10 @@ const config = require('./config');
 const { initDb, closeDb } = require('./db');
 const { createApp } = require('./app');
 const { startTelegramBot, stopTelegramBot } = require('./lib/telegram');
+const {
+  startTelegramNotifications,
+  stopTelegramNotifications,
+} = require('./lib/telegram/notifications');
 const { startScaleSync, stopScaleSync } = require('./lib/scaleSync');
 const { markInterruptedRuns, startPosSync, stopPosSync, stopPosImport } = require('./lib/posImport');
 
@@ -26,12 +30,14 @@ async function start() {
     startTelegramBot().catch((error) => {
       console.error('[telegram] could not start:', error.message);
     });
+    startTelegramNotifications();
     startScaleSync();
     startPosSync();
 
     const shutdown = async (signal) => {
       console.log(`\n[shutdown] ${signal} received, closing…`);
       await stopTelegramBot().catch(() => {});
+      stopTelegramNotifications();
       await stopScaleSync().catch(() => {});
       stopPosSync();
       await stopPosImport().catch(() => {});

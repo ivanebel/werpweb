@@ -8,6 +8,7 @@ const { requireRole } = require('../middleware/web');
 const { VAT_RATE_OPTIONS } = require('../lib/vatRates');
 const config = require('../config');
 const telegramLinks = require('../lib/telegram/links');
+const telegramNotifications = require('../lib/telegram/notifications');
 const arca = require('../lib/arca');
 const {
   isEmailConfigured,
@@ -84,6 +85,18 @@ router.post('/settings', requireRole('admin', 'manager'), async (req, res, next)
     };
     if (req.session.user.role === 'admin') {
       values.pos_sale_updates_stock = String(req.body.pos_sale_updates_stock || '0') === '1' ? '1' : '0';
+      values.telegram_notifications_enabled = String(req.body.telegram_notifications_enabled || '0') === '1' ? '1' : '0';
+      values.telegram_task_reminders = String(req.body.telegram_task_reminders || '0') === '1' ? '1' : '0';
+      values.telegram_daily_summary = String(req.body.telegram_daily_summary || '0') === '1' ? '1' : '0';
+      values.telegram_weekly_summary = String(req.body.telegram_weekly_summary || '0') === '1' ? '1' : '0';
+      values.telegram_notify_time = String(req.body.telegram_notify_time || '08:00').trim().slice(0, 5);
+      const weeklyDay = Number(req.body.telegram_weekly_day);
+      values.telegram_weekly_day = Number.isInteger(weeklyDay) && weeklyDay >= 1 && weeklyDay <= 7
+        ? String(weeklyDay)
+        : '1';
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(values.telegram_notify_time)) {
+        errors.telegram_notify_time = req.t('Enter a valid notification time (HH:MM).');
+      }
       values.arca_enabled = String(req.body.arca_enabled || '0') === '1' ? '1' : '0';
       values.arca_environment = String(req.body.arca_environment || 'homologation') === 'production'
         ? 'production'
@@ -138,6 +151,24 @@ router.post('/settings', requireRole('admin', 'manager'), async (req, res, next)
     await updateSettings(values);
     req.flash('success', 'Company settings saved.');
     res.redirect('/settings');
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/settings/telegram/test', requireRole('admin'), async (req, res, next) => {
+  try {
+    const result = await telegramNotifications.sendTest(req.session.user.id);
+    if (result.ok) {
+      req.flash('success', 'Test notification sent.');
+    } else if (result.reason === 'not-configured') {
+      req.flash('error', 'Telegram is not configured on this server.');
+    } else if (result.reason === 'not-linked') {
+      req.flash('error', 'Link your Telegram account from My profile first.');
+    } else {
+      req.flash('error', 'Could not send the test notification.');
+    }
+    return res.redirect('/settings');
   } catch (err) {
     next(err);
   }
@@ -413,9 +444,10 @@ router.post('/settings/users/:id(\\d+)/delete', requireRole('admin'), async (req
 router.get('/profile', async (req, res, next) => {
   try {
     const row = await one('SELECT id, name, email, role, last_login_at FROM users WHERE id = ?', [req.session.user.id]);
-    const [telegramLink, telegramCode] = await Promise.all([
+    const [telegramLink, telegramCode, notificationPreferences] = await Promise.all([
       telegramLinks.loadActiveLinkForUser(req.session.user.id),
       telegramLinks.loadPendingCode(req.session.user.id),
+      telegramNotifications.loadPreferences(req.session.user.id),
     ]);
     res.render('settings/profile', {
       title: req.t('My profile'),
@@ -425,6 +457,7 @@ router.get('/profile', async (req, res, next) => {
       errors: {},
       telegramLink,
       telegramCode,
+      notificationPreferences,
       telegramEnabled: Boolean(config.telegram.enabled && config.telegram.token),
       telegramBotUsername: config.telegram.username,
       telegramTtlMinutes: telegramLinks.CODE_TTL_MINUTES,
@@ -451,12 +484,23 @@ router.post('/profile', async (req, res, next) => {
       errors.current_password = req.t('Enter your current password to change your email or password.');
     }
     if (Object.keys(errors).length) {
+      const [telegramLink, telegramCode, notificationPreferences] = await Promise.all([
+        telegramLinks.loadActiveLinkForUser(req.session.user.id),
+        telegramLinks.loadPendingCode(req.session.user.id),
+        telegramNotifications.loadPreferences(req.session.user.id),
+      ]);
       return res.status(422).render('settings/profile', {
         title: req.t('My profile'),
         active: 'profile',
         breadcrumbs: [{ label: req.t('My profile') }],
         row: { ...row, name, email },
         errors,
+        telegramLink,
+        telegramCode,
+        notificationPreferences,
+        telegramEnabled: Boolean(config.telegram.enabled && config.telegram.token),
+        telegramBotUsername: config.telegram.username,
+        telegramTtlMinutes: telegramLinks.CODE_TTL_MINUTES,
       });
     }
 
@@ -489,6 +533,16 @@ router.post('/profile/telegram/link', async (req, res, next) => {
     }
     await telegramLinks.createLinkCode(req.session.user.id);
     req.flash('success', 'Telegram linking code generated.');
+    return res.redirect('/profile');
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/profile/telegram/notifications', async (req, res, next) => {
+  try {
+    await telegramNotifications.savePreferences(req.session.user.id, req.body);
+    req.flash('success', 'Telegram notification preferences saved.');
     return res.redirect('/profile');
   } catch (err) {
     next(err);

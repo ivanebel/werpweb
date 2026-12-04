@@ -116,9 +116,7 @@
           <% } %>
         </div>
         <div class="p-5 md:p-6">
-          <% if (!telegramEnabled) { %>
-            <p class="text-sm text-gray-500 dark:text-gray-400"><%= t('Telegram is not configured on this server. Ask an administrator to set TELEGRAM_ENABLED and TELEGRAM_BOT_TOKEN.') %></p>
-          <% } else if (telegramLink) { %>
+          <% if (telegramLink) { %>
             <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p class="text-sm font-medium text-gray-800 dark:text-gray-200">
@@ -132,6 +130,42 @@
                 <button type="submit" class="btn btn-secondary btn-sm"><%= t('Unlink Telegram') %></button>
               </form>
             </div>
+            <div class="mt-5 border-t border-gray-100 pt-5 dark:border-gray-800">
+              <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-200"><%= t('Notifications') %></h3>
+              <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400"><%= t('Choose which Telegram messages you want to receive.') %></p>
+              <form method="POST" action="/profile/telegram/notifications" class="mt-4 space-y-3">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 p-3 dark:border-gray-700">
+                  <input type="checkbox" name="task_reminders" value="1" class="form-checkbox mt-0.5" <%= notificationPreferences.task_reminders === 1 ? 'checked' : '' %>>
+                  <span>
+                    <span class="block text-sm font-medium text-gray-800 dark:text-gray-200"><%= t('Task reminders') %></span>
+                    <span class="mt-0.5 block text-xs text-gray-500 dark:text-gray-400"><%= t('Overdue tasks and tasks due today.') %></span>
+                  </span>
+                </label>
+                <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 p-3 dark:border-gray-700">
+                  <input type="checkbox" name="daily_summary" value="1" class="form-checkbox mt-0.5" <%= notificationPreferences.daily_summary === 1 ? 'checked' : '' %>>
+                  <span>
+                    <span class="block text-sm font-medium text-gray-800 dark:text-gray-200"><%= t('Daily summary') %></span>
+                    <span class="mt-0.5 block text-xs text-gray-500 dark:text-gray-400"><%= t('Tasks, stock, incidents, production and overdue invoices.') %></span>
+                  </span>
+                </label>
+                <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 p-3 dark:border-gray-700">
+                  <input type="checkbox" name="weekly_summary" value="1" class="form-checkbox mt-0.5" <%= notificationPreferences.weekly_summary === 1 ? 'checked' : '' %>>
+                  <span>
+                    <span class="block text-sm font-medium text-gray-800 dark:text-gray-200"><%= t('Weekly summary') %></span>
+                    <span class="mt-0.5 block text-xs text-gray-500 dark:text-gray-400"><%= t('Seven-day operational summary.') %></span>
+                  </span>
+                </label>
+                <div class="flex justify-end">
+                  <button type="submit" class="btn btn-primary btn-sm"><%= t('Save preferences') %></button>
+                </div>
+              </form>
+            </div>
+            <% if (!telegramEnabled) { %>
+              <p class="mt-4 text-sm text-gray-500 dark:text-gray-400"><%= t('Telegram is not configured on this server. Ask an administrator to set TELEGRAM_ENABLED and TELEGRAM_BOT_TOKEN.') %></p>
+            <% } %>
+          <% } else if (!telegramEnabled) { %>
+            <p class="text-sm text-gray-500 dark:text-gray-400"><%= t('Telegram is not configured on this server. Ask an administrator to set TELEGRAM_ENABLED and TELEGRAM_BOT_TOKEN.') %></p>
           <% } else { %>
             <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
               <div>
