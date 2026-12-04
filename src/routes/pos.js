@@ -8,6 +8,7 @@ const { codeForRate } = require('../lib/vatRates');
 const { requireRole } = require('../middleware/web');
 const config = require('../config');
 const posImport = require('../lib/posImport');
+const { applyPosSaleStock, reversePosSaleStock } = require('../lib/posStock');
 
 const router = express.Router();
 const managePos = requireRole('admin', 'manager');
@@ -1030,6 +1031,14 @@ router.post('/sales', async (req, res, next) => {
           ],
         );
       }
+      if (String(settings.pos_sale_updates_stock) === '1') {
+        await applyPosSaleStock(conn, {
+          saleId: id,
+          ticketType,
+          ticketNumber,
+          userId: req.session.user.id,
+        });
+      }
       return id;
     });
 
@@ -1169,6 +1178,12 @@ router.post('/sales/:id(\\d+)', async (req, res, next) => {
 
     const totals = computeTotals(items, req.body.discount_total);
     await withTransaction(async (conn) => {
+      await reversePosSaleStock(conn, {
+        saleId: sale.id,
+        ticketNumber: sale.ticket_number,
+        userId: req.session.user.id,
+        reason: 'updated',
+      });
       await conn.query(
         `UPDATE pos_sales
             SET pos_id = ?, ticket_type = ?, ticket_number = ?, sale_date = ?,
@@ -1208,6 +1223,14 @@ router.post('/sales/:id(\\d+)', async (req, res, next) => {
           ],
         );
       }
+      if (String(settings.pos_sale_updates_stock) === '1') {
+        await applyPosSaleStock(conn, {
+          saleId: sale.id,
+          ticketType,
+          ticketNumber,
+          userId: req.session.user.id,
+        });
+      }
     });
 
     req.flash('success', 'POS sale updated successfully.');
@@ -1229,6 +1252,12 @@ router.post('/sales/:id(\\d+)/delete', async (req, res, next) => {
       return next(Object.assign(new Error(req.t('POS sale not found.')), { status: 404 }));
     }
     await withTransaction(async (conn) => {
+      await reversePosSaleStock(conn, {
+        saleId: sale.id,
+        ticketNumber: sale.ticket_number,
+        userId: req.session.user.id,
+        reason: 'deleted',
+      });
       await conn.query('DELETE FROM pos_sales WHERE id = ?', [sale.id]);
     });
     req.flash('success', 'POS sale deleted.');

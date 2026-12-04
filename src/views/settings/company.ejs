@@ -111,6 +111,28 @@
               <div class="card">
                 <div class="card-header">
                   <div>
+                    <h2 class="card-title">Point of sale</h2>
+                    <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">Stock behavior for POS sales.</p>
+                  </div>
+                </div>
+                <div class="p-5 md:p-6">
+                  <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+                    <input type="checkbox" name="pos_sale_updates_stock" value="1" class="form-checkbox mt-0.5" <%= String(values.pos_sale_updates_stock) === '1' ? 'checked' : '' %>>
+                    <span>
+                      <span class="block text-sm font-medium text-gray-800 dark:text-gray-200">POS sales update stock</span>
+                      <span class="mt-0.5 block text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+                        When enabled, each POS sale deducts stock. Products sold by weight are deducted in kilograms; other products in their stock unit. A sale against zero stock keeps the stock at zero and records a zero movement without blocking the sale. Credit notes and returns do not change stock.
+                      </span>
+                    </span>
+                  </label>
+                </div>
+              </div>
+            <% } %>
+
+            <% if (currentUser.role === 'admin') { %>
+              <div class="card">
+                <div class="card-header">
+                  <div>
                     <h2 class="card-title">ARCA electronic invoicing</h2>
                     <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">WSAA and WSFE configuration for electronic invoices.</p>
                   </div>

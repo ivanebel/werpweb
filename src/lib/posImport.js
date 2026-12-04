@@ -4,6 +4,8 @@ const mysql = require('mysql2/promise');
 const config = require('../config');
 const { getPool, baseOptions, withTransaction } = require('../db');
 const { todayISO } = require('./helpers');
+const { getSettings } = require('./settings');
+const { applyPosSaleStock } = require('./posStock');
 
 let legacyPool = null;
 let queue = Promise.resolve();
@@ -501,6 +503,8 @@ async function processRunLocked(runId) {
     );
     const scheduled = run.run_type === 'scheduled';
     const range = { fromAt: run.from_at, toAt: run.to_at };
+    const settings = await getSettings();
+    const updateStock = String(settings.pos_sale_updates_stock) === '1';
     let lastId = Number(run.last_legacy_id || 0);
     let processed = Number(run.processed_sales || 0);
     let imported = Number(run.imported_sales || 0);
@@ -627,6 +631,14 @@ async function processRunLocked(runId) {
                  VALUES ?`,
                 [values],
               );
+            }
+            if (updateStock) {
+              await applyPosSaleStock(conn, {
+                saleId: header.insertId,
+                ticketType,
+                ticketNumber,
+                userId: null,
+              });
             }
           });
           imported += 1;

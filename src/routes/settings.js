@@ -83,6 +83,7 @@ router.post('/settings', requireRole('admin', 'manager'), async (req, res, next)
       fiscal_year_start: String(req.body.fiscal_year_start || '01-01').trim(),
     };
     if (req.session.user.role === 'admin') {
+      values.pos_sale_updates_stock = String(req.body.pos_sale_updates_stock || '0') === '1' ? '1' : '0';
       values.arca_enabled = String(req.body.arca_enabled || '0') === '1' ? '1' : '0';
       values.arca_environment = String(req.body.arca_environment || 'homologation') === 'production'
         ? 'production'

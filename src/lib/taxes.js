@@ -50,7 +50,10 @@ function documentSign(typeName) {
 
 function isPosCreditNote(ticketType) {
   const text = normalizeTaxText(ticketType);
-  return text.includes('CREDITO') || text.includes('CREDIT NOTE') || text.includes('NOTA DE CREDITO');
+  return text.includes('CREDITO')
+    || text.includes('CREDIT NOTE')
+    || text.includes('DEVOLUCION')
+    || text.includes('RETURN');
 }
 
 function normalizeTaxText(value) {

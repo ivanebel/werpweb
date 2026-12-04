@@ -26,6 +26,7 @@ assert.equal(taxes.documentSign(null), 1);
 assert.equal(taxes.isCreditNote('NOTA DE CREDITO B'), true);
 assert.equal(taxes.isPosCreditNote('Nota de crédito'), true);
 assert.equal(taxes.isPosCreditNote('Credit note'), true);
+assert.equal(taxes.isPosCreditNote('Devolución'), true);
 assert.equal(taxes.isPosCreditNote('Ticket'), false);
 assert.equal(taxes.isPosCreditNote('Factura B'), false);
 

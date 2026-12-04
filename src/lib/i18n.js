@@ -1595,6 +1595,10 @@ const ES = {
   'No location: permission denied': 'Sin ubicación: permiso denegado',
   'No location': 'Sin ubicación',
   'Site has no geofence configured': 'Sitio sin geocerca configurada',
+  'POS sale {number}': 'Venta POS {number}',
+  'POS sale {number} - no stock available': 'Venta POS {number} - sin stock disponible',
+  'POS sale {number} - short by the missing quantity': 'Venta POS {number} - faltó stock',
+  'POS sale reversal: {number}': 'Reversión de venta POS: {number}',
   '—': '—',
 
   // ------------------------------------------------------------- settings
@@ -4183,6 +4187,10 @@ const ES = {
   'Include POS sales': 'Incluir ventas POS',
   'Add POS sales to VAT, IIBB and municipal tax bases. Disable this if POS sales are already recorded as sales invoices.':
     'Sumar las ventas POS a las bases de IVA, Ingresos Brutos y tasa municipal. Desactivá esta opción si las ventas POS ya están registradas como facturas de venta.',
+  'Stock behavior for POS sales.': 'Comportamiento del stock en las ventas POS.',
+  'POS sales update stock': 'Las ventas POS actualizan el stock',
+  'When enabled, each POS sale deducts stock. Products sold by weight are deducted in kilograms; other products in their stock unit. A sale against zero stock keeps the stock at zero and records a zero movement without blocking the sale. Credit notes and returns do not change stock.':
+    'Cuando está habilitado, cada venta POS descuenta stock. Los productos que se venden al peso se descuentan en kilogramos; los demás, en su unidad de stock. Una venta con stock cero mantiene el stock en cero y registra un movimiento en cero sin bloquear la venta. Las notas de crédito y las devoluciones no modifican el stock.',
   'POS sales are excluded': 'Ventas POS excluidas',
   '{count} POS sales are not included in this estimate. Enable them in Tax settings.':
     '{count} ventas POS no se incluyen en esta estimación. Activalas en Configuración de impuestos.',
