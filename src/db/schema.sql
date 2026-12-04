@@ -2183,3 +2183,66 @@ CREATE TABLE IF NOT EXISTS employee_portal_credentials (
   CONSTRAINT fk_employee_portal_employee FOREIGN KEY (employee_id)
     REFERENCES employees (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- Recurring and one-time tasks. Definitions live in tasks and each due date is
+-- materialized in task_occurrences so completion history is preserved.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS tasks (
+  id                   INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  title                VARCHAR(180) NOT NULL,
+  description          TEXT NULL,
+  area                 ENUM('production','pos','warehouse','quality','maintenance','systems','safety','administration','other') NOT NULL DEFAULT 'other',
+  priority             ENUM('low','medium','high') NOT NULL DEFAULT 'medium',
+  recurrence_unit      ENUM('none','day','week','month','year') NOT NULL DEFAULT 'none',
+  recurrence_interval  INT UNSIGNED NOT NULL DEFAULT 1,
+  weekday              TINYINT UNSIGNED NULL,
+  start_date           DATE NOT NULL,
+  end_date             DATE NULL,
+  assigned_to          INT UNSIGNED NULL,
+  assigned_employee_id INT UNSIGNED NULL,
+  status               ENUM('active','inactive') NOT NULL DEFAULT 'active',
+  created_by           INT UNSIGNED NULL,
+  created_at           TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at           TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_tasks_status (status, start_date),
+  KEY idx_tasks_assigned (assigned_to, status),
+  KEY idx_tasks_area (area, status),
+  CONSTRAINT fk_tasks_assigned_to FOREIGN KEY (assigned_to)
+    REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT fk_tasks_assigned_employee FOREIGN KEY (assigned_employee_id)
+    REFERENCES employees (id) ON DELETE SET NULL,
+  CONSTRAINT fk_tasks_created_by FOREIGN KEY (created_by)
+    REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS task_occurrences (
+  id                         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  task_id                    INT UNSIGNED NOT NULL,
+  due_date                   DATE NOT NULL,
+  status                     ENUM('pending','completed') NOT NULL DEFAULT 'pending',
+  assigned_to                INT UNSIGNED NULL,
+  assigned_employee_id       INT UNSIGNED NULL,
+  completed_at               DATETIME NULL,
+  completed_by               INT UNSIGNED NULL,
+  completed_by_employee_id   INT UNSIGNED NULL,
+  completion_notes           TEXT NULL,
+  created_at                 TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at                 TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_task_occurrence_date (task_id, due_date),
+  KEY idx_task_occurrences_status (status, due_date),
+  KEY idx_task_occurrences_assignee (assigned_to, status, due_date),
+  CONSTRAINT fk_task_occurrences_task FOREIGN KEY (task_id)
+    REFERENCES tasks (id) ON DELETE CASCADE,
+  CONSTRAINT fk_task_occurrences_assigned FOREIGN KEY (assigned_to)
+    REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT fk_task_occurrences_assigned_employee FOREIGN KEY (assigned_employee_id)
+    REFERENCES employees (id) ON DELETE SET NULL,
+  CONSTRAINT fk_task_occurrences_completed_by FOREIGN KEY (completed_by)
+    REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT fk_task_occurrences_completed_employee FOREIGN KEY (completed_by_employee_id)
+    REFERENCES employees (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

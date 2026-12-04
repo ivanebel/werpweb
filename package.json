@@ -32,6 +32,7 @@
     "test:taxes": "node tests/taxes-test.mjs",
     "test:taxes-report": "node tests/taxes-report-test.mjs",
     "test:pos-stock": "node tests/pos-stock-test.mjs",
+    "test:tasks": "node tests/tasks-test.mjs",
     "test:levies": "node tests/levies-test.mjs",
     "test:statement": "node tests/account-statement-test.mjs",
     "test:weighted-lines": "node tests/weighted-lines-test.mjs",

@@ -1,0 +1,175 @@
+<%- include('/layouts/head') %>
+<%- include('/layouts/sidebar') %>
+<div class="flex min-h-screen flex-col lg:pl-[290px]">
+  <%- include('/layouts/header') %>
+  <main class="flex-1 p-4 md:p-6">
+    <div class="mx-auto max-w-4xl">
+
+      <div class="mb-6">
+        <h1 class="page-title"><%= mode === 'edit' ? t('Edit task') : t('New task') %></h1>
+        <p class="page-subtitle"><%= t('Define the activity, its schedule and who is responsible for it.') %></p>
+      </div>
+
+      <form method="POST" action="<%= action %>" class="space-y-5">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title"><%= t('Activity') %></h2>
+          </div>
+          <div class="grid gap-5 p-5 md:p-6">
+            <div>
+              <label for="title" class="form-label"><%= t('Title') %> <span class="text-error-500">*</span></label>
+              <input id="title" name="title" value="<%= row.title || '' %>" maxlength="180" class="form-input <%= errors.title ? 'form-input-error' : '' %>" placeholder="<%= t('E.g. Check oil level on thermoforming machines') %>" required autofocus>
+              <% if (errors.title) { %><p class="form-error"><%= errors.title %></p><% } %>
+            </div>
+
+            <div>
+              <label for="description" class="form-label"><%= t('Description') %></label>
+              <textarea id="description" name="description" rows="4" class="form-textarea" placeholder="<%= t('What needs to be done, any safety notes or materials required?') %>"><%= row.description || '' %></textarea>
+            </div>
+
+            <div class="grid gap-5 sm:grid-cols-2">
+              <div>
+                <label for="area" class="form-label"><%= t('Area') %></label>
+                <select id="area" name="area" class="form-select">
+                  <% Object.values(meta.area).forEach((item) => { %>
+                    <option value="<%= item.value %>" <%= String(row.area) === item.value ? 'selected' : '' %>><%= item.label %></option>
+                  <% }) %>
+                </select>
+              </div>
+              <div>
+                <label for="priority" class="form-label"><%= t('Priority') %></label>
+                <select id="priority" name="priority" class="form-select">
+                  <% Object.values(meta.priority).forEach((item) => { %>
+                    <option value="<%= item.value %>" <%= String(row.priority) === item.value ? 'selected' : '' %>><%= item.label %></option>
+                  <% }) %>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid gap-5 sm:grid-cols-2">
+              <div>
+                <label for="assigned_to" class="form-label"><%= t('Responsible user') %></label>
+                <select id="assigned_to" name="assigned_to" class="form-select">
+                  <option value=""><%= t('Unassigned') %></option>
+                  <% options.users.forEach((user) => { %>
+                    <option value="<%= user.id %>" <%= String(row.assigned_to) === String(user.id) ? 'selected' : '' %>><%= user.name %></option>
+                  <% }) %>
+                </select>
+              </div>
+              <div>
+                <label for="assigned_employee_id" class="form-label"><%= t('Responsible employee') %></label>
+                <select id="assigned_employee_id" name="assigned_employee_id" class="form-select">
+                  <option value=""><%= t('Unassigned') %></option>
+                  <% options.employees.forEach((employee) => { %>
+                    <option value="<%= employee.id %>" <%= String(row.assigned_employee_id) === String(employee.id) ? 'selected' : '' %>>
+                      <%= employee.last_name %>, <%= employee.first_name %> (<%= employee.employee_no %>)
+                    </option>
+                  <% }) %>
+                </select>
+                <p class="form-hint"><%= t('Employees can later receive portal access to update tasks.') %></p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title"><%= t('Schedule') %></h2>
+              <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('Use a one-time task or repeat it daily, weekly, monthly or yearly.') %></p>
+            </div>
+          </div>
+          <div class="grid gap-5 p-5 md:p-6">
+            <div class="grid gap-5 sm:grid-cols-3">
+              <div>
+                <label for="recurrence_unit" class="form-label"><%= t('Repeats') %></label>
+                <select id="recurrence_unit" name="recurrence_unit" class="form-select">
+                  <% Object.values(meta.recurrence).forEach((item) => { %>
+                    <option value="<%= item.value %>" <%= String(row.recurrence_unit || 'none') === item.value ? 'selected' : '' %>><%= item.label %></option>
+                  <% }) %>
+                </select>
+              </div>
+              <div id="interval-wrap">
+                <label for="recurrence_interval" class="form-label"><%= t('Every') %></label>
+                <div class="flex items-center gap-2">
+                  <input id="recurrence_interval" type="number" min="1" max="365" step="1" name="recurrence_interval" value="<%= row.recurrence_interval || 1 %>" class="form-input w-24 <%= errors.recurrence_interval ? 'form-input-error' : '' %>">
+                  <span id="interval-unit" class="text-sm text-gray-500 dark:text-gray-400"></span>
+                </div>
+                <% if (errors.recurrence_interval) { %><p class="form-error"><%= errors.recurrence_interval %></p><% } %>
+              </div>
+              <div id="weekday-wrap">
+                <label for="weekday" class="form-label"><%= t('Weekday') %></label>
+                <select id="weekday" name="weekday" class="form-select <%= errors.weekday ? 'form-input-error' : '' %>">
+                  <option value=""><%= t('Same as start date') %></option>
+                  <% ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].forEach((day, index) => { %>
+                    <option value="<%= index + 1 %>" <%= String(row.weekday) === String(index + 1) ? 'selected' : '' %>><%= t(day) %></option>
+                  <% }) %>
+                </select>
+                <% if (errors.weekday) { %><p class="form-error"><%= errors.weekday %></p><% } %>
+              </div>
+            </div>
+
+            <div class="grid gap-5 sm:grid-cols-2">
+              <div>
+                <label for="start_date" class="form-label"><%= t('Start date') %> <span class="text-error-500">*</span></label>
+                <input id="start_date" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}" placeholder="dd/mm/yyyy" maxlength="10" name="start_date" value="<%= h.dateInput(row.start_date) %>" class="form-input <%= errors.start_date ? 'form-input-error' : '' %>" required>
+                <% if (errors.start_date) { %><p class="form-error"><%= errors.start_date %></p><% } %>
+                <p class="form-hint"><%= t('For weekly tasks the first occurrence is moved to the chosen weekday.') %></p>
+              </div>
+              <div id="end-date-wrap">
+                <label for="end_date" class="form-label"><%= t('End date') %></label>
+                <input id="end_date" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}" placeholder="dd/mm/yyyy" maxlength="10" name="end_date" value="<%= h.dateInput(row.end_date) %>" class="form-input <%= errors.end_date ? 'form-input-error' : '' %>">
+                <% if (errors.end_date) { %><p class="form-error"><%= errors.end_date %></p><% } %>
+                <p class="form-hint"><%= t('Leave empty to repeat indefinitely.') %></p>
+              </div>
+            </div>
+
+            <div>
+              <label for="status" class="form-label"><%= t('Status') %></label>
+              <select id="status" name="status" class="form-select">
+                <% Object.values(meta.taskStatus).forEach((item) => { %>
+                  <option value="<%= item.value %>" <%= String(row.status || 'active') === item.value ? 'selected' : '' %>><%= item.label %></option>
+                <% }) %>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <a href="<%= mode === 'edit' ? `/tasks/${row.id}` : '/tasks' %>" class="btn btn-secondary"><%= t('Cancel') %></a>
+          <button type="submit" class="btn btn-primary"><%= mode === 'edit' ? t('Save changes') : t('Create task') %></button>
+        </div>
+      </form>
+    </div>
+  </main>
+</div>
+
+<script>
+  (function () {
+    const unit = document.getElementById('recurrence_unit');
+    const intervalWrap = document.getElementById('interval-wrap');
+    const weekdayWrap = document.getElementById('weekday-wrap');
+    const endWrap = document.getElementById('end-date-wrap');
+    const interval = document.getElementById('recurrence_interval');
+    const intervalUnit = document.getElementById('interval-unit');
+    const labels = {
+      day: '<%= t('days') %>',
+      week: '<%= t('weeks') %>',
+      month: '<%= t('months') %>',
+      year: '<%= t('years') %>',
+    };
+    function sync() {
+      const value = unit.value;
+      intervalWrap.classList.toggle('hidden', value === 'none');
+      weekdayWrap.classList.toggle('hidden', value !== 'week');
+      endWrap.classList.toggle('hidden', value === 'none');
+      if (intervalUnit) intervalUnit.textContent = labels[value] || '';
+      if (value === 'none') interval.value = '1';
+    }
+    unit.addEventListener('change', sync);
+    sync();
+  })();
+</script>
+<%- include('/layouts/footer') %>

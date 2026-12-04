@@ -1,0 +1,205 @@
+<%- include('/layouts/head') %>
+<%- include('/layouts/sidebar') %>
+<div class="flex min-h-screen flex-col lg:pl-[290px]">
+  <%- include('/layouts/header') %>
+  <main class="flex-1 p-4 md:p-6">
+    <div class="mx-auto max-w-6xl">
+
+      <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+        <div class="min-w-0">
+          <div class="mb-2 flex flex-wrap items-center gap-2">
+            <%- include('/incidents/partials/badge', { meta: meta.area, value: task.area }) %>
+            <%- include('/incidents/partials/badge', { meta: meta.priority, value: task.priority }) %>
+            <%- include('/incidents/partials/badge', { meta: meta.taskStatus, value: task.status }) %>
+          </div>
+          <h1 class="page-title"><%= task.title %></h1>
+          <p class="page-subtitle"><%= task.recurrence_label %><% if (task.end_date) { %> · <%= t('Until {date}', { date: h.formatDate(task.end_date) }) %><% } %></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <a href="/tasks" class="btn btn-secondary btn-sm"><%= t('Back to agenda') %></a>
+          <% if (['admin', 'manager'].includes(currentUser.role)) { %>
+            <a href="/tasks/<%= task.id %>/edit" class="btn btn-secondary btn-sm"><%= t('Edit') %></a>
+            <form method="POST" action="/tasks/<%= task.id %>/status" class="inline">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="return_to" value="/tasks/<%= task.id %>">
+              <input type="hidden" name="status" value="<%= task.status === 'active' ? 'inactive' : 'active' %>">
+              <button type="submit" class="btn btn-secondary btn-sm"><%= task.status === 'active' ? t('Deactivate') : t('Activate') %></button>
+            </form>
+            <form method="POST" action="/tasks/<%= task.id %>/delete" class="inline" onsubmit="return confirm('<%= t('Delete this task and all of its history? This cannot be undone.') %>')">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button type="submit" class="btn btn-danger btn-sm"><%= t('Delete') %></button>
+            </form>
+          <% } %>
+        </div>
+      </div>
+
+      <div class="mb-5 grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <div class="card p-5">
+          <p class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Pending') %></p>
+          <p class="mt-1 text-2xl font-bold text-gray-900 dark:text-white"><%= h.formatNumber(task.pending_count || 0, 0) %></p>
+        </div>
+        <div class="card p-5">
+          <p class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Completed') %></p>
+          <p class="mt-1 text-2xl font-bold text-gray-900 dark:text-white"><%= h.formatNumber(task.completed_count || 0, 0) %></p>
+        </div>
+        <div class="card p-5">
+          <p class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Next due') %></p>
+          <p class="mt-1 text-lg font-semibold text-gray-900 dark:text-white"><%= task.next_due ? h.formatDate(task.next_due) : '—' %></p>
+        </div>
+        <div class="card p-5">
+          <p class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Last completed') %></p>
+          <p class="mt-1 text-lg font-semibold text-gray-900 dark:text-white"><%= task.last_completed ? h.formatDateTime(task.last_completed) : '—' %></p>
+        </div>
+      </div>
+
+      <div class="grid gap-5 lg:grid-cols-3">
+        <div class="card lg:col-span-2">
+          <div class="flex items-center justify-between border-b border-gray-100 px-5 py-3 dark:border-gray-800">
+            <h2 class="card-title"><%= t('Pending occurrences') %></h2>
+            <span class="rounded-full bg-warning-50 px-3 py-1.5 text-xs font-medium text-warning-700 dark:bg-warning-500/15 dark:text-warning-400">
+              <%= h.pluralize(occurrences.filter((row) => row.status === 'pending').length, 'pending task', 'pending tasks') %>
+            </span>
+          </div>
+          <div class="table-wrap">
+            <table class="table-base min-w-[720px]">
+              <thead>
+                <tr>
+                  <th class="table-th"><%= t('Due date') %></th>
+                  <th class="table-th"><%= t('Assignee') %></th>
+                  <th class="table-th"><%= t('Status') %></th>
+                  <th class="table-th text-right"><%= t('Actions') %></th>
+                </tr>
+              </thead>
+              <tbody>
+                <% const pending = occurrences.filter((row) => row.status === 'pending').sort((a, b) => String(a.due_date).localeCompare(String(b.due_date))); %>
+                <% if (!pending.length) { %>
+                  <tr><td colspan="4" class="table-td py-10 text-center text-sm text-gray-500 dark:text-gray-400"><%= t('No pending occurrences.') %></td></tr>
+                <% } %>
+                <% pending.forEach((row) => { %>
+                  <%
+                    const due = String(row.due_date || '').slice(0, 10);
+                    const isOverdue = due && due < today;
+                    const assignee = [row.assigned_name, row.assigned_employee_first ? `${row.assigned_employee_first} ${row.assigned_employee_last || ''}`.trim() : ''].filter(Boolean).join(' / ');
+                  %>
+                  <tr class="table-row">
+                    <td class="table-td whitespace-nowrap">
+                      <span class="<%= isOverdue ? 'font-semibold text-error-600 dark:text-error-400' : 'text-gray-700 dark:text-gray-300' %>"><%= h.formatDate(row.due_date) %></span>
+                      <% if (isOverdue) { %><span class="ml-1 text-[11px] font-medium text-error-500"><%= t('Overdue') %></span><% } %>
+                    </td>
+                    <td class="table-td"><%= assignee || t('Unassigned') %></td>
+                    <td class="table-td"><%- include('/incidents/partials/badge', { meta: meta.occurrenceStatus, value: row.status }) %></td>
+                    <td class="table-td">
+                      <div class="flex flex-wrap items-center justify-end gap-1.5">
+                        <form method="POST" action="/tasks/occurrences/<%= row.id %>/complete" class="inline">
+                          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                          <input type="hidden" name="return_to" value="/tasks/<%= task.id %>">
+                          <button type="submit" class="btn btn-primary btn-sm"><%= t('Complete') %></button>
+                        </form>
+                        <a href="/tasks/occurrences/<%= row.id %>" class="btn btn-ghost btn-sm"><%= t('Details') %></a>
+                      </div>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="space-y-5">
+          <div class="card">
+            <div class="card-header"><h2 class="card-title"><%= t('Definition') %></h2></div>
+            <dl class="space-y-3 p-5 text-sm">
+              <div class="flex items-start justify-between gap-3">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('Area') %></dt>
+                <dd class="text-right font-medium text-gray-800 dark:text-gray-200"><%= (meta.area[task.area] || {}).label || task.area %></dd>
+              </div>
+              <div class="flex items-start justify-between gap-3">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('Priority') %></dt>
+                <dd class="text-right"><%- include('/incidents/partials/badge', { meta: meta.priority, value: task.priority }) %></dd>
+              </div>
+              <div class="flex items-start justify-between gap-3">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('Recurrence') %></dt>
+                <dd class="text-right font-medium text-gray-800 dark:text-gray-200"><%= task.recurrence_label %></dd>
+              </div>
+              <div class="flex items-start justify-between gap-3">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('Start date') %></dt>
+                <dd class="text-right font-medium text-gray-800 dark:text-gray-200"><%= h.formatDate(task.start_date) %></dd>
+              </div>
+              <div class="flex items-start justify-between gap-3">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('End date') %></dt>
+                <dd class="text-right font-medium text-gray-800 dark:text-gray-200"><%= task.end_date ? h.formatDate(task.end_date) : t('No end date') %></dd>
+              </div>
+              <div class="flex items-start justify-between gap-3">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('Responsible') %></dt>
+                <dd class="text-right font-medium text-gray-800 dark:text-gray-200">
+                  <%
+                    const owner = task.assigned_name || (task.assigned_employee_first ? `${task.assigned_employee_first} ${task.assigned_employee_last || ''}`.trim() : '');
+                    const ownerNo = task.assigned_employee_no ? ` (${task.assigned_employee_no})` : '';
+                  %>
+                  <%= owner ? `${owner}${ownerNo}` : t('Unassigned') %>
+                </dd>
+              </div>
+              <div class="flex items-start justify-between gap-3">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('Created by') %></dt>
+                <dd class="text-right font-medium text-gray-800 dark:text-gray-200"><%= task.created_by_name || '—' %></dd>
+              </div>
+            </dl>
+          </div>
+
+          <% if (task.description) { %>
+            <div class="card">
+              <div class="card-header"><h2 class="card-title"><%= t('Description') %></h2></div>
+              <p class="whitespace-pre-line p-5 text-sm leading-relaxed text-gray-600 dark:text-gray-300"><%= task.description %></p>
+            </div>
+          <% } %>
+        </div>
+      </div>
+
+      <div class="card mt-5">
+        <div class="border-b border-gray-100 px-5 py-3 dark:border-gray-800">
+          <h2 class="card-title"><%= t('History') %></h2>
+        </div>
+        <div class="table-wrap">
+          <table class="table-base min-w-[820px]">
+            <thead>
+              <tr>
+                <th class="table-th"><%= t('Due date') %></th>
+                <th class="table-th"><%= t('Completed') %></th>
+                <th class="table-th"><%= t('Completed by') %></th>
+                <th class="table-th"><%= t('Notes') %></th>
+                <th class="table-th text-right"><%= t('Actions') %></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% const completed = occurrences.filter((row) => row.status === 'completed'); %>
+              <% if (!completed.length) { %>
+                <tr><td colspan="5" class="table-td py-10 text-center text-sm text-gray-500 dark:text-gray-400"><%= t('No completed occurrences yet.') %></td></tr>
+              <% } %>
+              <% completed.forEach((row) => { %>
+                <tr class="table-row">
+                  <td class="table-td whitespace-nowrap"><%= h.formatDate(row.due_date) %></td>
+                  <td class="table-td whitespace-nowrap text-gray-500 dark:text-gray-400"><%= row.completed_at ? h.formatDateTime(row.completed_at) : '—' %></td>
+                  <td class="table-td"><%= row.completed_by_name || '—' %></td>
+                  <td class="table-td max-w-sm truncate text-gray-500 dark:text-gray-400"><%= row.completion_notes || '—' %></td>
+                  <td class="table-td">
+                    <div class="flex items-center justify-end gap-1.5">
+                      <a href="/tasks/occurrences/<%= row.id %>" class="btn btn-ghost btn-sm"><%= t('Details') %></a>
+                      <% if (['admin', 'manager'].includes(currentUser.role)) { %>
+                        <form method="POST" action="/tasks/occurrences/<%= row.id %>/reopen" class="inline">
+                          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                          <input type="hidden" name="return_to" value="/tasks/<%= task.id %>">
+                          <button type="submit" class="btn btn-secondary btn-sm"><%= t('Reopen') %></button>
+                        </form>
+                      <% } %>
+                    </div>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<%- include('/layouts/footer') %>

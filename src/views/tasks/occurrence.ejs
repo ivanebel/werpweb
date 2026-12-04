@@ -1,0 +1,99 @@
+<%- include('/layouts/head') %>
+<%- include('/layouts/sidebar') %>
+<div class="flex min-h-screen flex-col lg:pl-[290px]">
+  <%- include('/layouts/header') %>
+  <main class="flex-1 p-4 md:p-6">
+    <div class="mx-auto max-w-3xl">
+
+      <div class="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+        <div>
+          <div class="mb-2 flex flex-wrap items-center gap-2">
+            <%- include('/incidents/partials/badge', { meta: meta.occurrenceStatus, value: occurrence.status }) %>
+            <%- include('/incidents/partials/badge', { meta: meta.priority, value: occurrence.priority }) %>
+          </div>
+          <h1 class="page-title"><%= occurrence.title %></h1>
+          <p class="page-subtitle"><%= t('Due date') %>: <%= h.formatDate(occurrence.due_date) %> · <%= occurrence.recurrence_label %></p>
+        </div>
+        <a href="/tasks/<%= occurrence.task_id %>" class="btn btn-secondary btn-sm"><%= t('Back to task') %></a>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title"><%= t('Occurrence') %></h2>
+        </div>
+        <dl class="grid gap-4 p-5 text-sm sm:grid-cols-2 md:p-6">
+          <div>
+            <dt class="text-gray-500 dark:text-gray-400"><%= t('Task') %></dt>
+            <dd class="mt-1 font-medium text-gray-900 dark:text-white"><a href="/tasks/<%= occurrence.task_id %>" class="hover:text-brand-600 dark:hover:text-brand-400"><%= occurrence.title %></a></dd>
+          </div>
+          <div>
+            <dt class="text-gray-500 dark:text-gray-400"><%= t('Area') %></dt>
+            <dd class="mt-1 font-medium text-gray-900 dark:text-white"><%= (meta.area[occurrence.area] || {}).label || occurrence.area %></dd>
+          </div>
+          <div>
+            <dt class="text-gray-500 dark:text-gray-400"><%= t('Due date') %></dt>
+            <dd class="mt-1 font-medium text-gray-900 dark:text-white"><%= h.formatDate(occurrence.due_date) %></dd>
+          </div>
+          <div>
+            <dt class="text-gray-500 dark:text-gray-400"><%= t('Assignee') %></dt>
+            <dd class="mt-1 font-medium text-gray-900 dark:text-white">
+              <%
+                const owner = occurrence.assigned_name || (occurrence.assigned_employee_first ? `${occurrence.assigned_employee_first} ${occurrence.assigned_employee_last || ''}`.trim() : '');
+              %>
+              <%= owner || t('Unassigned') %>
+            </dd>
+          </div>
+          <% if (occurrence.status === 'completed') { %>
+            <div>
+              <dt class="text-gray-500 dark:text-gray-400"><%= t('Completed') %></dt>
+              <dd class="mt-1 font-medium text-gray-900 dark:text-white"><%= occurrence.completed_at ? h.formatDateTime(occurrence.completed_at) : '—' %></dd>
+            </div>
+            <div>
+              <dt class="text-gray-500 dark:text-gray-400"><%= t('Completed by') %></dt>
+              <dd class="mt-1 font-medium text-gray-900 dark:text-white"><%= occurrence.completed_by_name || '—' %></dd>
+            </div>
+          <% } %>
+        </dl>
+
+        <% if (occurrence.description) { %>
+          <div class="border-t border-gray-100 p-5 dark:border-gray-800 md:p-6">
+            <h3 class="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-200"><%= t('Description') %></h3>
+            <p class="whitespace-pre-line text-sm leading-relaxed text-gray-600 dark:text-gray-300"><%= occurrence.description %></p>
+          </div>
+        <% } %>
+
+        <% if (occurrence.status === 'completed' && occurrence.completion_notes) { %>
+          <div class="border-t border-gray-100 p-5 dark:border-gray-800 md:p-6">
+            <h3 class="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-200"><%= t('Completion notes') %></h3>
+            <p class="whitespace-pre-line text-sm leading-relaxed text-gray-600 dark:text-gray-300"><%= occurrence.completion_notes %></p>
+          </div>
+        <% } %>
+      </div>
+
+      <% if (occurrence.status === 'pending') { %>
+        <form method="POST" action="/tasks/occurrences/<%= occurrence.id %>/complete" class="card mt-5">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="return_to" value="/tasks/occurrences/<%= occurrence.id %>">
+          <div class="card-header">
+            <h2 class="card-title"><%= t('Complete task') %></h2>
+          </div>
+          <div class="p-5 md:p-6">
+            <label for="completion_notes" class="form-label"><%= t('Completion notes') %></label>
+            <textarea id="completion_notes" name="completion_notes" rows="4" class="form-textarea" placeholder="<%= t('Optional notes about how the task was completed, readings, incidents, etc.') %>"></textarea>
+          </div>
+          <div class="flex flex-wrap items-center justify-end gap-2 border-t border-gray-100 px-5 py-4 dark:border-gray-800 md:px-6">
+            <a href="/tasks/<%= occurrence.task_id %>" class="btn btn-secondary"><%= t('Cancel') %></a>
+            <button type="submit" class="btn btn-primary"><%= t('Mark as completed') %></button>
+          </div>
+        </form>
+      <% } else if (['admin', 'manager'].includes(currentUser.role)) { %>
+        <form method="POST" action="/tasks/occurrences/<%= occurrence.id %>/reopen" class="mt-5 flex justify-end">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="return_to" value="/tasks/occurrences/<%= occurrence.id %>">
+          <button type="submit" class="btn btn-secondary"><%= t('Reopen task') %></button>
+        </form>
+      <% } %>
+    </div>
+  </main>
+</div>
+<%- include('/layouts/footer') %>

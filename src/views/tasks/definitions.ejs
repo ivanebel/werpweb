@@ -1,0 +1,145 @@
+<%- include('/layouts/head') %>
+<%- include('/layouts/sidebar') %>
+<div class="flex min-h-screen flex-col lg:pl-[290px]">
+  <%- include('/layouts/header') %>
+  <main class="flex-1 p-4 md:p-6">
+    <div class="mx-auto max-w-[1600px]">
+
+      <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <h1 class="page-title"><%= t('Task definitions') %></h1>
+          <p class="page-subtitle"><%= t('Define what has to be done, how often and who owns it. The agenda materializes every due date.') %></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <a href="/tasks" class="btn btn-secondary btn-sm"><%= t('Back to agenda') %></a>
+          <% if (['admin', 'manager'].includes(currentUser.role)) { %>
+            <a href="/tasks/new" class="btn btn-primary btn-sm">
+              <%- include('/partials/icon', { name: 'plus', className: 'h-4 w-4' }) %>
+              <%= t('New task') %>
+            </a>
+          <% } %>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="border-b border-gray-100 p-5 dark:border-gray-800">
+          <form method="GET" action="/tasks/definitions" class="flex flex-wrap items-end gap-3">
+            <div class="min-w-[220px] flex-1 md:max-w-sm">
+              <label for="q" class="form-label"><%= t('Search') %></label>
+              <div class="relative">
+                <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400">
+                  <%- include('/partials/icon', { name: 'search', className: 'h-4 w-4' }) %>
+                </span>
+                <input id="q" type="search" name="q" value="<%= filters.search %>" class="form-input pl-10" placeholder="<%= t('Task title or description…') %>">
+              </div>
+            </div>
+            <div class="w-full sm:w-40">
+              <label for="status" class="form-label"><%= t('Status') %></label>
+              <select id="status" name="status" class="form-select">
+                <option value=""><%= t('All statuses') %></option>
+                <% Object.values(meta.taskStatus).forEach((item) => { %>
+                  <option value="<%= item.value %>" <%= filters.status === item.value ? 'selected' : '' %>><%= item.label %></option>
+                <% }) %>
+              </select>
+            </div>
+            <div class="w-full sm:w-48">
+              <label for="area" class="form-label"><%= t('Area') %></label>
+              <select id="area" name="area" class="form-select">
+                <option value=""><%= t('All areas') %></option>
+                <% Object.values(meta.area).forEach((item) => { %>
+                  <option value="<%= item.value %>" <%= filters.area === item.value ? 'selected' : '' %>><%= item.label %></option>
+                <% }) %>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-secondary"><%= t('Apply') %></button>
+            <% if (filters.search || filters.status || filters.area) { %>
+              <a href="/tasks/definitions" class="btn btn-ghost"><%= t('Reset') %></a>
+            <% } %>
+          </form>
+        </div>
+
+        <div class="flex flex-col gap-2 border-b border-gray-100 px-5 py-3 dark:border-gray-800 sm:flex-row sm:items-center sm:justify-between">
+          <h2 class="card-title"><%= t('Definitions') %></h2>
+          <span class="shrink-0 rounded-full bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+            <%= h.pluralize(pagination.total, 'task', 'tasks') %>
+          </span>
+        </div>
+
+        <div class="table-wrap">
+          <table class="table-base min-w-[1100px]">
+            <thead>
+              <tr>
+                <th class="table-th"><%= t('Task') %></th>
+                <th class="table-th"><%= t('Area') %></th>
+                <th class="table-th"><%= t('Priority') %></th>
+                <th class="table-th"><%= t('Recurrence') %></th>
+                <th class="table-th"><%= t('Next due') %></th>
+                <th class="table-th"><%= t('Last completed') %></th>
+                <th class="table-th"><%= t('Status') %></th>
+                <th class="table-th text-right"><%= t('Actions') %></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (!rows.length) { %>
+                <tr>
+                  <td colspan="8" class="table-td py-12 text-center text-sm text-gray-500 dark:text-gray-400">
+                    <%= t('No task definitions yet.') %>
+                  </td>
+                </tr>
+              <% } %>
+              <% rows.forEach((row) => { %>
+                <%
+                  const nextDue = String(row.next_due || '').slice(0, 10);
+                  const isOverdue = row.status === 'active' && nextDue && nextDue < today;
+                  const assignee = [row.assigned_name, row.assigned_employee_first ? `${row.assigned_employee_first} ${row.assigned_employee_last || ''}`.trim() : ''].filter(Boolean).join(' / ');
+                %>
+                <tr class="table-row">
+                  <td class="table-td">
+                    <a href="/tasks/<%= row.id %>" class="font-medium text-gray-900 hover:text-brand-600 dark:text-white/90 dark:hover:text-brand-400"><%= row.title %></a>
+                    <% if (row.description) { %>
+                      <span class="mt-0.5 block max-w-md truncate text-[11px] text-gray-400"><%= row.description %></span>
+                    <% } %>
+                    <% if (assignee) { %>
+                      <span class="mt-0.5 block text-[11px] text-gray-400"><%= t('Assigned to') %>: <%= assignee %></span>
+                    <% } %>
+                  </td>
+                  <td class="table-td"><%= (meta.area[row.area] || {}).label || row.area %></td>
+                  <td class="table-td"><%- include('/incidents/partials/badge', { meta: meta.priority, value: row.priority }) %></td>
+                  <td class="table-td text-gray-500 dark:text-gray-400"><%= row.recurrence_label %></td>
+                  <td class="table-td whitespace-nowrap">
+                    <% if (nextDue) { %>
+                      <span class="<%= isOverdue ? 'font-semibold text-error-600 dark:text-error-400' : 'text-gray-700 dark:text-gray-300' %>"><%= h.formatDate(row.next_due) %></span>
+                      <% if (isOverdue) { %><span class="ml-1 text-[11px] font-medium text-error-500"><%= t('Overdue') %></span><% } %>
+                    <% } else { %>
+                      <span class="text-gray-400">—</span>
+                    <% } %>
+                  </td>
+                  <td class="table-td whitespace-nowrap text-gray-500 dark:text-gray-400">
+                    <%= row.last_completed ? h.formatDateTime(row.last_completed) : '—' %>
+                  </td>
+                  <td class="table-td"><%- include('/incidents/partials/badge', { meta: meta.taskStatus, value: row.status }) %></td>
+                  <td class="table-td">
+                    <div class="flex flex-wrap items-center justify-end gap-1.5">
+                      <a href="/tasks/<%= row.id %>" class="btn btn-ghost btn-sm"><%= t('View') %></a>
+                      <% if (['admin', 'manager'].includes(currentUser.role)) { %>
+                        <a href="/tasks/<%= row.id %>/edit" class="btn btn-secondary btn-sm"><%= t('Edit') %></a>
+                        <form method="POST" action="/tasks/<%= row.id %>/status" class="inline">
+                          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                          <input type="hidden" name="return_to" value="/tasks/definitions">
+                          <input type="hidden" name="status" value="<%= row.status === 'active' ? 'inactive' : 'active' %>">
+                          <button type="submit" class="btn btn-ghost btn-sm"><%= row.status === 'active' ? t('Deactivate') : t('Activate') %></button>
+                        </form>
+                      <% } %>
+                    </div>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+        <%- include('/partials/pagination', { pagination, basePath: '/tasks/definitions' }) %>
+      </div>
+    </div>
+  </main>
+</div>
+<%- include('/layouts/footer') %>
