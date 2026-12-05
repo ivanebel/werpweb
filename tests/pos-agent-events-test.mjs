@@ -69,6 +69,7 @@ const sale = {
 const session = {
   sessionId,
   stationId,
+  locationCode: 'POS-01',
   status: 'Open',
   openedAt: '2026-12-05T18:00:00-03:00',
   openedBy: 'Tester',
@@ -132,6 +133,7 @@ const events = [
     payload: {
       movementId,
       sessionId,
+      locationCode: 'POS-01',
       type: 'withdrawal',
       amount: 100,
       reason: 'Test withdrawal',
@@ -146,6 +148,7 @@ const events = [
     payload: {
       movementId: zMovementId,
       sessionId,
+      locationCode: 'POS-01',
       type: 'z_report',
       amount: 0,
       reason: 'Z report',
@@ -176,6 +179,7 @@ const events = [
 async function cleanup() {
   await db.query('DELETE FROM pos_sales WHERE agent_sale_id = ?', [saleId]);
   await db.query('DELETE FROM pos_cash_sessions WHERE agent_session_id = ?', [sessionId]);
+  await db.query('DELETE FROM pos_locations WHERE code = ?', [stationId.slice(0, 20).toUpperCase()]);
   await db.query('DELETE FROM customers WHERE agent_customer_id = ?', [customerId]);
   await db.query('DELETE FROM pos_agent_events WHERE station_id = ?', [stationId]);
   await db.query('DELETE FROM pos_agent_fiscal_events WHERE sale_id = ?', [saleId]);
@@ -238,10 +242,11 @@ try {
   assert.equal(Number(paymentCount), 1);
 
   const storedSession = await db.one(
-    'SELECT status, withdrawn_total, closing_number FROM pos_agent_cash_sessions WHERE session_id = ?',
+    'SELECT status, location_code, withdrawn_total, closing_number FROM pos_agent_cash_sessions WHERE session_id = ?',
     [sessionId],
   );
   assert.equal(storedSession.status, 'closed');
+  assert.equal(storedSession.location_code, 'POS-01');
   assert.equal(Number(storedSession.withdrawn_total), 100);
   assert.equal(storedSession.closing_number, 'Z-TEST');
 
@@ -253,11 +258,14 @@ try {
   assert.equal(Number(movement.amount), 100);
 
   const reportSession = await db.one(
-    `SELECT status, total_sales, sales_count, withdrawn_total, closing_number
+    `SELECT pos_id, status, total_sales, sales_count, withdrawn_total, closing_number
        FROM pos_cash_sessions WHERE agent_session_id = ?`,
     [sessionId],
   );
   assert.ok(reportSession, 'agent cash session should be consolidated into pos_cash_sessions');
+  const pos1 = await db.one('SELECT id FROM pos_locations WHERE code = ?', ['POS-01']);
+  assert.ok(pos1, 'expected POS-01 to exist');
+  assert.equal(Number(reportSession.pos_id), Number(pos1.id));
   assert.equal(reportSession.status, 'closed');
   assert.equal(Number(reportSession.total_sales), 6760);
   assert.equal(Number(reportSession.sales_count), 1);

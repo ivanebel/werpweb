@@ -111,9 +111,43 @@ async function loadCatalogVersion() {
   return rows[0]?.version || '';
 }
 
-async function buildSnapshot() {
+async function buildSnapshot({ locationCode } = {}) {
+  const locations = await query(
+    `SELECT id, code, name, legacy_pos_number
+       FROM pos_locations
+      WHERE status = 'active'
+      ORDER BY id ASC`,
+  );
+
+  const requested = String(locationCode || '').trim().toUpperCase().slice(0, 20);
+  const location = requested
+    ? locations.find((row) => String(row.code || '').toUpperCase() === requested)
+    : (locations[0] || { id: null, code: 'POS-01', name: 'POS', legacy_pos_number: null });
+
+  if (requested && !location) {
+    const error = new Error(`POS location "${requested}" is not active or does not exist.`);
+    error.code = 'POS_LOCATION_NOT_FOUND';
+    throw error;
+  }
+
+  const recentSalesSql = location.id
+    ? `SELECT s.id, s.ticket_type, s.ticket_number, s.sale_date, s.payment_method,
+              s.customer_name, s.total, s.pos_id, l.code AS pos_code,
+              l.legacy_pos_number
+         FROM pos_sales s
+         LEFT JOIN pos_locations l ON l.id = s.pos_id
+        WHERE s.pos_id = ?
+        ORDER BY s.sale_date DESC, s.id DESC
+        LIMIT 12`
+    : `SELECT s.id, s.ticket_type, s.ticket_number, s.sale_date, s.payment_method,
+              s.customer_name, s.total, s.pos_id, l.code AS pos_code,
+              l.legacy_pos_number
+         FROM pos_sales s
+         LEFT JOIN pos_locations l ON l.id = s.pos_id
+        ORDER BY s.sale_date DESC, s.id DESC
+        LIMIT 12`;
+
   const [
-    locations,
     users,
     shifts,
     categories,
@@ -123,12 +157,6 @@ async function buildSnapshot() {
     sales,
     catalogVersion,
   ] = await Promise.all([
-    query(
-      `SELECT id, code, name, legacy_pos_number
-         FROM pos_locations
-        WHERE status = 'active'
-        ORDER BY id ASC`,
-    ),
     query(
       `SELECT id, name, role
          FROM users
@@ -169,19 +197,10 @@ async function buildSnapshot() {
         WHERE status = 'active'
         ORDER BY id ASC`,
     ),
-    query(
-      `SELECT s.id, s.ticket_type, s.ticket_number, s.sale_date, s.payment_method,
-              s.customer_name, s.total, s.pos_id, l.code AS pos_code,
-              l.legacy_pos_number
-         FROM pos_sales s
-         LEFT JOIN pos_locations l ON l.id = s.pos_id
-        ORDER BY s.sale_date DESC, s.id DESC
-        LIMIT 12`,
-    ),
+    query(recentSalesSql, location.id ? [location.id] : []),
     loadCatalogVersion(),
   ]);
 
-  const location = locations[0] || { code: 'POS-01', name: 'POS', legacy_pos_number: null };
   const cashier = users[0] || { name: 'Cajero' };
   const shift = shifts.find((item) => /tarde/i.test(item.name)) || shifts[0] || { name: 'Turno actual' };
 
@@ -289,17 +308,26 @@ async function buildSnapshot() {
     };
   });
 
+  const versionBase = `real-${catalogVersion || new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '')}`;
+  const resolvedVersion = requested ? `${versionBase}-${location.code}` : versionBase;
+
   return {
     source: 'erp',
-    catalogVersion: `real-${catalogVersion || new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '')}`,
+    catalogVersion: resolvedVersion,
     generatedAt: new Date().toISOString(),
     store: {
       name: String(location.name || 'POS').toUpperCase(),
       pointOfSale: location.legacy_pos_number ? `PV ${location.legacy_pos_number}` : String(location.code || ''),
+      locationCode: String(location.code || ''),
       cashier: String(cashier.name || 'Cajero'),
       shift: String(shift.name || 'Turno actual'),
       date: formatDate(),
     },
+    locations: locations.map((row) => ({
+      code: String(row.code || ''),
+      name: String(row.name || ''),
+      legacyPosNumber: row.legacy_pos_number || null,
+    })),
     categories: categories.map((category) => String(category.name)),
     favorites: favoriteIds,
     products: normalizedProducts,

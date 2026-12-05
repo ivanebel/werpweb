@@ -339,6 +339,8 @@ El ERP publica una versión del catálogo con:
 
 El agente descarga un snapshot completo o un delta. Cada venta guarda la versión de catálogo usada.
 
+Cuando el agente tiene configurado `Agent:LocationCode`, pide el catálogo con ese código. El snapshot usa el local correspondiente (`POS-01`, `POS-02`, `POS-03`), filtra sus últimas ventas y devuelve una versión/ETag por local. Las ventas y cierres de caja llevan el mismo `locationCode`, por lo que el ERP los consolida en el local existente en lugar de crear uno nuevo.
+
 ---
 
 ## 9. Modelo de datos propuesto
@@ -389,6 +391,7 @@ El agente descarga un snapshot completo o un delta. Cada venta guarda la versió
 - `agent_sale_id` en `pos_sales` para que la consolidación sea idempotente.
 - `agent_cash_session_id` en `pos_sales` para vincular cada venta a su sesión de caja.
 - `agent_session_id` / `agent_movement_id` en las tablas consolidadas de caja.
+- `location_code` en ventas y caja para mapear al `pos_locations` existente (`POS-01`, `POS-02`, `POS-03`).
 - `raw_response`.
 
 ---

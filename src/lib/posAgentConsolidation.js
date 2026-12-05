@@ -68,13 +68,21 @@ function locationCodeFor(stationId, locationCode) {
 }
 
 async function ensureReportLocation(conn, stationId, locationCode) {
-  const code = locationCodeFor(stationId, locationCode);
+  const explicit = asText(locationCode, 20);
+  const code = locationCodeFor(stationId, explicit || stationId);
   const [rows] = await conn.query(
     'SELECT id FROM pos_locations WHERE code = ? LIMIT 1',
     [code],
   );
   if (rows.length) return Number(rows[0].id);
 
+  if (explicit) {
+    const error = new Error(`POS location "${code}" is not configured in the ERP.`);
+    error.code = 'POS_LOCATION_NOT_FOUND';
+    throw error;
+  }
+
+  // Legacy fallback for agents that do not send a location code yet.
   try {
     const [insert] = await conn.query(
       `INSERT INTO pos_locations (code, name, status, notes)
@@ -449,7 +457,7 @@ async function consolidateAll({ limit = 1000 } = {}) {
   }
 
   const sessions = await query(
-    `SELECT session_id, station_id, status, opened_at, opened_by, closed_at, closed_by,
+    `SELECT session_id, station_id, location_code, status, opened_at, opened_by, closed_at, closed_by,
             opening_amount, total_sales, sales_count, withdrawn_total, closing_number
        FROM pos_agent_cash_sessions
       ORDER BY opened_at ASC
@@ -462,6 +470,7 @@ async function consolidateAll({ limit = 1000 } = {}) {
     const payload = {
       sessionId: row.session_id,
       stationId: row.station_id,
+      locationCode: row.location_code,
       status: row.status,
       openedAt: row.opened_at,
       openedBy: row.opened_by,
@@ -488,7 +497,7 @@ async function consolidateAll({ limit = 1000 } = {}) {
 
   const movements = await query(
     `SELECT m.movement_id, m.session_id, m.type, m.amount, m.reason, m.created_at,
-            s.station_id
+            s.station_id, s.location_code
        FROM pos_agent_cash_movements m
        LEFT JOIN pos_agent_cash_sessions s ON s.session_id = m.session_id
       ORDER BY m.created_at ASC
@@ -501,6 +510,7 @@ async function consolidateAll({ limit = 1000 } = {}) {
     const payload = {
       movementId: row.movement_id,
       sessionId: row.session_id,
+      locationCode: row.location_code,
       type: row.type,
       amount: row.amount,
       reason: row.reason,

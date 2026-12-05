@@ -776,6 +776,7 @@ async function upgradeSchema(conn, dbName) {
   await addIndex(conn, dbName, 'pos_sales', 'uq_pos_sales_agent', 'UNIQUE KEY `uq_pos_sales_agent` (`agent_sale_id`)');
   await addColumn(conn, dbName, 'pos_sales', 'agent_cash_session_id', 'VARCHAR(64) NULL AFTER agent_sale_id');
   await addIndex(conn, dbName, 'pos_sales', 'idx_pos_sales_agent_cash', 'KEY `idx_pos_sales_agent_cash` (`agent_cash_session_id`)');
+  await addColumn(conn, dbName, 'pos_agent_cash_sessions', 'location_code', 'VARCHAR(20) NULL AFTER station_id');
   await addColumn(conn, dbName, 'pos_import_runs', 'run_type', "ENUM('manual','scheduled') NOT NULL DEFAULT 'manual' AFTER status");
   await addColumn(conn, dbName, 'pos_sales', 'ticket_id', 'INT UNSIGNED NULL AFTER ticket_number');
   await addColumn(conn, dbName, 'pos_sales', 'legacy_customer_id', 'INT UNSIGNED NULL AFTER customer_name');

@@ -404,10 +404,11 @@ async function projectCashSession(conn, eventType, aggregateId, payload) {
 
   await conn.query(
     `INSERT INTO pos_agent_cash_sessions
-       (session_id, station_id, status, opened_at, opened_by, closed_at, closed_by,
+       (session_id, station_id, location_code, status, opened_at, opened_by, closed_at, closed_by,
         opening_amount, total_sales, sales_count, withdrawn_total, closing_number)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE
+       location_code = VALUES(location_code),
        status = VALUES(status),
        closed_at = VALUES(closed_at),
        closed_by = VALUES(closed_by),
@@ -419,6 +420,7 @@ async function projectCashSession(conn, eventType, aggregateId, payload) {
     [
       sessionId,
       asText(session.stationId, 60) || 'LOCAL',
+      asText(session.locationCode, 20) || null,
       status,
       asLocalDateTime(session.openedAt),
       asText(session.openedBy, 120) || null,

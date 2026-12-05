@@ -70,7 +70,10 @@ router.get('/agent/catalog', async (req, res) => {
       return;
     }
 
-    const snapshot = await buildSnapshot();
+    const locationCode = String(req.query.locationCode || req.query.location || '')
+      .trim()
+      .slice(0, 20);
+    const snapshot = await buildSnapshot({ locationCode });
     const etag = `"${snapshot.catalogVersion}"`;
     res.setHeader('ETag', etag);
     res.setHeader('X-Catalog-Version', snapshot.catalogVersion);
@@ -83,6 +86,14 @@ router.get('/agent/catalog', async (req, res) => {
 
     res.json(snapshot);
   } catch (error) {
+    if (error.code === 'POS_LOCATION_NOT_FOUND') {
+      res.status(409).json({
+        code: 'LOCATION_NOT_FOUND',
+        message: error.message,
+        retryable: false,
+      });
+      return;
+    }
     console.error('[pos-catalog] failed:', error);
     res.status(500).json({
       code: 'CATALOG_BUILD_FAILED',

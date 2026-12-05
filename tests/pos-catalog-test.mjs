@@ -48,6 +48,16 @@ try {
   assert.equal(snapshot.documentTypes.length, 7);
   assert.equal(snapshot.paymentMethods.length, 5);
 
+  const pos2 = await buildSnapshot({ locationCode: 'POS-02' });
+  assert.equal(pos2.store.locationCode, 'POS-02');
+  assert.match(pos2.catalogVersion, /-POS-02$/);
+  assert.ok(Array.isArray(pos2.locations) && pos2.locations.length >= 3);
+
+  await assert.rejects(
+    () => buildSnapshot({ locationCode: 'DOES-NOT-EXIST' }),
+    /not active or does not exist/,
+  );
+
   for (const sale of snapshot.recentSales) {
     assert.ok(sale.id && sale.type && sale.number);
     assert.ok(Number.isFinite(sale.total));

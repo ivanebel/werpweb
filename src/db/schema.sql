@@ -2117,6 +2117,7 @@ CREATE TABLE IF NOT EXISTS pos_agent_sale_payments (
 CREATE TABLE IF NOT EXISTS pos_agent_cash_sessions (
   session_id       VARCHAR(64) NOT NULL,
   station_id       VARCHAR(60) NOT NULL,
+  location_code    VARCHAR(20) NULL,
   status           VARCHAR(20) NOT NULL DEFAULT 'open',
   opened_at       DATETIME NOT NULL,
   opened_by       VARCHAR(120) NULL,
