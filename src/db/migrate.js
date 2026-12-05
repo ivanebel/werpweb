@@ -135,6 +135,22 @@ async function upgradeSchema(conn, dbName) {
   await addColumn(conn, dbName, 'suppliers', 'vat_situation', "ENUM('RI','RM','EX') NOT NULL DEFAULT 'RI' AFTER tax_id");
   await addColumn(conn, dbName, 'customers', 'tax_id_type', "ENUM('CUIT','CUIL','DNI') NOT NULL DEFAULT 'CUIT' AFTER tax_id");
   await addColumn(conn, dbName, 'suppliers', 'tax_id_type', "ENUM('CUIT','CUIL','DNI') NOT NULL DEFAULT 'CUIT' AFTER tax_id");
+  await addColumn(conn, dbName, 'customers', 'agent_customer_id', 'VARCHAR(64) NULL AFTER customer_no');
+  await addIndex(conn, dbName, 'customers', 'uq_customers_agent', 'UNIQUE KEY `uq_customers_agent` (`agent_customer_id`)');
+
+  const [customerVatColumns] = await conn.query(
+    `SELECT COLUMN_TYPE AS column_type
+       FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'customers' AND COLUMN_NAME = 'vat_situation'
+      LIMIT 1`,
+    [dbName],
+  );
+  if (customerVatColumns.length && !String(customerVatColumns[0].column_type).includes("'CF'")) {
+    await conn.query(
+      "ALTER TABLE customers MODIFY COLUMN vat_situation ENUM('RI','RM','CF','EX') NOT NULL DEFAULT 'RI'",
+    );
+    console.log('[migrate] added customers.vat_situation CF');
+  }
 
   await addColumn(conn, dbName, 'products', 'brand_id', 'INT UNSIGNED NULL AFTER category_id');
   await addColumn(conn, dbName, 'products', 'supplier_id', 'INT UNSIGNED NULL AFTER brand_id');
@@ -756,6 +772,8 @@ async function upgradeSchema(conn, dbName) {
   await addColumn(conn, dbName, 'pos_locations', 'legacy_pos_number', 'INT UNSIGNED NULL AFTER name');
   await addIndex(conn, dbName, 'pos_locations', 'uq_pos_locations_legacy', 'UNIQUE KEY `uq_pos_locations_legacy` (`legacy_pos_number`)');
   await addColumn(conn, dbName, 'pos_sales', 'legacy_id', 'INT UNSIGNED NULL AFTER id');
+  await addColumn(conn, dbName, 'pos_sales', 'agent_sale_id', 'VARCHAR(64) NULL AFTER legacy_id');
+  await addIndex(conn, dbName, 'pos_sales', 'uq_pos_sales_agent', 'UNIQUE KEY `uq_pos_sales_agent` (`agent_sale_id`)');
   await addColumn(conn, dbName, 'pos_import_runs', 'run_type', "ENUM('manual','scheduled') NOT NULL DEFAULT 'manual' AFTER status");
   await addColumn(conn, dbName, 'pos_sales', 'ticket_id', 'INT UNSIGNED NULL AFTER ticket_number');
   await addColumn(conn, dbName, 'pos_sales', 'legacy_customer_id', 'INT UNSIGNED NULL AFTER customer_name');

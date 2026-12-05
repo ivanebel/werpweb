@@ -360,17 +360,16 @@ El agente descarga un snapshot completo o un delta. Cada venta guarda la versió
 
 ### 9.2 En el ERP central
 
-- `fiscal_stations`
-- `fiscal_jobs`
-- `fiscal_documents`
-- `fiscal_closures`
-- `fiscal_events`
-- `pos_sales` (ventas consolidadas)
+- `pos_agent_events` (bandeja idempotente de eventos del agente)
+- `pos_agent_sales`
+- `pos_agent_sale_items`
+- `pos_agent_sale_payments`
+- `pos_agent_cash_sessions`
+- `pos_agent_cash_movements`
+- `pos_agent_fiscal_events`
+- `pos_sales` (ventas consolidadas para reportes)
 - `pos_sale_items`
-- `pos_sale_payments`
-- `pos_sync_batches`
-- `pos_sync_errors`
-- `pos_cash_sessions`
+- `customers.agent_customer_id` (vínculo con el cliente local)
 
 ### 9.3 Campos importantes
 
@@ -385,6 +384,7 @@ El agente descarga un snapshot completo o un delta. Cada venta guarda la versió
 - `sync_status`.
 - `created_at_local`.
 - `synced_at`.
+- `agent_sale_id` en `pos_sales` para que la consolidación sea idempotente.
 - `raw_response`.
 
 ---
@@ -398,8 +398,11 @@ A alto nivel:
 - Heartbeat y estado de impresora.
 - Resultado de trabajo fiscal.
 - Lote de ventas locales.
+- Alta y actualización de clientes locales.
 - Estado de la cola.
 - Errores y logs.
+
+Los eventos implementados son `sale.created`, `sale.fiscal_updated`, `fiscal.event`, `cash.session.opened`, `cash.session.closed`, `cash.withdrawal`, `cash.x_report`, `cash.z_report` y `customer.created`. Se envían a `POST /api/pos/v1/agent/events/batch` y el ERP los proyecta de forma idempotente por `eventId`.
 
 ### ERP → Agente
 

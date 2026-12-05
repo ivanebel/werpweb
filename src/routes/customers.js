@@ -14,6 +14,7 @@ const statusOptions = [
 const vatSituationOptions = [
   { value: 'RI', label: 'Responsable Inscripto (RI)' },
   { value: 'RM', label: 'Responsable Monotributo (RM)' },
+  { value: 'CF', label: 'Consumidor Final (CF)' },
   { value: 'EX', label: 'Responsable Exento (EX)' },
 ];
 

@@ -17,6 +17,18 @@ const saleId = `sale-${suffix}`;
 const sessionId = `session-${suffix}`;
 const movementId = `movement-${suffix}`;
 const fiscalEventId = `fiscal-${suffix}`;
+const customerId = `cust-${suffix}`;
+
+const customer = {
+  id: customerId,
+  name: `Cliente Agente ${suffix}`,
+  docType: 'CUIT',
+  docNumber: `30-${suffix}-1`,
+  vat: 'RI',
+  email: `cliente-${suffix}@example.com`,
+  phone: '11-5555-0000',
+  address: 'Av. Siempreviva 742',
+};
 
 const sale = {
   saleId,
@@ -26,10 +38,10 @@ const sale = {
   ticketType: 'Ticket CF',
   fiscalState: 'Pending',
   customer: {
-    id: 'cf',
-    name: 'CONSUMIDOR FINAL',
-    docType: '',
-    docNumber: '',
+    id: customerId,
+    name: customer.name,
+    docType: customer.docType,
+    docNumber: customer.docNumber,
   },
   items: [
     {
@@ -66,6 +78,13 @@ const session = {
 };
 
 const events = [
+  {
+    eventId: `event-customer-${suffix}`,
+    type: 'customer.created',
+    aggregateId: customerId,
+    occurredAt: '2026-12-05T17:59:00-03:00',
+    payload: customer,
+  },
   {
     eventId: `event-sale-${suffix}`,
     type: 'sale.created',
@@ -138,6 +157,8 @@ const events = [
 ];
 
 async function cleanup() {
+  await db.query('DELETE FROM pos_sales WHERE agent_sale_id = ?', [saleId]);
+  await db.query('DELETE FROM customers WHERE agent_customer_id = ?', [customerId]);
   await db.query('DELETE FROM pos_agent_events WHERE station_id = ?', [stationId]);
   await db.query('DELETE FROM pos_agent_fiscal_events WHERE sale_id = ?', [saleId]);
   await db.query('DELETE FROM pos_agent_sale_payments WHERE sale_id = ?', [saleId]);
@@ -161,7 +182,35 @@ try {
   );
   assert.equal(storedSale.fiscal_state, 'Printed');
   assert.equal(Number(storedSale.total), 6760);
-  assert.equal(storedSale.customer_name, 'CONSUMIDOR FINAL');
+  assert.equal(storedSale.customer_name, customer.name);
+
+  const reportSale = await db.one(
+    `SELECT id, pos_id, ticket_type, ticket_number, total, customer_name, payment_method, sale_date
+       FROM pos_sales WHERE agent_sale_id = ?`,
+    [saleId],
+  );
+  assert.ok(reportSale, 'agent sale should be consolidated into pos_sales');
+  assert.equal(Number(reportSale.total), 6760);
+  assert.equal(reportSale.customer_name, customer.name);
+  assert.equal(reportSale.ticket_number, '12345');
+  assert.equal(reportSale.sale_date, '2026-12-05 18:00:00');
+  const reportItemCount = await db.scalar(
+    'SELECT COUNT(*) FROM pos_sale_items WHERE sale_id = ?',
+    [reportSale.id],
+  );
+  assert.equal(Number(reportItemCount), 1);
+
+  const storedCustomer = await db.one(
+    `SELECT company_name, tax_id, tax_id_type, vat_situation, email, phone
+       FROM customers WHERE agent_customer_id = ?`,
+    [customerId],
+  );
+  assert.ok(storedCustomer, 'agent customer should be consolidated into customers');
+  assert.equal(storedCustomer.company_name, customer.name);
+  assert.equal(storedCustomer.tax_id, customer.docNumber);
+  assert.equal(storedCustomer.tax_id_type, 'CUIT');
+  assert.equal(storedCustomer.vat_situation, 'RI');
+  assert.equal(storedCustomer.email, customer.email);
 
   const itemCount = await db.scalar('SELECT COUNT(*) FROM pos_agent_sale_items WHERE sale_id = ?', [saleId]);
   assert.equal(Number(itemCount), 1);

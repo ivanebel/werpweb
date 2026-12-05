@@ -492,6 +492,7 @@ const ES = {
   'VAT condition used on fiscal documents.': 'Condición frente al IVA usada en documentos fiscales.',
   'Responsable Inscripto (RI)': 'Responsable Inscripto (RI)',
   'Responsable Monotributo (RM)': 'Responsable Monotributo (RM)',
+  'Consumidor Final (CF)': 'Consumidor Final (CF)',
   'Responsable Exento (EX)': 'Responsable Exento (EX)',
   'Employee': 'Empleado',
   'Employment': 'Empleo',

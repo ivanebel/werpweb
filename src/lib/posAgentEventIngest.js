@@ -1,6 +1,9 @@
 'use strict';
 
 const { withTransaction } = require('../db');
+const { nextNumber } = require('./sequences');
+const { asLocalDateTime } = require('./posLocalTime');
+const { consolidateSale } = require('./posAgentConsolidation');
 
 function asNumber(value, fallback = 0) {
   const num = Number(value);
@@ -21,11 +24,9 @@ function asDate(value) {
   return date.toISOString().slice(0, 19).replace('T', ' ');
 }
 
-function asNullableDate(value) {
+function asNullableLocalDateTime(value) {
   if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toISOString().slice(0, 19).replace('T', ' ');
+  return asLocalDateTime(value);
 }
 
 function asText(value, maxLength = 255) {
@@ -100,6 +101,10 @@ async function projectEvent(conn, stationId, eventType, aggregateId, payload) {
     case 'cash.movement':
       await projectCashMovement(conn, eventType, aggregateId, payload);
       break;
+    case 'customer.created':
+    case 'customer.updated':
+      await projectCustomer(conn, aggregateId, payload);
+      break;
     default:
       // Unknown events are stored for forward compatibility, without a projection.
       break;
@@ -109,7 +114,7 @@ async function projectEvent(conn, stationId, eventType, aggregateId, payload) {
 async function projectSale(conn, stationId, aggregateId, payload) {
   const saleId = asText(payload.saleId || aggregateId, 64);
   const customer = payload.customer || {};
-  const createdAtLocal = asDate(payload.createdAtLocal);
+  const createdAtLocal = asLocalDateTime(payload.createdAtLocal);
 
   await conn.query(
     `INSERT INTO pos_agent_sales
@@ -189,6 +194,8 @@ async function projectSale(conn, stationId, aggregateId, payload) {
       ],
     );
   }
+
+  await consolidateSale(conn, stationId, saleId, payload);
 }
 
 async function projectFiscalUpdated(conn, stationId, aggregateId, payload) {
@@ -217,7 +224,7 @@ async function projectFiscalUpdated(conn, stationId, aggregateId, payload) {
       asText(sale.fiscalDocumentNumber, 40) || null,
       asIntOrNull(sale.fiscalPointOfSale),
       asNumber(sale.total),
-      asDate(sale.createdAtLocal),
+      asLocalDateTime(sale.createdAtLocal),
       JSON.stringify(sale),
     ],
   );
@@ -225,6 +232,8 @@ async function projectFiscalUpdated(conn, stationId, aggregateId, payload) {
   if (fiscalEvent && Object.keys(fiscalEvent).length) {
     await projectFiscalEvent(conn, fiscalEvent, fiscalEvent.eventId || `${saleId}-fiscal`);
   }
+
+  await consolidateSale(conn, stationId, saleId, sale);
 }
 
 async function projectFiscalEvent(conn, payload, fallbackId) {
@@ -242,9 +251,130 @@ async function projectFiscalEvent(conn, payload, fallbackId) {
       asText(payload.state, 20) || null,
       asText(payload.message, 500) || 'Fiscal event',
       JSON.stringify(payload),
-      asDate(payload.createdAt),
+      asLocalDateTime(payload.createdAt),
     ],
   );
+}
+
+async function projectCustomer(conn, aggregateId, payload) {
+  const agentCustomerId = asText(payload.customerId || payload.id || aggregateId, 64);
+  const name = asText(payload.name || payload.companyName, 180);
+  if (!agentCustomerId || !name) return;
+
+  const docType = normalizeDocType(payload.docType);
+  const docNumber = asText(payload.docNumber || payload.taxId, 60) || null;
+  const vatSituation = normalizeVatSituation(payload.vat || payload.vatSituation);
+  const email = asText(payload.email, 190) || null;
+  const phone = asText(payload.phone, 40) || null;
+  const address = asText(payload.address || payload.addressLine1, 190) || null;
+
+  const [linked] = await conn.query(
+    'SELECT id FROM customers WHERE agent_customer_id = ? LIMIT 1',
+    [agentCustomerId],
+  );
+
+  if (linked.length) {
+    await updateCustomer(conn, linked[0].id, {
+      agentCustomerId,
+      name,
+      docType,
+      docNumber,
+      vatSituation,
+      email,
+      phone,
+      address,
+    });
+    return;
+  }
+
+  if (docNumber) {
+    const [sameDocument] = await conn.query(
+      'SELECT id FROM customers WHERE tax_id = ? LIMIT 1',
+      [docNumber],
+    );
+    if (sameDocument.length) {
+      await updateCustomer(conn, sameDocument[0].id, {
+        agentCustomerId,
+        name,
+        docType,
+        docNumber,
+        vatSituation,
+        email,
+        phone,
+        address,
+      });
+      return;
+    }
+  }
+
+  const customerNo = await nextNumber({
+    prefix: 'CUS',
+    table: 'customers',
+    column: 'customer_no',
+    year: false,
+    pad: 5,
+    conn,
+  });
+
+  await conn.query(
+    `INSERT INTO customers
+       (customer_no, agent_customer_id, company_name, email, phone, address_line1,
+        country, tax_id, tax_id_type, vat_situation, payment_terms, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Net 30', 'active')`,
+    [
+      customerNo,
+      agentCustomerId,
+      name,
+      email,
+      phone,
+      address,
+      'Argentina',
+      docNumber,
+      docType,
+      vatSituation,
+    ],
+  );
+}
+
+async function updateCustomer(conn, customerId, data) {
+  await conn.query(
+    `UPDATE customers
+        SET agent_customer_id = ?,
+            company_name = ?,
+            tax_id_type = ?,
+            tax_id = COALESCE(?, tax_id),
+            vat_situation = ?,
+            email = COALESCE(?, email),
+            phone = COALESCE(?, phone),
+            address_line1 = COALESCE(?, address_line1),
+            updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?`,
+    [
+      data.agentCustomerId,
+      data.name,
+      data.docType,
+      data.docNumber,
+      data.vatSituation,
+      data.email,
+      data.phone,
+      data.address,
+      customerId,
+    ],
+  );
+}
+
+function normalizeDocType(value) {
+  const raw = asText(value, 10).toUpperCase();
+  return raw === 'CUIL' || raw === 'DNI' ? raw : 'CUIT';
+}
+
+function normalizeVatSituation(value) {
+  const raw = asText(value, 60).toUpperCase();
+  if (raw === 'RI' || raw === 'RM' || raw === 'CF' || raw === 'EX') return raw;
+  if (raw.includes('INSCRIPTO')) return 'RI';
+  if (raw.includes('MONOTRIB')) return 'RM';
+  if (raw.includes('EXENTO')) return 'EX';
+  return 'CF';
 }
 
 async function projectCashSession(conn, eventType, aggregateId, payload) {
@@ -255,8 +385,8 @@ async function projectCashSession(conn, eventType, aggregateId, payload) {
   const status = eventType === 'cash.session.closed'
     ? 'closed'
     : (asText(session.status, 20).toLowerCase() || 'open');
-  const closedAt = asNullableDate(session.closedAt || payload.closedAt)
-    || (status === 'closed' ? asDate(null) : null);
+  const closedAt = asNullableLocalDateTime(session.closedAt || payload.closedAt)
+    || (status === 'closed' ? asLocalDateTime(null) : null);
   const closedBy = asText(session.closedBy || payload.closedBy, 120) || null;
   const closingNumber = asText(session.closingNumber || payload.closingNumber, 40) || null;
 
@@ -278,7 +408,7 @@ async function projectCashSession(conn, eventType, aggregateId, payload) {
       sessionId,
       asText(session.stationId, 60) || 'LOCAL',
       status,
-      asDate(session.openedAt),
+      asLocalDateTime(session.openedAt),
       asText(session.openedBy, 120) || null,
       closedAt,
       closedBy,
@@ -310,7 +440,7 @@ async function projectCashMovement(conn, eventType, aggregateId, payload) {
       type,
       amount,
       asText(payload.reason, 255) || null,
-      asDate(payload.createdAt),
+      asLocalDateTime(payload.createdAt),
       JSON.stringify(payload),
     ],
   );

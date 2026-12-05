@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS settings (
 CREATE TABLE IF NOT EXISTS customers (
   id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
   customer_no    VARCHAR(30) NOT NULL,
+  agent_customer_id VARCHAR(64) NULL,
   company_name   VARCHAR(180) NOT NULL,
   contact_name   VARCHAR(150) NULL,
   email          VARCHAR(190) NULL,
@@ -42,7 +43,7 @@ CREATE TABLE IF NOT EXISTS customers (
   country        VARCHAR(100) NULL,
   tax_id         VARCHAR(60) NULL,
   tax_id_type    ENUM('CUIT','CUIL','DNI') NOT NULL DEFAULT 'CUIT',
-  vat_situation  ENUM('RI','RM','EX') NOT NULL DEFAULT 'RI',
+  vat_situation  ENUM('RI','RM','CF','EX') NOT NULL DEFAULT 'RI',
   payment_terms  VARCHAR(60) NOT NULL DEFAULT 'Net 30',
   credit_limit   DECIMAL(14,2) NOT NULL DEFAULT 0,
   status         ENUM('active','inactive') NOT NULL DEFAULT 'active',
@@ -51,6 +52,7 @@ CREATE TABLE IF NOT EXISTS customers (
   updated_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_customers_no (customer_no),
+  UNIQUE KEY uq_customers_agent (agent_customer_id),
   KEY idx_customers_name (company_name),
   KEY idx_customers_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -1933,6 +1935,7 @@ CREATE TABLE IF NOT EXISTS pos_locations (
 CREATE TABLE IF NOT EXISTS pos_sales (
   id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
   legacy_id       INT UNSIGNED NULL,
+  agent_sale_id   VARCHAR(64) NULL,
   pos_id          INT UNSIGNED NOT NULL,
   ticket_type     VARCHAR(40) NOT NULL,
   ticket_number   VARCHAR(40) NOT NULL,
@@ -1952,6 +1955,7 @@ CREATE TABLE IF NOT EXISTS pos_sales (
   updated_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_pos_sales_legacy (legacy_id),
+  UNIQUE KEY uq_pos_sales_agent (agent_sale_id),
   UNIQUE KEY uq_pos_sales_ticket (pos_id, ticket_type, ticket_number),
   KEY idx_pos_sales_pos_date (pos_id, sale_date),
   KEY idx_pos_sales_date (sale_date),

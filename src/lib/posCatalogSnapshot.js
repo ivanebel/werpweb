@@ -42,6 +42,7 @@ const PAYMENT_LABELS = {
 const VAT_LABELS = {
   RI: 'Responsable Inscripto',
   RM: 'Monotributista',
+  CF: 'Consumidor Final',
   EX: 'Exento',
 };
 
@@ -163,7 +164,7 @@ async function buildSnapshot() {
         LIMIT 30`,
     ),
     query(
-      `SELECT id, customer_no, company_name, tax_id, tax_id_type, vat_situation, address_line1
+      `SELECT id, customer_no, agent_customer_id, company_name, tax_id, tax_id_type, vat_situation, address_line1
          FROM customers
         WHERE status = 'active'
         ORDER BY id ASC`,
@@ -223,6 +224,7 @@ async function buildSnapshot() {
       || /^consumidor final$/i.test(String(customer.company_name || '').trim());
     return {
       id: isDefault ? 'cf' : String(customer.id),
+      agentCustomerId: isDefault ? null : (customer.agent_customer_id || null),
       name: isDefault ? 'CONSUMIDOR FINAL' : String(customer.company_name || ''),
       docType: isDefault ? '' : String(customer.tax_id_type || mapDocType(customer.tax_id)),
       docNumber: isDefault ? '' : String(customer.tax_id || ''),
