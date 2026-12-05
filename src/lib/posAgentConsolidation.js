@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Projects the agent's local sales into the ERP reporting tables
- * (pos_sales / pos_sale_items). The projection is idempotent through
- * pos_sales.agent_sale_id, so a replayed event or a backfill never duplicates a
- * report row.
+ * Projects the agent's local sales and cash sessions into the ERP reporting
+ * tables (pos_sales / pos_sale_items / pos_cash_sessions /
+ * pos_cash_movements). The projection is idempotent through the agent UUID
+ * columns, so a replayed event or a backfill never duplicates a report row.
  */
 
 const { query, withTransaction } = require('../db');
@@ -128,6 +128,7 @@ async function consolidateSale(conn, stationId, saleId, sale) {
   );
   const customer = sale?.customer || {};
   const fiscalState = asText(sale?.fiscalState, 20);
+  const cashSessionId = asText(sale?.cashSessionId, 64) || null;
   const notes = [
     `Agente POS · estación ${asText(stationId, 60) || 'LOCAL'}`,
     fiscalState ? `estado fiscal ${fiscalState}` : '',
@@ -158,20 +159,20 @@ async function consolidateSale(conn, stationId, saleId, sale) {
     reportSaleId = Number(existing[0].id);
     await conn.query(
       `UPDATE pos_sales
-          SET pos_id = ?, ticket_type = ?, ticket_number = ?, sale_date = ?,
+          SET agent_cash_session_id = ?, pos_id = ?, ticket_type = ?, ticket_number = ?, sale_date = ?,
               payment_method = ?, customer_name = ?, subtotal = ?, discount_total = ?,
               tax_total = ?, total = ?, notes = ?, updated_at = CURRENT_TIMESTAMP
         WHERE id = ?`,
-      [...values, reportSaleId],
+      [cashSessionId, ...values, reportSaleId],
     );
   } else {
     const [insert] = await conn.query(
       `INSERT INTO pos_sales
-         (agent_sale_id, pos_id, ticket_type, ticket_number, sale_date,
+         (agent_sale_id, agent_cash_session_id, pos_id, ticket_type, ticket_number, sale_date,
           payment_method, customer_name, subtotal, discount_total, tax_total,
           total, notes, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-      [id, ...values],
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+      [id, cashSessionId, ...values],
     );
     reportSaleId = Number(insert.insertId);
   }
@@ -215,19 +216,222 @@ async function consolidateSale(conn, stationId, saleId, sale) {
     );
   }
 
+  if (cashSessionId) {
+    await refreshCashSessionTotals(conn, cashSessionId);
+  }
+
   return reportSaleId;
 }
 
+function normalizeMovementType(value) {
+  const raw = String(value || '').trim().toLowerCase();
+  if (raw.includes('withdrawal')) return 'withdrawal';
+  if (raw.includes('x_report') || raw === 'x') return 'x_report';
+  if (raw.includes('z_report') || raw === 'z') return 'z_report';
+  return 'other';
+}
+
 /**
- * Backfills every agent sale already stored in pos_agent_sales. Safe to rerun.
+ * Recomputes session totals from the canonical reporting rows. This keeps an
+ * open session up to date when sales arrive and makes replays idempotent.
+ */
+async function refreshCashSessionTotals(conn, agentSessionId, fallback = null) {
+  const id = asText(agentSessionId, 64);
+  if (!id) return;
+
+  const [salesRows] = await conn.query(
+    `SELECT COUNT(*) AS sales_count, COALESCE(SUM(total), 0) AS total_sales
+       FROM pos_sales
+      WHERE agent_cash_session_id = ?`,
+    [id],
+  );
+  let salesCount = Number(salesRows[0]?.sales_count || 0);
+  let totalSales = Number(salesRows[0]?.total_sales || 0);
+  if (fallback && salesCount === 0 && Number(fallback.salesCount) > 0) {
+    salesCount = Number(fallback.salesCount);
+    totalSales = Number(fallback.totalSales);
+  }
+
+  const [withdrawRows] = await conn.query(
+    `SELECT COALESCE(SUM(m.amount), 0) AS withdrawn_total
+       FROM pos_cash_movements m
+       JOIN pos_cash_sessions s ON s.id = m.session_id
+      WHERE s.agent_session_id = ? AND m.type = 'withdrawal'`,
+    [id],
+  );
+  let withdrawnTotal = Number(withdrawRows[0]?.withdrawn_total || 0);
+  if (fallback && withdrawnTotal === 0 && Number(fallback.withdrawnTotal) > 0) {
+    withdrawnTotal = Number(fallback.withdrawnTotal);
+  }
+
+  await conn.query(
+    `UPDATE pos_cash_sessions
+        SET total_sales = ?, sales_count = ?, withdrawn_total = ?
+      WHERE agent_session_id = ?`,
+    [totalSales, salesCount, withdrawnTotal, id],
+  );
+}
+
+/**
+ * Writes one agent cash session to pos_cash_sessions. The session payload can
+ * be the open snapshot or the closed snapshot; the status and closing fields
+ * are only set when the session is actually closed.
+ */
+async function consolidateCashSession(conn, stationId, eventType, sessionId, session) {
+  const id = asText(session?.sessionId || sessionId, 64);
+  if (!id) return null;
+
+  const posId = await ensureReportLocation(conn, stationId, session?.locationCode);
+  const closed = eventType === 'cash.session.closed'
+    || String(session?.status || '').trim().toLowerCase() === 'closed';
+  const status = closed ? 'closed' : 'open';
+  const openedAt = asLocalDateTime(session?.openedAt);
+  const closedAt = closed ? asLocalDateTime(session?.closedAt || null) : null;
+  const openedBy = asText(session?.openedBy, 120) || null;
+  const closedBy = closed ? asText(session?.closedBy, 120) || null : null;
+  const closingNumber = closed ? asText(session?.closingNumber, 40) || null : null;
+  const openingAmount = asNumber(session?.openingAmount);
+  const station = asText(stationId, 60) || 'LOCAL';
+  const payloadJson = JSON.stringify(session || {});
+
+  const [existing] = await conn.query(
+    'SELECT id FROM pos_cash_sessions WHERE agent_session_id = ? LIMIT 1',
+    [id],
+  );
+
+  let sessionRowId;
+  if (existing.length) {
+    sessionRowId = Number(existing[0].id);
+    await conn.query(
+      `UPDATE pos_cash_sessions
+          SET pos_id = ?, station_id = ?, status = ?, opened_at = ?, opened_by = ?,
+              closed_at = ?, closed_by = ?, opening_amount = ?, closing_number = ?,
+              payload_json = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?`,
+      [
+        posId,
+        station,
+        status,
+        openedAt,
+        openedBy,
+        closedAt,
+        closedBy,
+        openingAmount,
+        closingNumber,
+        payloadJson,
+        sessionRowId,
+      ],
+    );
+  } else {
+    const [insert] = await conn.query(
+      `INSERT INTO pos_cash_sessions
+         (agent_session_id, pos_id, station_id, status, opened_at, opened_by,
+          closed_at, closed_by, opening_amount, closing_number, payload_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id,
+        posId,
+        station,
+        status,
+        openedAt,
+        openedBy,
+        closedAt,
+        closedBy,
+        openingAmount,
+        closingNumber,
+        payloadJson,
+      ],
+    );
+    sessionRowId = Number(insert.insertId);
+  }
+
+  await refreshCashSessionTotals(conn, id, {
+    salesCount: asNumber(session?.salesCount),
+    totalSales: asNumber(session?.totalSales),
+    withdrawnTotal: asNumber(session?.withdrawnTotal),
+  });
+
+  return sessionRowId;
+}
+
+/**
+ * Writes one withdrawal or X/Z report movement to pos_cash_movements. If the
+ * open event has not arrived yet, a placeholder session is created and later
+ * completed by cash.session.opened.
+ */
+async function consolidateCashMovement(conn, stationId, eventType, movementId, movement) {
+  const id = asText(movement?.movementId || movementId, 64);
+  const agentSessionId = asText(movement?.sessionId, 64);
+  if (!id || !agentSessionId) return null;
+
+  const [sessions] = await conn.query(
+    'SELECT id FROM pos_cash_sessions WHERE agent_session_id = ? LIMIT 1',
+    [agentSessionId],
+  );
+
+  let sessionRowId;
+  if (sessions.length) {
+    sessionRowId = Number(sessions[0].id);
+  } else {
+    const posId = await ensureReportLocation(conn, stationId, movement?.locationCode);
+    const [insert] = await conn.query(
+      `INSERT INTO pos_cash_sessions
+         (agent_session_id, pos_id, station_id, status, opened_at, payload_json)
+       VALUES (?, ?, ?, 'open', ?, ?)`,
+      [
+        agentSessionId,
+        posId,
+        asText(stationId, 60) || 'LOCAL',
+        asLocalDateTime(movement?.createdAt),
+        JSON.stringify({ sessionId: agentSessionId, placeholder: true }),
+      ],
+    );
+    sessionRowId = Number(insert.insertId);
+  }
+
+  const type = normalizeMovementType(movement?.type || eventType);
+  const amount = asNumber(movement?.amount);
+  const reason = asText(movement?.reason, 255) || null;
+  const createdAt = asLocalDateTime(movement?.createdAt);
+  const payloadJson = JSON.stringify(movement || {});
+
+  const [existing] = await conn.query(
+    'SELECT id FROM pos_cash_movements WHERE agent_movement_id = ? LIMIT 1',
+    [id],
+  );
+  if (existing.length) {
+    await conn.query(
+      `UPDATE pos_cash_movements
+          SET session_id = ?, type = ?, amount = ?, reason = ?, created_at = ?, payload_json = ?
+        WHERE id = ?`,
+      [sessionRowId, type, amount, reason, createdAt, payloadJson, existing[0].id],
+    );
+  } else {
+    await conn.query(
+      `INSERT INTO pos_cash_movements
+         (agent_movement_id, session_id, type, amount, reason, created_at, payload_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [id, sessionRowId, type, amount, reason, createdAt, payloadJson],
+    );
+  }
+
+  await refreshCashSessionTotals(conn, agentSessionId);
+  return sessionRowId;
+}
+
+/**
+ * Backfills every agent sale and cash session already stored in the raw
+ * pos_agent_* tables. Safe to rerun.
  */
 async function consolidateAll({ limit = 1000 } = {}) {
+  const max = Math.max(1, Math.min(Number(limit) || 1000, 5000));
+
   const sales = await query(
     `SELECT sale_id, station_id, payload_json
        FROM pos_agent_sales
       ORDER BY created_at_local ASC
       LIMIT ?`,
-    [Math.max(1, Math.min(Number(limit) || 1000, 5000))],
+    [max],
   );
 
   let consolidated = 0;
@@ -243,7 +447,88 @@ async function consolidateAll({ limit = 1000 } = {}) {
     await withTransaction((conn) => consolidateSale(conn, row.station_id, row.sale_id, payload));
     consolidated += 1;
   }
-  return { total: sales.length, consolidated, skipped };
+
+  const sessions = await query(
+    `SELECT session_id, station_id, status, opened_at, opened_by, closed_at, closed_by,
+            opening_amount, total_sales, sales_count, withdrawn_total, closing_number
+       FROM pos_agent_cash_sessions
+      ORDER BY opened_at ASC
+      LIMIT ?`,
+    [max],
+  );
+
+  let cashSessions = 0;
+  for (const row of sessions) {
+    const payload = {
+      sessionId: row.session_id,
+      stationId: row.station_id,
+      status: row.status,
+      openedAt: row.opened_at,
+      openedBy: row.opened_by,
+      closedAt: row.closed_at,
+      closedBy: row.closed_by,
+      openingAmount: row.opening_amount,
+      totalSales: row.total_sales,
+      salesCount: row.sales_count,
+      withdrawnTotal: row.withdrawn_total,
+      closingNumber: row.closing_number,
+    };
+    const eventType = String(row.status).toLowerCase() === 'closed'
+      ? 'cash.session.closed'
+      : 'cash.session.opened';
+    await withTransaction((conn) => consolidateCashSession(
+      conn,
+      row.station_id,
+      eventType,
+      row.session_id,
+      payload,
+    ));
+    cashSessions += 1;
+  }
+
+  const movements = await query(
+    `SELECT m.movement_id, m.session_id, m.type, m.amount, m.reason, m.created_at,
+            s.station_id
+       FROM pos_agent_cash_movements m
+       LEFT JOIN pos_agent_cash_sessions s ON s.session_id = m.session_id
+      ORDER BY m.created_at ASC
+      LIMIT ?`,
+    [max],
+  );
+
+  let cashMovements = 0;
+  for (const row of movements) {
+    const payload = {
+      movementId: row.movement_id,
+      sessionId: row.session_id,
+      type: row.type,
+      amount: row.amount,
+      reason: row.reason,
+      createdAt: row.created_at,
+    };
+    await withTransaction((conn) => consolidateCashMovement(
+      conn,
+      row.station_id || 'LOCAL',
+      `cash.${row.type}`,
+      row.movement_id,
+      payload,
+    ));
+    cashMovements += 1;
+  }
+
+  return {
+    total: sales.length,
+    consolidated,
+    skipped,
+    cashSessions,
+    cashMovements,
+  };
 }
 
-module.exports = { consolidateSale, consolidateAll };
+module.exports = {
+  consolidateSale,
+  consolidateCashSession,
+  consolidateCashMovement,
+  refreshCashSessionTotals,
+  consolidateAll,
+};

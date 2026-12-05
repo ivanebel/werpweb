@@ -1936,6 +1936,7 @@ CREATE TABLE IF NOT EXISTS pos_sales (
   id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
   legacy_id       INT UNSIGNED NULL,
   agent_sale_id   VARCHAR(64) NULL,
+  agent_cash_session_id VARCHAR(64) NULL,
   pos_id          INT UNSIGNED NOT NULL,
   ticket_type     VARCHAR(40) NOT NULL,
   ticket_number   VARCHAR(40) NOT NULL,
@@ -1962,6 +1963,7 @@ CREATE TABLE IF NOT EXISTS pos_sales (
   KEY idx_pos_sales_type (ticket_type),
   KEY idx_pos_sales_customer (legacy_customer_id),
   KEY idx_pos_sales_ticket_id (ticket_id),
+  KEY idx_pos_sales_agent_cash (agent_cash_session_id),
   CONSTRAINT fk_pos_sales_location FOREIGN KEY (pos_id)
     REFERENCES pos_locations (id) ON DELETE RESTRICT,
   CONSTRAINT fk_pos_sales_user FOREIGN KEY (created_by)
@@ -1992,6 +1994,52 @@ CREATE TABLE IF NOT EXISTS pos_sale_items (
     REFERENCES products (id) ON DELETE RESTRICT,
   CONSTRAINT fk_pos_sale_items_vat_code FOREIGN KEY (vat_code)
     REFERENCES vat_rates (code) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Consolidated cash sessions uploaded by the local POS agent. These are the
+-- ERP reporting records used by the POS cash screen; pos_agent_* keeps the raw
+-- event projection.
+CREATE TABLE IF NOT EXISTS pos_cash_sessions (
+  id               INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  agent_session_id VARCHAR(64) NULL,
+  pos_id           INT UNSIGNED NOT NULL,
+  station_id       VARCHAR(60) NOT NULL,
+  status           ENUM('open','closed') NOT NULL DEFAULT 'open',
+  opened_at        DATETIME NOT NULL,
+  opened_by        VARCHAR(120) NULL,
+  closed_at        DATETIME NULL,
+  closed_by        VARCHAR(120) NULL,
+  opening_amount   DECIMAL(14,2) NOT NULL DEFAULT 0,
+  total_sales      DECIMAL(14,2) NOT NULL DEFAULT 0,
+  sales_count      INT UNSIGNED NOT NULL DEFAULT 0,
+  withdrawn_total  DECIMAL(14,2) NOT NULL DEFAULT 0,
+  closing_number   VARCHAR(40) NULL,
+  payload_json     LONGTEXT NULL,
+  created_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_pos_cash_sessions_agent (agent_session_id),
+  KEY idx_pos_cash_sessions_pos_date (pos_id, opened_at),
+  KEY idx_pos_cash_sessions_status (status, opened_at),
+  CONSTRAINT fk_pos_cash_sessions_location FOREIGN KEY (pos_id)
+    REFERENCES pos_locations (id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pos_cash_movements (
+  id                BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  agent_movement_id VARCHAR(64) NULL,
+  session_id        INT UNSIGNED NOT NULL,
+  type              ENUM('withdrawal','x_report','z_report','other') NOT NULL DEFAULT 'other',
+  amount            DECIMAL(14,2) NOT NULL DEFAULT 0,
+  reason            VARCHAR(255) NULL,
+  created_at        DATETIME NOT NULL,
+  payload_json      LONGTEXT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_pos_cash_movements_agent (agent_movement_id),
+  KEY idx_pos_cash_movements_session (session_id, created_at),
+  KEY idx_pos_cash_movements_type (type, created_at),
+  CONSTRAINT fk_pos_cash_movements_session FOREIGN KEY (session_id)
+    REFERENCES pos_cash_sessions (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------------

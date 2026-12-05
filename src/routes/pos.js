@@ -9,6 +9,7 @@ const { requireRole } = require('../middleware/web');
 const config = require('../config');
 const posImport = require('../lib/posImport');
 const { applyPosSaleStock, reversePosSaleStock } = require('../lib/posStock');
+const { refreshCashSessionTotals } = require('../lib/posAgentConsolidation');
 
 const router = express.Router();
 const managePos = requireRole('admin', 'manager');
@@ -1231,6 +1232,9 @@ router.post('/sales/:id(\\d+)', async (req, res, next) => {
           userId: req.session.user.id,
         });
       }
+      if (sale.agent_cash_session_id) {
+        await refreshCashSessionTotals(conn, sale.agent_cash_session_id);
+      }
     });
 
     req.flash('success', 'POS sale updated successfully.');
@@ -1259,6 +1263,9 @@ router.post('/sales/:id(\\d+)/delete', async (req, res, next) => {
         reason: 'deleted',
       });
       await conn.query('DELETE FROM pos_sales WHERE id = ?', [sale.id]);
+      if (sale.agent_cash_session_id) {
+        await refreshCashSessionTotals(conn, sale.agent_cash_session_id);
+      }
     });
     req.flash('success', 'POS sale deleted.');
     res.redirect('/pos/sales');
@@ -1567,18 +1574,176 @@ router.post('/locations/:id(\\d+)/delete', async (req, res, next) => {
       return next(Object.assign(new Error(req.t('Point of sale not found.')), { status: 404 }));
     }
     const saleCount = Number(
-      (await scalar('SELECT COUNT(*) FROM pos_sales WHERE pos_id = ?', [location.id])) || 0,
+      (await scalar(
+        `SELECT (SELECT COUNT(*) FROM pos_sales WHERE pos_id = ?)
+              + (SELECT COUNT(*) FROM pos_cash_sessions WHERE pos_id = ?) AS count`,
+        [location.id, location.id],
+      )) || 0,
     );
     if (saleCount > 0) {
       req.flash(
         'error',
-        'This point of sale has recorded sales and cannot be deleted. Mark it inactive instead.',
+        'This point of sale has recorded sales or cash sessions and cannot be deleted. Mark it inactive instead.',
       );
       return res.redirect(`/pos/locations/${location.id}`);
     }
     await query('DELETE FROM pos_locations WHERE id = ?', [location.id]);
     req.flash('success', 'Point of sale deleted.');
     res.redirect('/pos/locations');
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --------------------------------------------------------------- cash sessions
+router.get('/cash', async (req, res, next) => {
+  try {
+    const range = resolveRange(req.query);
+    const posId = parseId(req.query.pos);
+    const status = req.query.status === 'open' || req.query.status === 'closed' ? req.query.status : '';
+    const search = String(req.query.q || '').trim();
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+
+    const where = ['s.opened_at >= ? AND s.opened_at < ?'];
+    const params = [range.from, addDaysISO(range.to, 1)];
+    if (posId) {
+      where.push('s.pos_id = ?');
+      params.push(posId);
+    }
+    if (status) {
+      where.push('s.status = ?');
+      params.push(status);
+    }
+    if (search) {
+      where.push('(s.closing_number LIKE ? OR s.opened_by LIKE ? OR s.closed_by LIKE ? OR l.name LIKE ?)');
+      const like = `%${search}%`;
+      params.push(like, like, like, like);
+    }
+    const whereSql = where.join(' AND ');
+
+    const total = Number(
+      (await scalar(
+        `SELECT COUNT(*)
+           FROM pos_cash_sessions s
+           JOIN pos_locations l ON l.id = s.pos_id
+          WHERE ${whereSql}`,
+        params,
+      )) || 0,
+    );
+    const pag = pagination(total, page, 15);
+
+    const [rows, locations, totals] = await Promise.all([
+      query(
+        `SELECT s.*, l.code AS pos_code, l.name AS pos_name
+           FROM pos_cash_sessions s
+           JOIN pos_locations l ON l.id = s.pos_id
+          WHERE ${whereSql}
+          ORDER BY s.opened_at DESC, s.id DESC
+          LIMIT ? OFFSET ?`,
+        [...params, pag.perPage, (pag.page - 1) * pag.perPage],
+      ),
+      loadLocations(),
+      query(
+        `SELECT COUNT(*) AS sessions_count,
+                COALESCE(SUM(s.total_sales), 0) AS total_sales,
+                COALESCE(SUM(s.withdrawn_total), 0) AS withdrawn_total,
+                COALESCE(SUM(CASE WHEN s.status = 'open' THEN 1 ELSE 0 END), 0) AS open_sessions
+           FROM pos_cash_sessions s
+           JOIN pos_locations l ON l.id = s.pos_id
+          WHERE ${whereSql}`,
+        params,
+      ),
+    ]);
+
+    const stats = totals[0] || {};
+    res.render('pos/cash/index', {
+      title: req.t('POS cash sessions'),
+      active: 'pos-cash',
+      breadcrumbs: [{ label: req.t('Point of Sale') }, { label: req.t('POS cash sessions') }],
+      rows: rows.map((row) => ({
+        ...row,
+        opening_amount: numeric(row, 'opening_amount'),
+        total_sales: numeric(row, 'total_sales'),
+        withdrawn_total: numeric(row, 'withdrawn_total'),
+        sales_count: numeric(row, 'sales_count'),
+      })),
+      pagination: pag,
+      range,
+      posId,
+      locations,
+      status,
+      search,
+      stats: {
+        sessions: numeric(stats, 'sessions_count'),
+        openSessions: numeric(stats, 'open_sessions'),
+        totalSales: numeric(stats, 'total_sales'),
+        withdrawnTotal: numeric(stats, 'withdrawn_total'),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/cash/:id(\\d+)', async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const session = id
+      ? await one(
+        `SELECT s.*, l.code AS pos_code, l.name AS pos_name
+           FROM pos_cash_sessions s
+           JOIN pos_locations l ON l.id = s.pos_id
+          WHERE s.id = ? LIMIT 1`,
+        [id],
+      )
+      : null;
+    if (!session) {
+      return next(Object.assign(new Error(req.t('POS cash session not found')), { status: 404 }));
+    }
+
+    const [movements, sales] = await Promise.all([
+      query(
+        `SELECT *
+           FROM pos_cash_movements
+          WHERE session_id = ?
+          ORDER BY created_at ASC, id ASC`,
+        [session.id],
+      ),
+      session.agent_session_id
+        ? query(
+          `SELECT id, ticket_type, ticket_number, sale_date, payment_method, customer_name, total
+             FROM pos_sales
+            WHERE agent_cash_session_id = ?
+            ORDER BY sale_date ASC, id ASC`,
+          [session.agent_session_id],
+        )
+        : [],
+    ]);
+
+    res.render('pos/cash/show', {
+      title: req.t('POS cash session'),
+      active: 'pos-cash',
+      breadcrumbs: [
+        { label: req.t('Point of Sale') },
+        { label: req.t('POS cash sessions'), href: '/pos/cash' },
+        { label: session.closing_number || `#${session.id}` },
+      ],
+      session: {
+        ...session,
+        opening_amount: numeric(session, 'opening_amount'),
+        total_sales: numeric(session, 'total_sales'),
+        withdrawn_total: numeric(session, 'withdrawn_total'),
+        sales_count: numeric(session, 'sales_count'),
+      },
+      movements: movements.map((movement) => ({
+        ...movement,
+        amount: numeric(movement, 'amount'),
+      })),
+      sales: sales.map((sale) => ({
+        ...sale,
+        total: numeric(sale, 'total'),
+      })),
+    });
   } catch (err) {
     next(err);
   }

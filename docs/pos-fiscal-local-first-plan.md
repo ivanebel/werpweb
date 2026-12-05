@@ -369,6 +369,8 @@ El agente descarga un snapshot completo o un delta. Cada venta guarda la versió
 - `pos_agent_fiscal_events`
 - `pos_sales` (ventas consolidadas para reportes)
 - `pos_sale_items`
+- `pos_cash_sessions` (sesiones de caja consolidadas)
+- `pos_cash_movements` (retiros y cierres X/Z consolidados)
 - `customers.agent_customer_id` (vínculo con el cliente local)
 
 ### 9.3 Campos importantes
@@ -385,6 +387,8 @@ El agente descarga un snapshot completo o un delta. Cada venta guarda la versió
 - `created_at_local`.
 - `synced_at`.
 - `agent_sale_id` en `pos_sales` para que la consolidación sea idempotente.
+- `agent_cash_session_id` en `pos_sales` para vincular cada venta a su sesión de caja.
+- `agent_session_id` / `agent_movement_id` en las tablas consolidadas de caja.
 - `raw_response`.
 
 ---

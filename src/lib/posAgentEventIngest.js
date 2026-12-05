@@ -3,7 +3,11 @@
 const { withTransaction } = require('../db');
 const { nextNumber } = require('./sequences');
 const { asLocalDateTime } = require('./posLocalTime');
-const { consolidateSale } = require('./posAgentConsolidation');
+const {
+  consolidateSale,
+  consolidateCashSession,
+  consolidateCashMovement,
+} = require('./posAgentConsolidation');
 
 function asNumber(value, fallback = 0) {
   const num = Number(value);
@@ -94,12 +98,20 @@ async function projectEvent(conn, stationId, eventType, aggregateId, payload) {
     case 'cash.session.opened':
     case 'cash.session.closed':
       await projectCashSession(conn, eventType, aggregateId, payload);
+      await consolidateCashSession(
+        conn,
+        stationId,
+        eventType,
+        aggregateId,
+        payload.session ? { ...payload, ...payload.session } : payload,
+      );
       break;
     case 'cash.withdrawal':
     case 'cash.x_report':
     case 'cash.z_report':
     case 'cash.movement':
       await projectCashMovement(conn, eventType, aggregateId, payload);
+      await consolidateCashMovement(conn, stationId, eventType, aggregateId, payload);
       break;
     case 'customer.created':
     case 'customer.updated':

@@ -1,0 +1,199 @@
+<%- include('/layouts/head') %>
+<%- include('/layouts/sidebar') %>
+<div class="flex min-h-screen flex-col lg:pl-[290px]">
+  <%- include('/layouts/header') %>
+  <main class="flex-1 p-4 md:p-6">
+    <div class="mx-auto max-w-[1400px]">
+      <%
+        const statusTone = session.status === 'open'
+          ? 'bg-success-50 text-success-700 dark:bg-success-500/15 dark:text-success-400'
+          : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300';
+        const movementTone = (type) => {
+          if (type === 'withdrawal') return 'bg-warning-50 text-warning-700 dark:bg-warning-500/15 dark:text-warning-400';
+          if (type === 'z_report') return 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300';
+          return 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300';
+        };
+      %>
+
+      <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="page-title"><%= session.closing_number || `#${session.id}` %></h1>
+            <span class="rounded-full px-2.5 py-1 text-xs font-medium <%= statusTone %>"><%= t(session.status === 'open' ? 'Open session' : 'Closed') %></span>
+          </div>
+          <p class="page-subtitle"><%= session.pos_name %> · <%= t('Opened {date}', { date: h.formatDateTime(session.opened_at) }) %></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <a href="/pos/cash" class="btn btn-secondary btn-sm">
+            <%- include('/partials/icon', { name: 'arrow-left', className: 'h-4 w-4' }) %>
+            <%= t('POS cash sessions') %>
+          </a>
+        </div>
+      </div>
+
+      <div class="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div class="card p-5">
+          <p class="stat-label"><%= t('Opening amount') %></p>
+          <p class="mt-1 stat-value"><%= money(session.opening_amount) %></p>
+          <p class="mt-1 text-xs text-gray-400"><%= t('No opening float is requested') %></p>
+        </div>
+        <div class="card p-5">
+          <p class="stat-label"><%= t('Total sales') %></p>
+          <p class="mt-1 stat-value"><%= money(session.total_sales) %></p>
+          <p class="mt-1 text-xs text-gray-400"><%= t('{count} sales', { count: h.formatNumber(session.sales_count, 0) }) %></p>
+        </div>
+        <div class="card p-5">
+          <p class="stat-label"><%= t('Withdrawn') %></p>
+          <p class="mt-1 stat-value"><%= money(session.withdrawn_total) %></p>
+          <p class="mt-1 text-xs text-gray-400"><%= t('Cash removed from the drawer') %></p>
+        </div>
+        <div class="card p-5">
+          <p class="stat-label"><%= t('Expected cash') %></p>
+          <p class="mt-1 stat-value"><%= money(session.opening_amount + session.total_sales - session.withdrawn_total) %></p>
+          <p class="mt-1 text-xs text-gray-400"><%= t('Opening + sales - withdrawals') %></p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-5 xl:grid-cols-3">
+        <div class="space-y-5 xl:col-span-2">
+          <div class="card overflow-hidden">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title"><%= t('Cash movements') %></h2>
+                <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('Withdrawals and X/Z reports for this session.') %></p>
+              </div>
+              <span class="text-xs text-gray-400"><%= h.formatNumber(movements.length, 0) %></span>
+            </div>
+            <div class="table-wrap">
+              <table class="table-base min-w-[680px]">
+                <thead>
+                  <tr>
+                    <th class="table-th"><%= t('Date & time') %></th>
+                    <th class="table-th"><%= t('Type') %></th>
+                    <th class="table-th"><%= t('Reason') %></th>
+                    <th class="table-th text-right"><%= t('Amount') %></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% movements.forEach(movement => { %>
+                    <tr class="table-row">
+                      <td class="table-td whitespace-nowrap text-gray-500 dark:text-gray-400"><%= h.formatDateTime(movement.created_at) %></td>
+                      <td class="table-td whitespace-nowrap">
+                        <span class="rounded-full px-2.5 py-1 text-xs font-medium <%= movementTone(movement.type) %>">
+                          <%= t(movement.type === 'withdrawal' ? 'Withdrawal' : movement.type === 'x_report' ? 'X report' : movement.type === 'z_report' ? 'Z report' : 'Other') %>
+                        </span>
+                      </td>
+                      <td class="table-td text-gray-600 dark:text-gray-300"><%= movement.reason || '—' %></td>
+                      <td class="table-td whitespace-nowrap text-right font-medium"><%= money(movement.amount) %></td>
+                    </tr>
+                  <% }) %>
+                  <% if (!movements.length) { %>
+                    <tr><td colspan="4" class="px-5 py-10 text-center text-sm text-gray-400"><%= t('No cash movements for this session.') %></td></tr>
+                  <% } %>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card overflow-hidden">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title"><%= t('Sales in this session') %></h2>
+                <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('POS sales linked to this cash session.') %></p>
+              </div>
+              <span class="text-xs text-gray-400"><%= h.formatNumber(sales.length, 0) %></span>
+            </div>
+            <div class="table-wrap">
+              <table class="table-base min-w-[760px]">
+                <thead>
+                  <tr>
+                    <th class="table-th"><%= t('Ticket') %></th>
+                    <th class="table-th"><%= t('Date & time') %></th>
+                    <th class="table-th"><%= t('Customer') %></th>
+                    <th class="table-th hidden xl:table-cell"><%= t('Payment') %></th>
+                    <th class="table-th text-right"><%= t('Total') %></th>
+                    <th class="table-th text-right"><%= t('Actions') %></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% sales.forEach(sale => { %>
+                    <tr class="table-row">
+                      <td class="table-td whitespace-nowrap">
+                        <a href="/pos/sales/<%= sale.id %>" class="link font-medium"><%= sale.ticket_number %></a>
+                        <p class="mt-0.5 text-xs text-gray-400"><%= t(sale.ticket_type) %></p>
+                      </td>
+                      <td class="table-td whitespace-nowrap text-gray-500 dark:text-gray-400"><%= h.formatDateTime(sale.sale_date) %></td>
+                      <td class="table-td text-gray-600 dark:text-gray-300"><%= sale.customer_name || t('Walk-in customer') %></td>
+                      <td class="table-td hidden text-gray-500 dark:text-gray-400 xl:table-cell"><%= t(h.humanize(sale.payment_method)) %></td>
+                      <td class="table-td whitespace-nowrap text-right font-medium"><%= money(sale.total) %></td>
+                      <td class="table-td whitespace-nowrap text-right">
+                        <a href="/pos/sales/<%= sale.id %>" class="btn-icon" title="<%= t('View') %>">
+                          <%- include('/partials/icon', { name: 'eye', className: 'h-4 w-4' }) %>
+                        </a>
+                      </td>
+                    </tr>
+                  <% }) %>
+                  <% if (!sales.length) { %>
+                    <tr><td colspan="6" class="px-5 py-10 text-center text-sm text-gray-400"><%= t('No sales recorded in this session.') %></td></tr>
+                  <% } %>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-5">
+          <div class="card p-5 md:p-6">
+            <h2 class="card-title"><%= t('Session details') %></h2>
+            <dl class="mt-4 space-y-3 text-sm">
+              <div class="flex items-start justify-between gap-4">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('Status') %></dt>
+                <dd class="text-right font-medium text-gray-800 dark:text-gray-200"><%= t(session.status === 'open' ? 'Open session' : 'Closed') %></dd>
+              </div>
+              <div class="flex items-start justify-between gap-4">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('Point of sale') %></dt>
+                <dd class="text-right font-medium text-gray-800 dark:text-gray-200"><%= session.pos_name %></dd>
+              </div>
+              <div class="flex items-start justify-between gap-4">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('Opened') %></dt>
+                <dd class="text-right font-medium text-gray-800 dark:text-gray-200"><%= h.formatDateTime(session.opened_at) %></dd>
+              </div>
+              <div class="flex items-start justify-between gap-4">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('Opened by') %></dt>
+                <dd class="text-right font-medium text-gray-800 dark:text-gray-200"><%= session.opened_by || '—' %></dd>
+              </div>
+              <div class="flex items-start justify-between gap-4">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('Closed') %></dt>
+                <dd class="text-right font-medium text-gray-800 dark:text-gray-200"><%= session.closed_at ? h.formatDateTime(session.closed_at) : '—' %></dd>
+              </div>
+              <div class="flex items-start justify-between gap-4">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('Closed by') %></dt>
+                <dd class="text-right font-medium text-gray-800 dark:text-gray-200"><%= session.closed_by || '—' %></dd>
+              </div>
+              <div class="flex items-start justify-between gap-4">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('Closing number') %></dt>
+                <dd class="text-right font-mono text-xs text-gray-800 dark:text-gray-200"><%= session.closing_number || '—' %></dd>
+              </div>
+              <div class="flex items-start justify-between gap-4">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('Station') %></dt>
+                <dd class="text-right font-mono text-xs text-gray-800 dark:text-gray-200"><%= session.station_id || '—' %></dd>
+              </div>
+              <div class="flex items-start justify-between gap-4">
+                <dt class="text-gray-500 dark:text-gray-400"><%= t('Agent session') %></dt>
+                <dd class="max-w-[180px] break-all text-right font-mono text-[11px] text-gray-500 dark:text-gray-400"><%= session.agent_session_id || '—' %></dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="rounded-xl border border-blue-light-200 bg-blue-light-50 px-4 py-3 text-sm text-blue-light-700 dark:border-blue-light-500/30 dark:bg-blue-light-500/10 dark:text-blue-light-300">
+            <div class="flex items-start gap-3">
+              <span class="mt-0.5"><%- include('/partials/icon', { name: 'info', className: 'h-5 w-5' }) %></span>
+              <p><%= t('This cash session was uploaded by the local POS agent. The ERP keeps it as a reporting record.') %></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+  <%- include('/layouts/footer') %>
+</div>

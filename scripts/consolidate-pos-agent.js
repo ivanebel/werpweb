@@ -16,7 +16,8 @@ async function main() {
   try {
     const result = await consolidateAll({ limit: 5000 });
     console.log(
-      `[pos-consolidate] total=${result.total} consolidated=${result.consolidated} skipped=${result.skipped}`,
+      `[pos-consolidate] sales=${result.total} consolidated=${result.consolidated} skipped=${result.skipped}`
+        + ` cashSessions=${result.cashSessions} cashMovements=${result.cashMovements}`,
     );
   } finally {
     await closeDb();

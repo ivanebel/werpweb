@@ -16,6 +16,7 @@ const stationId = `TEST-AGENT-${suffix}`;
 const saleId = `sale-${suffix}`;
 const sessionId = `session-${suffix}`;
 const movementId = `movement-${suffix}`;
+const zMovementId = `zmovement-${suffix}`;
 const fiscalEventId = `fiscal-${suffix}`;
 const customerId = `cust-${suffix}`;
 
@@ -77,6 +78,8 @@ const session = {
   withdrawnTotal: 0,
 };
 
+sale.cashSessionId = sessionId;
+
 const events = [
   {
     eventId: `event-customer-${suffix}`,
@@ -136,6 +139,20 @@ const events = [
     },
   },
   {
+    eventId: `event-z-${suffix}`,
+    type: 'cash.z_report',
+    aggregateId: zMovementId,
+    occurredAt: '2026-12-05T18:03:00-03:00',
+    payload: {
+      movementId: zMovementId,
+      sessionId,
+      type: 'z_report',
+      amount: 0,
+      reason: 'Z report',
+      createdAt: '2026-12-05T18:03:00-03:00',
+    },
+  },
+  {
     eventId: `event-close-${suffix}`,
     type: 'cash.session.closed',
     aggregateId: sessionId,
@@ -158,6 +175,7 @@ const events = [
 
 async function cleanup() {
   await db.query('DELETE FROM pos_sales WHERE agent_sale_id = ?', [saleId]);
+  await db.query('DELETE FROM pos_cash_sessions WHERE agent_session_id = ?', [sessionId]);
   await db.query('DELETE FROM customers WHERE agent_customer_id = ?', [customerId]);
   await db.query('DELETE FROM pos_agent_events WHERE station_id = ?', [stationId]);
   await db.query('DELETE FROM pos_agent_fiscal_events WHERE sale_id = ?', [saleId]);
@@ -185,7 +203,8 @@ try {
   assert.equal(storedSale.customer_name, customer.name);
 
   const reportSale = await db.one(
-    `SELECT id, pos_id, ticket_type, ticket_number, total, customer_name, payment_method, sale_date
+    `SELECT id, pos_id, ticket_type, ticket_number, total, customer_name, payment_method,
+            sale_date, agent_cash_session_id
        FROM pos_sales WHERE agent_sale_id = ?`,
     [saleId],
   );
@@ -194,6 +213,7 @@ try {
   assert.equal(reportSale.customer_name, customer.name);
   assert.equal(reportSale.ticket_number, '12345');
   assert.equal(reportSale.sale_date, '2026-12-05 18:00:00');
+  assert.equal(reportSale.agent_cash_session_id, sessionId);
   const reportItemCount = await db.scalar(
     'SELECT COUNT(*) FROM pos_sale_items WHERE sale_id = ?',
     [reportSale.id],
@@ -231,6 +251,36 @@ try {
   );
   assert.equal(movement.type, 'withdrawal');
   assert.equal(Number(movement.amount), 100);
+
+  const reportSession = await db.one(
+    `SELECT status, total_sales, sales_count, withdrawn_total, closing_number
+       FROM pos_cash_sessions WHERE agent_session_id = ?`,
+    [sessionId],
+  );
+  assert.ok(reportSession, 'agent cash session should be consolidated into pos_cash_sessions');
+  assert.equal(reportSession.status, 'closed');
+  assert.equal(Number(reportSession.total_sales), 6760);
+  assert.equal(Number(reportSession.sales_count), 1);
+  assert.equal(Number(reportSession.withdrawn_total), 100);
+  assert.equal(reportSession.closing_number, 'Z-TEST');
+
+  const reportWithdrawal = await db.one(
+    `SELECT m.type, m.amount
+       FROM pos_cash_movements m
+       JOIN pos_cash_sessions s ON s.id = m.session_id
+      WHERE s.agent_session_id = ? AND m.agent_movement_id = ?`,
+    [sessionId, movementId],
+  );
+  assert.equal(reportWithdrawal.type, 'withdrawal');
+  assert.equal(Number(reportWithdrawal.amount), 100);
+
+  const reportZ = await db.one(
+    `SELECT m.type FROM pos_cash_movements m
+       JOIN pos_cash_sessions s ON s.id = m.session_id
+      WHERE s.agent_session_id = ? AND m.agent_movement_id = ?`,
+    [sessionId, zMovementId],
+  );
+  assert.equal(reportZ.type, 'z_report');
 
   const fiscal = await db.one(
     'SELECT state FROM pos_agent_fiscal_events WHERE event_id = ?',
