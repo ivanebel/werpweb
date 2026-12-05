@@ -1990,6 +1990,122 @@ CREATE TABLE IF NOT EXISTS pos_sale_items (
     REFERENCES vat_rates (code) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ---------------------------------------------------------------------------
+-- Local POS agent ingestion (offline-first sales, cash and fiscal events)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS pos_agent_events (
+  event_id      VARCHAR(64) NOT NULL,
+  station_id    VARCHAR(60) NOT NULL,
+  event_type    VARCHAR(60) NOT NULL,
+  aggregate_id  VARCHAR(64) NOT NULL,
+  occurred_at   DATETIME NOT NULL,
+  payload_json  LONGTEXT NOT NULL,
+  received_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (event_id),
+  KEY idx_pos_agent_events_station (station_id, received_at),
+  KEY idx_pos_agent_events_aggregate (aggregate_id),
+  KEY idx_pos_agent_events_type (event_type)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pos_agent_sales (
+  sale_id                 VARCHAR(64) NOT NULL,
+  station_id              VARCHAR(60) NOT NULL,
+  location_code           VARCHAR(20) NULL,
+  ticket_type             VARCHAR(60) NOT NULL,
+  fiscal_letter           VARCHAR(4) NULL,
+  fiscal_state            VARCHAR(20) NOT NULL DEFAULT 'Pending',
+  fiscal_document_number  VARCHAR(40) NULL,
+  fiscal_point_of_sale    INT UNSIGNED NULL,
+  customer_name           VARCHAR(180) NULL,
+  customer_doc_type       VARCHAR(10) NULL,
+  customer_doc_number     VARCHAR(60) NULL,
+  subtotal                DECIMAL(14,2) NOT NULL DEFAULT 0,
+  discount_total          DECIMAL(14,2) NOT NULL DEFAULT 0,
+  tax_total               DECIMAL(14,2) NOT NULL DEFAULT 0,
+  total                   DECIMAL(14,2) NOT NULL DEFAULT 0,
+  catalog_version         VARCHAR(60) NULL,
+  created_at_local        DATETIME NOT NULL,
+  synced_at               TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  payload_json            LONGTEXT NULL,
+  PRIMARY KEY (sale_id),
+  KEY idx_pos_agent_sales_station_date (station_id, created_at_local),
+  KEY idx_pos_agent_sales_fiscal (fiscal_state),
+  KEY idx_pos_agent_sales_customer (customer_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pos_agent_sale_items (
+  id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  sale_id     VARCHAR(64) NOT NULL,
+  product_id  INT UNSIGNED NULL,
+  sku         VARCHAR(50) NULL,
+  name        VARCHAR(180) NOT NULL,
+  quantity    DECIMAL(14,3) NOT NULL DEFAULT 0,
+  unit_price  DECIMAL(14,2) NOT NULL DEFAULT 0,
+  tax_rate    DECIMAL(5,2) NOT NULL DEFAULT 0,
+  discount    DECIMAL(14,2) NOT NULL DEFAULT 0,
+  line_total  DECIMAL(14,2) NOT NULL DEFAULT 0,
+  PRIMARY KEY (id),
+  KEY idx_pos_agent_sale_items_sale (sale_id),
+  CONSTRAINT fk_pos_agent_sale_items_sale FOREIGN KEY (sale_id)
+    REFERENCES pos_agent_sales (sale_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pos_agent_sale_payments (
+  id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  sale_id    VARCHAR(64) NOT NULL,
+  method     VARCHAR(30) NOT NULL,
+  amount     DECIMAL(14,2) NOT NULL DEFAULT 0,
+  reference  VARCHAR(80) NULL,
+  PRIMARY KEY (id),
+  KEY idx_pos_agent_sale_payments_sale (sale_id),
+  CONSTRAINT fk_pos_agent_sale_payments_sale FOREIGN KEY (sale_id)
+    REFERENCES pos_agent_sales (sale_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pos_agent_cash_sessions (
+  session_id       VARCHAR(64) NOT NULL,
+  station_id       VARCHAR(60) NOT NULL,
+  status           VARCHAR(20) NOT NULL DEFAULT 'open',
+  opened_at       DATETIME NOT NULL,
+  opened_by       VARCHAR(120) NULL,
+  closed_at       DATETIME NULL,
+  closed_by       VARCHAR(120) NULL,
+  opening_amount  DECIMAL(14,2) NOT NULL DEFAULT 0,
+  total_sales     DECIMAL(14,2) NOT NULL DEFAULT 0,
+  sales_count     INT UNSIGNED NOT NULL DEFAULT 0,
+  withdrawn_total DECIMAL(14,2) NOT NULL DEFAULT 0,
+  closing_number  VARCHAR(40) NULL,
+  updated_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (session_id),
+  KEY idx_pos_agent_cash_sessions_station (station_id, opened_at),
+  KEY idx_pos_agent_cash_sessions_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pos_agent_cash_movements (
+  movement_id VARCHAR(64) NOT NULL,
+  session_id  VARCHAR(64) NOT NULL,
+  type        VARCHAR(20) NOT NULL,
+  amount      DECIMAL(14,2) NOT NULL DEFAULT 0,
+  reason      VARCHAR(255) NULL,
+  created_at  DATETIME NOT NULL,
+  payload_json LONGTEXT NULL,
+  PRIMARY KEY (movement_id),
+  KEY idx_pos_agent_cash_movements_session (session_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pos_agent_fiscal_events (
+  event_id     VARCHAR(64) NOT NULL,
+  sale_id      VARCHAR(64) NULL,
+  level        VARCHAR(20) NOT NULL DEFAULT 'info',
+  state        VARCHAR(20) NULL,
+  message      VARCHAR(500) NOT NULL,
+  payload_json LONGTEXT NULL,
+  created_at   DATETIME NOT NULL,
+  PRIMARY KEY (event_id),
+  KEY idx_pos_agent_fiscal_events_sale (sale_id),
+  KEY idx_pos_agent_fiscal_events_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS pos_import_runs (
   id                INT UNSIGNED NOT NULL AUTO_INCREMENT,
   from_at           DATETIME NOT NULL,

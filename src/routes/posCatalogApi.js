@@ -4,6 +4,7 @@ const express = require('express');
 const crypto = require('node:crypto');
 const config = require('../config');
 const { buildSnapshot } = require('../lib/posCatalogSnapshot');
+const { processEvents } = require('../lib/posAgentEventIngest');
 
 const router = express.Router();
 
@@ -49,6 +50,14 @@ router.options('/agent/catalog', (req, res) => {
   res.status(204).end();
 });
 
+router.options('/agent/events/batch', (req, res) => {
+  if (!applyCors(req, res)) {
+    res.status(403).json({ code: 'ORIGIN_NOT_ALLOWED', message: 'Origin not allowed.', retryable: false });
+    return;
+  }
+  res.status(204).end();
+});
+
 router.get('/agent/catalog', async (req, res) => {
   try {
     if (!applyCors(req, res)) {
@@ -78,6 +87,50 @@ router.get('/agent/catalog', async (req, res) => {
     res.status(500).json({
       code: 'CATALOG_BUILD_FAILED',
       message: 'Could not build the POS catalog snapshot.',
+      retryable: true,
+    });
+  }
+});
+
+router.post('/agent/events/batch', async (req, res) => {
+  try {
+    if (!applyCors(req, res)) {
+      res.status(403).json({ code: 'ORIGIN_NOT_ALLOWED', message: 'Origin not allowed.', retryable: false });
+      return;
+    }
+
+    if (!authorized(req)) {
+      res.status(401).json({ code: 'AUTH_INVALID', message: 'Invalid or missing device token.', retryable: false });
+      return;
+    }
+
+    const stationId = String(req.body?.stationId || '').trim().slice(0, 60) || 'LOCAL';
+    const batchId = String(req.body?.batchId || '').trim().slice(0, 64) || null;
+    const events = Array.isArray(req.body?.events) ? req.body.events : [];
+    if (!events.length) {
+      res.status(400).json({
+        code: 'EVENTS_REQUIRED',
+        message: 'At least one event is required.',
+        retryable: false,
+      });
+      return;
+    }
+    if (events.length > 100) {
+      res.status(400).json({
+        code: 'BATCH_TOO_LARGE',
+        message: 'A batch can contain at most 100 events.',
+        retryable: false,
+      });
+      return;
+    }
+
+    const results = await processEvents(stationId, events);
+    res.json({ batchId, results });
+  } catch (error) {
+    console.error('[pos-agent] event batch failed:', error);
+    res.status(500).json({
+      code: 'EVENT_BATCH_FAILED',
+      message: 'Could not process the event batch.',
       retryable: true,
     });
   }

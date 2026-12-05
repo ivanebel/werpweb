@@ -34,6 +34,7 @@
     "test:taxes-report": "node tests/taxes-report-test.mjs",
     "test:pos-stock": "node tests/pos-stock-test.mjs",
     "test:pos-catalog": "node tests/pos-catalog-test.mjs",
+    "test:pos-agent-events": "node tests/pos-agent-events-test.mjs",
     "test:tasks": "node tests/tasks-test.mjs",
     "test:telegram-notifications": "node tests/telegram-notifications-test.mjs",
     "test:levies": "node tests/levies-test.mjs",
