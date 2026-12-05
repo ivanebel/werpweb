@@ -72,6 +72,13 @@ const config = {
       ? null
       : int(process.env.POS_SYNC_START_LEGACY_ID, 0),
   },
+  posApi: {
+    token: String(process.env.POS_API_TOKEN || '').trim(),
+    origins: String(process.env.POS_API_ORIGINS || 'http://127.0.0.1:8124,http://localhost:8124')
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean),
+  },
   telegram: {
     enabled: bool(process.env.TELEGRAM_ENABLED),
     token: String(process.env.TELEGRAM_BOT_TOKEN || '').trim(),

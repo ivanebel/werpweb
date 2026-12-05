@@ -34,6 +34,7 @@ const carrierRoutes = require('./routes/carriers');
 const bankAccountRoutes = require('./routes/bankAccounts');
 const manufacturingRoutes = require('./routes/manufacturing');
 const posRoutes = require('./routes/pos');
+const posCatalogApiRoutes = require('./routes/posCatalogApi');
 const financeRoutes = require('./routes/finance');
 const simulatorRoutes = require('./routes/simulator');
 const cashflowRoutes = require('./routes/cashflow');
@@ -93,6 +94,11 @@ async function createApp() {
   app.use(express.urlencoded({ extended: true, limit: '2mb' }));
   app.use(express.json({ limit: '1mb' }));
   app.use(methodOverride('_method'));
+
+  // Public, token-protected API for the local POS agent. It is mounted before
+  // the session and CSRF middleware because the agent does not use a browser
+  // login and must be able to refresh the catalog offline.
+  app.use('/api/pos/v1', posCatalogApiRoutes);
 
   const store = new MySQLStore(
     {
