@@ -17,6 +17,12 @@ const vatSituationOptions = [
   { value: 'EX', label: 'Responsable Exento (EX)' },
 ];
 
+const taxIdTypeOptions = [
+  { value: 'CUIT', label: 'CUIT' },
+  { value: 'CUIL', label: 'CUIL' },
+  { value: 'DNI', label: 'DNI' },
+];
+
 const fields = [
   { name: 'customer_no', label: 'Customer no.', type: 'text', section: 'Company', help: 'Leave blank to generate automatically.', maxLength: 30 },
   { name: 'status', label: 'Status', type: 'select', options: statusOptions, default: 'active', section: 'Company' },
@@ -31,6 +37,7 @@ const fields = [
   { name: 'state', label: 'State / region', type: 'text', section: 'Address' },
   { name: 'postal_code', label: 'Postal code', type: 'text', section: 'Address' },
   { name: 'country', label: 'Country', type: 'text', section: 'Address' },
+  { name: 'tax_id_type', label: 'Tax ID type', type: 'select', options: taxIdTypeOptions, default: 'CUIT', required: true, section: 'Financial', help: 'CUIT by default. Change it only for CUIL or DNI.' },
   { name: 'tax_id', label: 'Tax ID', type: 'text', section: 'Financial' },
   {
     name: 'vat_situation',
@@ -69,7 +76,8 @@ const router = makeResourceRouter({
   fields,
   columns: [
     { key: 'company_name', label: 'Customer', type: 'primary', sub: 'customer_no' },
-    { key: 'tax_id', label: 'CUIT' },
+    { key: 'tax_id_type', label: 'ID type' },
+    { key: 'tax_id', label: 'Tax ID' },
     { key: 'contact_name', label: 'Contact' },
     { key: 'email', label: 'Email' },
     { key: 'order_count', label: 'Orders', type: 'number', align: 'right' },
