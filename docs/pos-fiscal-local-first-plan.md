@@ -777,7 +777,17 @@ Datos a recopilar antes de construir:
 
 ---
 
-## 21. Nota final
+## 21. Anexo: análisis del POS legado
+
+El relevamiento técnico del POS actual en C# está documentado en:
+
+`docs/legacy-pos-csharp-analysis.md`
+
+Incluye la DLL fiscal, la configuración COM, el flujo de impresión, la persistencia en JSON, la sincronización con la base vieja, los hallazgos críticos y el mapeo de datos hacia el ERP nuevo.
+
+---
+
+## 22. Nota final
 
 El POS local-first no reemplaza al ERP: lo complementa. El ERP sigue siendo el cerebro administrativo y el lugar donde se consolidan los datos. El agente local es la caja registradora física, la impresora fiscal y la garantía de que se puede seguir vendiendo cuando la nube no está disponible.
 
