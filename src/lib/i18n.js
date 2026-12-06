@@ -2034,6 +2034,52 @@ const ES = {
   'This cash session was uploaded by the local POS agent. The ERP keeps it as a reporting record.':
     'Esta sesión de caja fue subida por el agente POS local. El ERP la conserva como registro informativo.',
   'Opened {date}': 'Abierta el {date}',
+
+  // ------------------------------------------------------- internal orders
+  'Internal orders': 'Pedidos internos',
+  'Internal order': 'Pedido interno',
+  'Replenishment orders sent by the shops to the plant. Print them for preparation and dispatch.':
+    'Pedidos de reposición que envían los locales a la planta. Imprimilos para preparar y despachar.',
+  'Print day': 'Imprimir día',
+  'Submitted': 'Enviado',
+  'Processing': 'En preparación',
+  'Printed': 'Impreso',
+  'Requested': 'Solicitado',
+  'Requested by': 'Solicitado por',
+  'No internal orders found': 'No se encontraron pedidos internos',
+  'Orders created from the POS will appear here.': 'Los pedidos creados desde el POS van a aparecer acá.',
+  'Order number, shop or requester…': 'Número de pedido, local o solicitante…',
+  'Supplies': 'Insumos',
+  'Product lines': 'Líneas de productos',
+  'Supply lines': 'Líneas de insumos',
+  'Total lines': 'Total de líneas',
+  'Products and supplies': 'Productos e insumos',
+  'Products requested': 'Productos pedidos',
+  'Brand, product, quantity and unit. The sent quantity is written by hand on the printed sheet.':
+    'Marca, producto, cantidad y unidad. La cantidad enviada se completa a mano en la hoja impresa.',
+  'Pack of {count}': 'Pack de {count}',
+  'No products in this order.': 'No hay productos en este pedido.',
+  'Supplies requested': 'Insumos pedidos',
+  'Non-product items such as bags, tape or fiscal paper rolls.':
+    'Insumos que no son productos, como bolsas, cinta o rollos para la impresora fiscal.',
+  'Supply': 'Insumo',
+  'No supplies in this order.': 'No hay insumos en este pedido.',
+  'Preparation status': 'Estado de preparación',
+  'Start preparing': 'Comenzar preparación',
+  'Mark printed': 'Marcar impreso',
+  'Internal order status updated.': 'Estado del pedido interno actualizado.',
+  '1 order': '1 pedido',
+  'Internal order not found': 'Pedido interno no encontrado',
+  'Stores can edit this order until the cutoff time on the following morning. The printed sent column is completed by hand at the plant.':
+    'Los locales pueden editar este pedido hasta la hora de corte de la mañana siguiente. La columna de enviado se completa a mano en la planta.',
+  '{count} orders': '{count} pedidos',
+  'Dispatched by': 'Despachado por',
+  'No internal orders found for the selected filters.':
+    'No se encontraron pedidos internos con los filtros seleccionados.',
+  'Store staff': 'Personal del local',
+  'Requested {date}': 'Solicitado el {date}',
+  'Waiting for preparation': 'Esperando preparación',
+  'Already printed': 'Ya impresos',
   'Sales performance': 'Rendimiento de ventas',
   'Track completed shop sales and compare how each point of sale is performing.':
     'Seguí las ventas completadas de los locales y compará el rendimiento de cada punto de venta.',

@@ -1,0 +1,171 @@
+<%- include('/layouts/head') %>
+<%- include('/layouts/sidebar') %>
+<div class="flex min-h-screen flex-col lg:pl-[290px]">
+  <%- include('/layouts/header') %>
+  <main class="flex-1 p-4 md:p-6">
+    <div class="mx-auto max-w-[1600px]">
+      <%
+        const rangeLabel = `${h.formatDate(range.from)} – ${h.formatDate(range.to)}`;
+        const statusTone = (status) => {
+          if (status === 'submitted') return 'bg-warning-50 text-warning-700 dark:bg-warning-500/15 dark:text-warning-400';
+          if (status === 'processing') return 'bg-blue-light-50 text-blue-light-700 dark:bg-blue-light-500/15 dark:text-blue-light-300';
+          if (status === 'printed') return 'bg-success-50 text-success-700 dark:bg-success-500/15 dark:text-success-400';
+          return 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300';
+        };
+        const statusLabel = (status) => t(status.charAt(0).toUpperCase() + status.slice(1));
+        const printQuery = new URLSearchParams({
+          from: range.from,
+          to: range.to,
+          ...(posId ? { pos: String(posId) } : {}),
+          ...(status ? { status } : {}),
+        }).toString();
+      %>
+
+      <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <h1 class="page-title"><%= t('Internal orders') %></h1>
+          <p class="page-subtitle"><%= t('Replenishment orders sent by the shops to the plant. Print them for preparation and dispatch.') %></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <a href="/pos/internal-orders/print?<%= printQuery %>" target="_blank" class="btn btn-secondary btn-sm">
+            <%- include('/partials/icon', { name: 'printer', className: 'h-4 w-4' }) %>
+            <%= t('Print day') %>
+          </a>
+          <a href="/pos" class="btn btn-secondary btn-sm">
+            <%- include('/partials/icon', { name: 'chart', className: 'h-4 w-4' }) %>
+            <%= t('POS dashboard') %>
+          </a>
+        </div>
+      </div>
+
+      <form method="GET" action="/pos/internal-orders" class="card mb-5 p-4 md:p-5">
+        <div class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-12">
+          <div class="xl:col-span-2">
+            <label for="from" class="form-label"><%= t('From') %></label>
+            <input id="from" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}" placeholder="dd/mm/yyyy" maxlength="10" name="from" value="<%= h.dateInput(range.from) %>" class="form-input">
+          </div>
+          <div class="xl:col-span-2">
+            <label for="to" class="form-label"><%= t('To') %></label>
+            <input id="to" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}" placeholder="dd/mm/yyyy" maxlength="10" name="to" value="<%= h.dateInput(range.to) %>" class="form-input">
+          </div>
+          <div class="xl:col-span-3">
+            <label for="pos" class="form-label"><%= t('Point of sale') %></label>
+            <select id="pos" name="pos" class="form-select">
+              <option value=""><%= t('All points of sale') %></option>
+              <% locations.forEach(location => { %>
+                <option value="<%= location.id %>" <%= Number(posId) === Number(location.id) ? 'selected' : '' %>><%= location.code %> · <%= location.name %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div class="xl:col-span-2">
+            <label for="status" class="form-label"><%= t('Status') %></label>
+            <select id="status" name="status" class="form-select">
+              <option value=""><%= t('All statuses') %></option>
+              <% statuses.forEach(value => { %>
+                <option value="<%= value %>" <%= status === value ? 'selected' : '' %>><%= statusLabel(value) %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div class="xl:col-span-3">
+            <label for="q" class="form-label"><%= t('Search') %></label>
+            <input id="q" type="search" name="q" value="<%= search %>" class="form-input" placeholder="<%= t('Order number, shop or requester…') %>">
+          </div>
+          <div class="flex flex-wrap items-center gap-2 sm:col-span-2 xl:col-span-12">
+            <button type="submit" class="btn btn-primary">
+              <%- include('/partials/icon', { name: 'filter', className: 'h-4 w-4' }) %>
+              <%= t('Apply') %>
+            </button>
+            <a href="/pos/internal-orders" class="btn btn-secondary"><%= t('Reset') %></a>
+            <span class="basis-full text-xs text-gray-400 xl:basis-auto"><%= rangeLabel %></span>
+          </div>
+        </div>
+      </form>
+
+      <div class="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div class="card p-5">
+          <p class="stat-label"><%= t('Orders') %></p>
+          <p class="mt-1 stat-value"><%= h.formatNumber(stats.orders, 0) %></p>
+          <p class="mt-1 text-xs text-gray-400"><%= t('In the selected period') %></p>
+        </div>
+        <div class="card p-5">
+          <p class="stat-label"><%= t('Submitted') %></p>
+          <p class="mt-1 stat-value"><%= h.formatNumber(stats.submitted, 0) %></p>
+          <p class="mt-1 text-xs text-gray-400"><%= t('Waiting for preparation') %></p>
+        </div>
+        <div class="card p-5">
+          <p class="stat-label"><%= t('Printed') %></p>
+          <p class="mt-1 stat-value"><%= h.formatNumber(stats.printed, 0) %></p>
+          <p class="mt-1 text-xs text-gray-400"><%= t('Already printed') %></p>
+        </div>
+        <div class="card p-5">
+          <p class="stat-label"><%= t('Lines') %></p>
+          <p class="mt-1 stat-value"><%= h.formatNumber(stats.lines, 0) %></p>
+          <p class="mt-1 text-xs text-gray-400"><%= t('Products and supplies requested') %></p>
+        </div>
+      </div>
+
+      <div class="card overflow-hidden">
+        <div class="table-wrap">
+          <table class="table-base min-w-[900px]">
+            <thead>
+              <tr>
+                <th class="table-th"><%= t('Order') %></th>
+                <th class="table-th hidden xl:table-cell"><%= t('Point of sale') %></th>
+                <th class="table-th"><%= t('Requested') %></th>
+                <th class="table-th hidden 2xl:table-cell"><%= t('Requested by') %></th>
+                <th class="table-th hidden text-right xl:table-cell"><%= t('Lines') %></th>
+                <th class="table-th"><%= t('Status') %></th>
+                <th class="table-th hidden xl:table-cell"><%= t('Printed') %></th>
+                <th class="table-th text-right"><%= t('Actions') %></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% rows.forEach(order => { %>
+                <tr class="table-row">
+                  <td class="table-td whitespace-nowrap">
+                    <a href="/pos/internal-orders/<%= order.id %>" class="link font-medium"><%= order.order_no || `#${order.id}` %></a>
+                    <p class="mt-0.5 max-w-[220px] truncate text-xs text-gray-400 xl:hidden"><%= order.pos_code %> · <%= order.pos_name %></p>
+                  </td>
+                  <td class="table-td hidden xl:table-cell">
+                    <p class="font-medium text-gray-800 dark:text-gray-200"><%= order.pos_name %></p>
+                    <p class="mt-0.5 text-xs text-gray-400"><%= order.pos_code %></p>
+                  </td>
+                  <td class="table-td whitespace-nowrap text-gray-500 dark:text-gray-400"><%= h.formatDateTime(order.requested_at) %></td>
+                  <td class="table-td hidden text-gray-500 dark:text-gray-400 2xl:table-cell"><%= order.requested_by || '—' %></td>
+                  <td class="table-td hidden text-right xl:table-cell"><%= h.formatNumber(order.line_count, 0) %></td>
+                  <td class="table-td whitespace-nowrap">
+                    <span class="rounded-full px-2.5 py-1 text-xs font-medium <%= statusTone(order.status) %>"><%= statusLabel(order.status) %></span>
+                  </td>
+                  <td class="table-td hidden whitespace-nowrap text-gray-500 dark:text-gray-400 xl:table-cell"><%= order.printed_at ? h.formatDateTime(order.printed_at) : '—' %></td>
+                  <td class="table-td whitespace-nowrap">
+                    <div class="flex items-center justify-end gap-1">
+                      <a href="/pos/internal-orders/<%= order.id %>" class="btn-icon" title="<%= t('View') %>">
+                        <%- include('/partials/icon', { name: 'eye', className: 'h-4 w-4' }) %>
+                      </a>
+                      <a href="/pos/internal-orders/print?ids=<%= order.id %>" target="_blank" class="btn-icon" title="<%= t('Print') %>">
+                        <%- include('/partials/icon', { name: 'printer', className: 'h-4 w-4' }) %>
+                      </a>
+                    </div>
+                  </td>
+                </tr>
+              <% }) %>
+              <% if (!rows.length) { %>
+                <tr>
+                  <td colspan="8" class="px-5 py-16 text-center">
+                    <span class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-gray-400 dark:bg-gray-800">
+                      <%- include('/partials/icon', { name: 'clipboard-list', className: 'h-6 w-6' }) %>
+                    </span>
+                    <p class="text-sm font-medium text-gray-600 dark:text-gray-300"><%= t('No internal orders found') %></p>
+                    <p class="mt-1 text-sm text-gray-400"><%= t('Orders created from the POS will appear here.') %></p>
+                  </td>
+                </tr>
+              <% } %>
+            </tbody>
+          </table>
+        </div>
+        <%- include('/partials/pagination', { basePath: '/pos/internal-orders', pagination }) %>
+      </div>
+    </div>
+  </main>
+  <%- include('/layouts/footer') %>
+</div>

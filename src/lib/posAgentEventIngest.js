@@ -7,6 +7,7 @@ const {
   consolidateSale,
   consolidateCashSession,
   consolidateCashMovement,
+  ensureReportLocation,
 } = require('./posAgentConsolidation');
 
 function asNumber(value, fallback = 0) {
@@ -116,6 +117,9 @@ async function projectEvent(conn, stationId, eventType, aggregateId, payload) {
     case 'customer.created':
     case 'customer.updated':
       await projectCustomer(conn, aggregateId, payload);
+      break;
+    case 'internal_order.saved':
+      await projectInternalOrder(conn, stationId, payload);
       break;
     default:
       // Unknown events are stored for forward compatibility, without a projection.
@@ -387,6 +391,144 @@ function normalizeVatSituation(value) {
   if (raw.includes('MONOTRIB')) return 'RM';
   if (raw.includes('EXENTO')) return 'EX';
   return 'CF';
+}
+
+async function projectInternalOrder(conn, stationId, payload) {
+  const order = payload.order || payload;
+  const agentOrderId = asText(order.orderId || order.id || payload.aggregateId, 64);
+  if (!agentOrderId) return;
+
+  const posId = await ensureReportLocation(conn, stationId, order.locationCode);
+  const incomingStatus = normalizeInternalOrderStatus(order.status);
+  const requestedAt = asLocalDateTime(order.requestedAt || order.createdAt);
+  const requestedBy = asText(order.requestedBy, 120) || null;
+  const notes = asText(order.notes, 5000) || null;
+  const items = Array.isArray(order.items) ? order.items.slice(0, 200) : [];
+  const status = incomingStatus;
+
+  const [existing] = await conn.query(
+    'SELECT id, status FROM internal_orders WHERE agent_order_id = ? LIMIT 1',
+    [agentOrderId],
+  );
+
+  let orderId;
+  if (existing.length) {
+    orderId = Number(existing[0].id);
+    const currentStatus = asText(existing[0].status, 20);
+    const nextStatus = ['processing', 'printed'].includes(currentStatus)
+      ? currentStatus
+      : status;
+    await conn.query(
+      `UPDATE internal_orders
+          SET pos_id = ?, station_id = ?, status = ?, requested_at = ?,
+              requested_by = ?, notes = ?, line_count = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?`,
+      [
+        posId,
+        asText(stationId, 60) || 'LOCAL',
+        nextStatus,
+        requestedAt,
+        requestedBy,
+        notes,
+        items.length,
+        orderId,
+      ],
+    );
+  } else {
+    const orderNo = await nextNumber({
+      prefix: 'PI',
+      table: 'internal_orders',
+      column: 'order_no',
+      year: true,
+      pad: 4,
+      conn,
+    });
+    const [insert] = await conn.query(
+      `INSERT INTO internal_orders
+         (order_no, agent_order_id, pos_id, station_id, status, requested_at,
+          requested_by, notes, line_count)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        orderNo,
+        agentOrderId,
+        posId,
+        asText(stationId, 60) || 'LOCAL',
+        status,
+        requestedAt,
+        requestedBy,
+        notes,
+        items.length,
+      ],
+    );
+    orderId = Number(insert.insertId);
+  }
+
+  const productIds = [...new Set(
+    items
+      .filter((item) => asText(item.kind, 20) !== 'supply')
+      .map((item) => asIntOrNull(item.productId))
+      .filter((value) => value !== null),
+  )];
+  const validProducts = new Set();
+  if (productIds.length) {
+    const [products] = await conn.query(
+      `SELECT id FROM products WHERE id IN (${productIds.map(() => '?').join(',')})`,
+      productIds,
+    );
+    products.forEach((product) => validProducts.add(Number(product.id)));
+  }
+
+  const supplyIds = [...new Set(
+    items
+      .filter((item) => asText(item.kind, 20) === 'supply')
+      .map((item) => asIntOrNull(item.supplyId))
+      .filter((value) => value !== null),
+  )];
+  const validSupplies = new Set();
+  if (supplyIds.length) {
+    const [supplies] = await conn.query(
+      `SELECT id FROM internal_supplies WHERE id IN (${supplyIds.map(() => '?').join(',')})`,
+      supplyIds,
+    );
+    supplies.forEach((supply) => validSupplies.add(Number(supply.id)));
+  }
+
+  await conn.query('DELETE FROM internal_order_items WHERE order_id = ?', [orderId]);
+  let lineNo = 0;
+  for (const item of items) {
+    lineNo += 1;
+    const kind = asText(item.kind, 20) === 'supply' ? 'supply' : 'product';
+    const productId = asIntOrNull(item.productId);
+    const supplyId = asIntOrNull(item.supplyId);
+    await conn.query(
+      `INSERT INTO internal_order_items
+         (order_id, line_no, kind, product_id, supply_id, sku, brand, name,
+          unit, quantity, pack_size, sent_quantity, notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        orderId,
+        lineNo,
+        kind,
+        kind === 'product' && productId !== null && validProducts.has(productId) ? productId : null,
+        kind === 'supply' && supplyId !== null && validSupplies.has(supplyId) ? supplyId : null,
+        asText(item.sku, 50) || null,
+        asText(item.brand, 120) || null,
+        asText(item.name, 180) || 'Producto',
+        asText(item.unit, 20) || 'un',
+        asNumber(item.quantity),
+        asIntOrNull(item.packSize),
+        item.sentQuantity === null || item.sentQuantity === undefined
+          ? null
+          : asNumber(item.sentQuantity),
+        asText(item.notes, 255) || null,
+      ],
+    );
+  }
+}
+
+function normalizeInternalOrderStatus(value) {
+  const raw = asText(value, 20).toLowerCase();
+  return ['submitted', 'processing', 'printed', 'cancelled'].includes(raw) ? raw : 'submitted';
 }
 
 async function projectCashSession(conn, eventType, aggregateId, payload) {

@@ -800,6 +800,13 @@ async function upgradeSchema(conn, dbName) {
   await makeNullable(conn, dbName, 'pos_sale_items', 'product_id', 'INT UNSIGNED NULL');
   await addIndex(conn, dbName, 'pos_sale_items', 'uq_pos_sale_items_legacy', 'UNIQUE KEY `uq_pos_sale_items_legacy` (`legacy_id`)');
   await addIndex(conn, dbName, 'pos_sale_items', 'idx_pos_sale_items_legacy_product', 'KEY `idx_pos_sale_items_legacy_product` (`legacy_product_id`)');
+  await conn.query(
+    `INSERT IGNORE INTO internal_supplies (code, name, unit, sort_order)
+     VALUES
+       ('BOLSA', 'Bolsas', 'un', 10),
+       ('CINTA', 'Cinta adhesiva', 'un', 20),
+       ('ROLLO_FISCAL', 'Rollo de papel para impresora fiscal', 'un', 30)`,
+  );
 
   // Production component quantities keep four decimals through BOM definition,
   // production requirements, floor consumption and stock.

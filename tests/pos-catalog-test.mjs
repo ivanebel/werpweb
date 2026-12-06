@@ -16,7 +16,7 @@ try {
   const snapshot = await buildSnapshot();
 
   assert.equal(snapshot.source, 'erp');
-  assert.match(snapshot.catalogVersion, /^real-\d{14}$/);
+  assert.match(snapshot.catalogVersion, /^real-\d{14}-s\d+$/);
   assert.ok(snapshot.products.length > 0, 'expected sellable products');
   assert.ok(
     snapshot.products.every((product) => (
@@ -25,8 +25,16 @@ try {
       && product.unit
       && Number.isFinite(product.price)
       && typeof product.weighted === 'boolean'
+      && typeof product.inStock === 'boolean'
+      && Number(product.unitsPerPack) >= 1
     )),
     'every product must have the normalized fields',
+  );
+
+  assert.ok(Array.isArray(snapshot.supplies) && snapshot.supplies.length >= 3, 'expected internal supplies');
+  assert.ok(
+    snapshot.supplies.every((supply) => supply.id && supply.name && supply.unit),
+    'every supply must have the normalized fields',
   );
 
   const defaultCustomer = snapshot.customers.find((customer) => customer.isDefault);

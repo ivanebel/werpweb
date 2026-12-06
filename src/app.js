@@ -34,6 +34,7 @@ const carrierRoutes = require('./routes/carriers');
 const bankAccountRoutes = require('./routes/bankAccounts');
 const manufacturingRoutes = require('./routes/manufacturing');
 const posRoutes = require('./routes/pos');
+const internalOrderRoutes = require('./routes/internalOrders');
 const posCatalogApiRoutes = require('./routes/posCatalogApi');
 const financeRoutes = require('./routes/finance');
 const simulatorRoutes = require('./routes/simulator');
@@ -172,6 +173,7 @@ async function createApp() {
   app.use('/carriers', requireRole('admin', 'manager'), carrierRoutes);
   app.use('/bank-accounts', requireRole('admin', 'manager'), bankAccountRoutes);
   app.use('/manufacturing', manufacturingRoutes);
+  app.use('/pos/internal-orders', internalOrderRoutes);
   app.use('/pos', posRoutes);
   app.use('/finance/simulator', requireRole('admin', 'manager'), simulatorRoutes);
   app.use('/finance/cash', requireRole('admin', 'manager'), cashflowRoutes);

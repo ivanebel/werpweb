@@ -2042,6 +2042,74 @@ CREATE TABLE IF NOT EXISTS pos_cash_movements (
     REFERENCES pos_cash_sessions (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Store-to-plant replenishment orders. Stores create them from the POS UI and
+-- the office prints them for preparation and dispatch.
+CREATE TABLE IF NOT EXISTS internal_supplies (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  code       VARCHAR(40) NOT NULL,
+  name       VARCHAR(180) NOT NULL,
+  unit       VARCHAR(20) NOT NULL DEFAULT 'un',
+  sort_order INT NOT NULL DEFAULT 0,
+  active     TINYINT(1) NOT NULL DEFAULT 1,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_internal_supplies_code (code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS internal_orders (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  order_no      VARCHAR(40) NULL,
+  agent_order_id VARCHAR(64) NULL,
+  pos_id        INT UNSIGNED NOT NULL,
+  station_id    VARCHAR(60) NULL,
+  status        ENUM('submitted','processing','printed','cancelled') NOT NULL DEFAULT 'submitted',
+  requested_at  DATETIME NOT NULL,
+  requested_by  VARCHAR(120) NULL,
+  notes         TEXT NULL,
+  line_count    INT UNSIGNED NOT NULL DEFAULT 0,
+  printed_at    DATETIME NULL,
+  printed_by    INT UNSIGNED NULL,
+  created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_internal_orders_no (order_no),
+  UNIQUE KEY uq_internal_orders_agent (agent_order_id),
+  KEY idx_internal_orders_pos_date (pos_id, requested_at),
+  KEY idx_internal_orders_status (status, requested_at),
+  CONSTRAINT fk_internal_orders_location FOREIGN KEY (pos_id)
+    REFERENCES pos_locations (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_internal_orders_printed_by FOREIGN KEY (printed_by)
+    REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS internal_order_items (
+  id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  order_id      INT UNSIGNED NOT NULL,
+  line_no       INT UNSIGNED NOT NULL DEFAULT 0,
+  kind          ENUM('product','supply') NOT NULL DEFAULT 'product',
+  product_id    INT UNSIGNED NULL,
+  supply_id     INT UNSIGNED NULL,
+  sku           VARCHAR(50) NULL,
+  brand         VARCHAR(120) NULL,
+  name          VARCHAR(180) NOT NULL,
+  unit          VARCHAR(20) NOT NULL DEFAULT 'un',
+  quantity      DECIMAL(14,3) NOT NULL DEFAULT 0,
+  pack_size     INT UNSIGNED NULL,
+  sent_quantity DECIMAL(14,3) NULL,
+  notes         VARCHAR(255) NULL,
+  PRIMARY KEY (id),
+  KEY idx_internal_order_items_order (order_id, line_no),
+  KEY idx_internal_order_items_product (product_id),
+  KEY idx_internal_order_items_supply (supply_id),
+  CONSTRAINT fk_internal_order_items_order FOREIGN KEY (order_id)
+    REFERENCES internal_orders (id) ON DELETE CASCADE,
+  CONSTRAINT fk_internal_order_items_product FOREIGN KEY (product_id)
+    REFERENCES products (id) ON DELETE SET NULL,
+  CONSTRAINT fk_internal_order_items_supply FOREIGN KEY (supply_id)
+    REFERENCES internal_supplies (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ---------------------------------------------------------------------------
 -- Local POS agent ingestion (offline-first sales, cash and fiscal events)
 -- ---------------------------------------------------------------------------

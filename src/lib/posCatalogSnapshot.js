@@ -2,6 +2,10 @@
 
 const { query } = require('../db');
 
+// Bump this when the snapshot shape changes so agents invalidate their ETag
+// and download the new fields.
+const SNAPSHOT_SCHEMA_VERSION = 2;
+
 const DOCUMENT_TYPES = [
   { value: 'Ticket CF', label: 'Ticket CF', letter: 'B', requiresFiscalCustomer: false },
   { value: 'Ticket Factura A', label: 'Ticket Factura A', letter: 'A', requiresFiscalCustomer: true },
@@ -154,6 +158,7 @@ async function buildSnapshot({ locationCode } = {}) {
     products,
     favoriteRows,
     customers,
+    supplies,
     sales,
     catalogVersion,
   ] = await Promise.all([
@@ -174,7 +179,8 @@ async function buildSnapshot({ locationCode } = {}) {
     query(
       `SELECT p.id, p.sku, p.ean13, p.plu, p.name,
               b.name AS brand, c.name AS category,
-              p.sale_price, p.sale_vat_rate, p.sold_by_weight, p.unit
+              p.sale_price, p.sale_vat_rate, p.sold_by_weight, p.unit,
+              p.stock_qty, p.units_per_pack
          FROM products p
          LEFT JOIN brands b ON b.id = p.brand_id
          LEFT JOIN product_categories c ON c.id = p.category_id
@@ -196,6 +202,12 @@ async function buildSnapshot({ locationCode } = {}) {
          FROM customers
         WHERE status = 'active'
         ORDER BY id ASC`,
+    ),
+    query(
+      `SELECT id, code, name, unit, sort_order
+         FROM internal_supplies
+        WHERE active = 1
+        ORDER BY sort_order ASC, name ASC`,
     ),
     query(recentSalesSql, location.id ? [location.id] : []),
     loadCatalogVersion(),
@@ -236,6 +248,8 @@ async function buildSnapshot({ locationCode } = {}) {
     taxRate: Number(product.sale_vat_rate || 0),
     unit: displayUnit(product.unit, Number(product.sold_by_weight) === 1),
     weighted: Number(product.sold_by_weight) === 1,
+    inStock: Number(product.stock_qty || 0) > 0,
+    unitsPerPack: Math.max(1, Number(product.units_per_pack || 1)),
   }));
 
   const normalizedCustomers = customers.map((customer) => {
@@ -308,7 +322,7 @@ async function buildSnapshot({ locationCode } = {}) {
     };
   });
 
-  const versionBase = `real-${catalogVersion || new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '')}`;
+  const versionBase = `real-${catalogVersion || new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '')}-s${SNAPSHOT_SCHEMA_VERSION}`;
   const resolvedVersion = requested ? `${versionBase}-${location.code}` : versionBase;
 
   return {
@@ -332,6 +346,12 @@ async function buildSnapshot({ locationCode } = {}) {
     favorites: favoriteIds,
     products: normalizedProducts,
     customers: normalizedCustomers,
+    supplies: supplies.map((supply) => ({
+      id: String(supply.id),
+      code: String(supply.code || ''),
+      name: String(supply.name || ''),
+      unit: String(supply.unit || 'un'),
+    })),
     recentSales,
     documentTypes: DOCUMENT_TYPES,
     paymentMethods: PAYMENT_METHODS,

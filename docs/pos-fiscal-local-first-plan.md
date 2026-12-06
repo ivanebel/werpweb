@@ -341,6 +341,8 @@ El agente descarga un snapshot completo o un delta. Cada venta guarda la versió
 
 Cuando el agente tiene configurado `Agent:LocationCode`, pide el catálogo con ese código. El snapshot usa el local correspondiente (`POS-01`, `POS-02`, `POS-03`), filtra sus últimas ventas y devuelve una versión/ETag por local. Las ventas y cierres de caja llevan el mismo `locationCode`, por lo que el ERP los consolida en el local existente en lugar de crear uno nuevo.
 
+El snapshot también incluye `inStock` (booleano) y `unitsPerPack` por producto, más la lista de insumos. La UI de pedidos internos usa `inStock` para mostrar por defecto solo productos con stock, sin exponer la cantidad disponible; el usuario puede activar “Mostrar todos” para incluir los que no tienen stock.
+
 ---
 
 ## 9. Modelo de datos propuesto
@@ -373,6 +375,9 @@ Cuando el agente tiene configurado `Agent:LocationCode`, pide el catálogo con e
 - `pos_sale_items`
 - `pos_cash_sessions` (sesiones de caja consolidadas)
 - `pos_cash_movements` (retiros y cierres X/Z consolidados)
+- `internal_orders` (pedidos internos de los locales a la planta)
+- `internal_order_items`
+- `internal_supplies` (insumos no cargados como productos)
 - `customers.agent_customer_id` (vínculo con el cliente local)
 
 ### 9.3 Campos importantes
@@ -392,6 +397,7 @@ Cuando el agente tiene configurado `Agent:LocationCode`, pide el catálogo con e
 - `agent_cash_session_id` en `pos_sales` para vincular cada venta a su sesión de caja.
 - `agent_session_id` / `agent_movement_id` en las tablas consolidadas de caja.
 - `location_code` en ventas y caja para mapear al `pos_locations` existente (`POS-01`, `POS-02`, `POS-03`).
+- `agent_order_id` en `internal_orders`, con `order_no` (`PI-AAAA-0001`) asignado por el ERP.
 - `raw_response`.
 
 ---
@@ -409,7 +415,7 @@ A alto nivel:
 - Estado de la cola.
 - Errores y logs.
 
-Los eventos implementados son `sale.created`, `sale.fiscal_updated`, `fiscal.event`, `cash.session.opened`, `cash.session.closed`, `cash.withdrawal`, `cash.x_report`, `cash.z_report` y `customer.created`. Se envían a `POST /api/pos/v1/agent/events/batch` y el ERP los proyecta de forma idempotente por `eventId`.
+Los eventos implementados son `sale.created`, `sale.fiscal_updated`, `fiscal.event`, `cash.session.opened`, `cash.session.closed`, `cash.withdrawal`, `cash.x_report`, `cash.z_report`, `customer.created` e `internal_order.saved`. Se envían a `POST /api/pos/v1/agent/events/batch` y el ERP los proyecta de forma idempotente por `eventId`.
 
 ### ERP → Agente
 

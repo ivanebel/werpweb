@@ -540,5 +540,6 @@ module.exports = {
   consolidateCashSession,
   consolidateCashMovement,
   refreshCashSessionTotals,
+  ensureReportLocation,
   consolidateAll,
 };
