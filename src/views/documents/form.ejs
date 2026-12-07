@@ -293,7 +293,7 @@
                 <h2 class="card-title">Line items</h2>
                 <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= netLineEntry ? t('Unit prices are gross, without VAT. VAT and the line total are calculated automatically.') : t('Add products, quantities and prices. Unit prices are tax-inclusive; VAT is extracted for the totals.') %></p>
               </div>
-              <button type="button" id="add-line" class="btn btn-secondary btn-sm">
+              <button type="button" id="add-line" data-add-line class="btn btn-secondary btn-sm">
                 <%- include('/partials/icon', { name: 'plus', className: 'h-4 w-4' }) %> Add line
               </button>
             </div>
@@ -404,6 +404,11 @@
                   <% }) %>
                 </tbody>
               </table>
+            </div>
+            <div class="border-t border-gray-100 p-3 dark:border-gray-800">
+              <button type="button" data-add-line class="btn btn-secondary w-full">
+                <%- include('/partials/icon', { name: 'plus', className: 'h-4 w-4' }) %> Add line
+              </button>
             </div>
             <template id="line-template">
               <tr data-line class="align-top">

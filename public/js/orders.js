@@ -611,13 +611,17 @@
     return row;
   }
 
-  const addBtn = document.getElementById('add-line');
-  if (addBtn) {
-    addBtn.addEventListener('click', () => {
+  const addButtons = document.querySelectorAll('[data-add-line]');
+  addButtons.forEach((button) => {
+    button.addEventListener('click', () => {
       const row = addDocumentLine();
-      row.querySelector('[data-product-search]')?.focus();
+      const search = row.querySelector('[data-product-search]');
+      if (search) search.focus({ preventScroll: true });
+      row.scrollIntoView({ block: 'nearest' });
+      const bottomButton = [...document.querySelectorAll('[data-add-line]')].at(-1);
+      if (bottomButton) bottomButton.scrollIntoView({ block: 'nearest' });
     });
-  }
+  });
 
   const importPackingButton = document.getElementById('load-packing-slip-items');
   const packingImportStatus = document.getElementById('packing-slip-import-status');
