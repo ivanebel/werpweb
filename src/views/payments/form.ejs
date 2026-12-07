@@ -139,7 +139,7 @@
                           <td class="table-td text-right font-medium text-warning-600 dark:text-warning-400"><%= money(invoice.balance) %></td>
                           <td class="table-td text-right">
                             <input type="number" step="0.01" min="0" max="<%= invoice.balance %>"
-                                   name="invoice_amount[<%= invoice.id %>]"
+                                   name="invoice_amount_<%= invoice.id %>"
                                    value="<%= isSelected ? selectedAmount : '' %>"
                                    class="form-input w-32 text-right"
                                    data-invoice-amount

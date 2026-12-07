@@ -16,6 +16,7 @@
     "pos:snapshot": "node scripts/export-pos-snapshot.js",
     "pos:consolidate": "node scripts/consolidate-pos-agent.js",
     "test:checks": "node tests/checks-test.mjs",
+    "test:payment-allocations": "node tests/payment-allocation-unit-test.mjs",
     "test:employee-report": "node tests/employee-report-test.mjs",
     "test:products": "node tests/products-test.mjs",
     "test:finance": "node tests/finance-test.mjs",

@@ -317,7 +317,7 @@ try {
       'method_date[]': [today],
       'method_notes[]': ['Customer check integration test'],
       invoice_id: String(invoiceId),
-      [`invoice_amount[${invoiceId}]`]: '600',
+      [`invoice_amount_${invoiceId}`]: '600',
     });
     const location = create.headers.get('location') || '';
     const paymentId = Number((location.match(/(\d+)$/) || [])[1]);
@@ -370,7 +370,7 @@ try {
       'method_date[]': [today],
       'method_notes[]': ['Supplier check integration test'],
       invoice_id: String(invoiceId),
-      [`invoice_amount[${invoiceId}]`]: '450',
+      [`invoice_amount_${invoiceId}`]: '450',
     });
     const location = create.headers.get('location') || '';
     const paymentId = Number((location.match(/(\d+)$/) || [])[1]);
@@ -434,7 +434,7 @@ try {
       'method_notes[]': ['Endorsement integration test'],
       'method_check_id[]': [String(linkCheckId)],
       invoice_id: String(invoiceId),
-      [`invoice_amount[${invoiceId}]`]: '700',
+      [`invoice_amount_${invoiceId}`]: '700',
     });
     const location = create.headers.get('location') || '';
     const paymentId = Number((location.match(/(\d+)$/) || [])[1]);

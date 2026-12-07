@@ -314,11 +314,22 @@ function validateAdjustments(rows, cfg, t) {
 
 function parseAllocations(body, openInvoices, t) {
   const ids = asArray(body.invoice_id);
-  const amountInput = body.invoice_amount;
+  const legacyAmountInput = body.invoice_amount;
   const openById = new Map(openInvoices.map((invoice) => [String(invoice.id), invoice]));
   const allocations = [];
   const seen = new Map();
   const errors = [];
+
+  // Express parses numeric bracket keys such as invoice_amount[97] as an
+  // array when they fit within qs' arrayLimit. That loses the invoice id and
+  // can pair amounts with the wrong invoice. The form now uses flat
+  // invoice_amount_<id> names; the legacy branches below keep older pages
+  // working and recover the id order by sorting the numeric keys.
+  const legacyIds = [...new Set(
+    ids
+      .map((value) => Number.parseInt(value, 10))
+      .filter((value) => Number.isInteger(value) && value > 0),
+  )].sort((a, b) => a - b);
 
   ids.forEach((rawId, index) => {
     const id = Number.parseInt(rawId, 10);
@@ -330,11 +341,15 @@ function parseAllocations(body, openInvoices, t) {
     }
 
     let rawAmount = '';
-    if (amountInput && typeof amountInput === 'object') {
-      if (Object.prototype.hasOwnProperty.call(amountInput, String(id))) {
-        rawAmount = amountInput[String(id)];
-      } else if (Array.isArray(amountInput)) {
-        rawAmount = amountInput[index];
+    const flatKey = `invoice_amount_${id}`;
+    if (Object.prototype.hasOwnProperty.call(body, flatKey)) {
+      rawAmount = body[flatKey];
+    } else if (legacyAmountInput && typeof legacyAmountInput === 'object') {
+      if (Object.prototype.hasOwnProperty.call(legacyAmountInput, String(id))) {
+        rawAmount = legacyAmountInput[String(id)];
+      } else if (Array.isArray(legacyAmountInput)) {
+        const position = legacyIds.indexOf(id);
+        if (position >= 0) rawAmount = legacyAmountInput[position];
       }
     }
     const amountWasBlank = rawAmount === undefined || rawAmount === null || String(rawAmount).trim() === '';
@@ -911,3 +926,4 @@ module.exports.METHOD_LABELS = METHOD_LABELS;
 module.exports.ADJUSTMENT_LABELS = ADJUSTMENT_LABELS;
 module.exports.localizeType = localizeType;
 module.exports.loadPaymentDetail = loadPaymentDetail;
+module.exports.parseAllocations = parseAllocations;
