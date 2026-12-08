@@ -23,7 +23,8 @@
       </div>
 
       <!-- KPI cards -->
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 <%= showFinancials ? 'xl:grid-cols-4' : 'xl:grid-cols-3' %>">
+        <% if (showFinancials) { %>
         <div class="card p-5 md:p-6">
           <div class="flex items-start justify-between">
             <span class="kpi-icon bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">
@@ -38,6 +39,7 @@
           <p class="mt-1 stat-value"><%= money(stats.revenue) %></p>
           <p class="mt-2 text-xs text-gray-500 dark:text-gray-400"><%= t('Sales this month: {count} · vs last month', { count: stats.revenueCount }) %></p>
         </div>
+        <% } %>
 
         <div class="card p-5 md:p-6">
           <div class="flex items-start justify-between">
@@ -48,7 +50,9 @@
           </div>
           <p class="mt-5 stat-label">Open sales orders</p>
           <p class="mt-1 stat-value"><%= h.formatNumber(stats.openOrders, 0) %></p>
-          <p class="mt-2 text-xs text-gray-500 dark:text-gray-400"><%= t('{amount} in the pipeline', { amount: money(stats.openOrderValue) }) %></p>
+          <% if (showFinancials) { %>
+            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400"><%= t('{amount} in the pipeline', { amount: money(stats.openOrderValue) }) %></p>
+          <% } %>
         </div>
 
         <div class="card p-5 md:p-6">
@@ -72,11 +76,14 @@
           </div>
           <p class="mt-5 stat-label">Low stock items</p>
           <p class="mt-1 stat-value"><%= h.formatNumber(stats.lowStock, 0) %></p>
-          <p class="mt-2 text-xs text-gray-500 dark:text-gray-400"><%= t('{amount} stock on hand', { amount: money(stats.stockValue) }) %></p>
+          <% if (showFinancials) { %>
+            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400"><%= t('{amount} stock on hand', { amount: money(stats.stockValue) }) %></p>
+          <% } %>
         </div>
       </div>
 
       <!-- Charts -->
+      <% if (showFinancials) { %>
       <div class="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-12">
         <div class="card xl:col-span-8">
           <div class="card-header">
@@ -131,9 +138,11 @@
           </div>
         </div>
       </div>
+      <% } %>
 
       <!-- Recent orders + low stock -->
       <div class="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <% if (showFinancials) { %>
         <div class="card xl:col-span-8">
           <div class="card-header">
             <div>
@@ -170,8 +179,9 @@
             </table>
           </div>
         </div>
+        <% } %>
 
-        <div class="card xl:col-span-4">
+        <div class="card <%= showFinancials ? 'xl:col-span-4' : 'xl:col-span-12' %>">
           <div class="card-header flex-wrap gap-3">
             <div>
               <h2 class="card-title">Stock alerts</h2>
@@ -219,6 +229,7 @@
 
       <!-- Top products + production + activity -->
       <div class="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <% if (showFinancials) { %>
         <div class="card xl:col-span-5">
           <div class="card-header">
             <div>
@@ -249,8 +260,9 @@
             <% } %>
           </div>
         </div>
+        <% } %>
 
-        <div class="card xl:col-span-3">
+        <div class="card <%= showFinancials ? 'xl:col-span-3' : 'xl:col-span-5' %>">
           <div class="card-header">
             <div>
               <h2 class="card-title">Production</h2>
@@ -263,7 +275,7 @@
           </div>
         </div>
 
-        <div class="card xl:col-span-4">
+        <div class="card <%= showFinancials ? 'xl:col-span-4' : 'xl:col-span-7' %>">
           <div class="card-header">
             <div>
               <h2 class="card-title">Recent stock activity</h2>

@@ -7,7 +7,7 @@
 
       <div class="mb-6">
         <h1 class="page-title">Search</h1>
-        <p class="page-subtitle">Find customers, suppliers, products, POS sales and documents across the ERP.</p>
+        <p class="page-subtitle"><%= canSeeRestricted ? 'Find customers, suppliers, products, POS sales and documents across the ERP.' : 'Find products, sales orders and purchase orders across the ERP.' %></p>
       </div>
 
       <div class="card mb-5 p-5 md:p-6">
@@ -16,7 +16,7 @@
             <span class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
               <%- include('/partials/icon', { name: 'search', className: 'h-5 w-5' }) %>
             </span>
-            <input type="search" name="q" value="<%= q %>" class="form-input h-12 pl-12 text-base" placeholder="Search by name, number, ticket, email or SKU…" autofocus>
+            <input type="search" name="q" value="<%= q %>" class="form-input h-12 pl-12 text-base" placeholder="<%= canSeeRestricted ? 'Search by name, number, ticket, email or SKU…' : 'Search by product, SKU or order number…' %>" autofocus>
           </div>
           <button type="submit" class="btn btn-primary h-12 px-6">Search</button>
         </form>
@@ -28,9 +28,9 @@
             <%- include('/partials/icon', { name: 'search', className: 'h-7 w-7' }) %>
           </span>
           <p class="text-base font-semibold text-gray-800 dark:text-gray-200">Search your workspace</p>
-          <p class="mx-auto mt-1 max-w-md text-sm text-gray-500 dark:text-gray-400">Try a customer name, an order number like SO-2026-0001, a product SKU or an email address.</p>
+          <p class="mx-auto mt-1 max-w-md text-sm text-gray-500 dark:text-gray-400"><%= canSeeRestricted ? 'Try a customer name, an order number like SO-2026-0001, a product SKU or an email address.' : 'Try a product name, an SKU or an order number like SO-2026-0001.' %></p>
           <div class="mx-auto mt-6 flex flex-wrap justify-center gap-2">
-            <% [
+            <% (canSeeRestricted ? [
               ['customers', t('Customers')],
               ['suppliers', t('Suppliers')],
               ['products', t('Products')],
@@ -39,7 +39,11 @@
               ['sales', t('Sales invoices')],
               ['purchases', t('Purchase invoices')],
               ['pos/sales', t('POS sales')]
-            ].forEach(([link, label]) => { %>
+            ] : [
+              ['products', t('Products')],
+              ['sales-orders', t('Sales orders')],
+              ['purchase-orders', t('Purchase orders')]
+            ]).forEach(([link, label]) => { %>
               <a href="/<%= link %>" class="btn btn-secondary btn-sm"><%= label %></a>
             <% }) %>
           </div>
@@ -49,8 +53,8 @@
           { label: t('Customers'), icon: 'users', items: results.customers.map(r => ({ href: `/customers/${r.id}`, title: r.title, meta: [r.ref, r.meta].filter(Boolean).join(' · '), extra: '' })) },
           { label: t('Suppliers'), icon: 'truck', items: results.suppliers.map(r => ({ href: `/suppliers/${r.id}`, title: r.title, meta: [r.ref, r.meta].filter(Boolean).join(' · '), extra: '' })) },
           { label: t('Products'), icon: 'cube', items: results.products.map(r => ({ href: `/products/${r.id}`, title: r.title, meta: [r.ref, h.statusInfo(r.meta).label].filter(Boolean).join(' · '), extra: '' })) },
-          { label: t('Sales orders'), icon: 'clipboard-list', items: results.salesOrders.map(r => ({ href: `/sales-orders/${r.id}`, title: r.title, meta: r.meta, extra: money(r.total) })) },
-          { label: t('Purchase orders'), icon: 'clipboard', items: results.purchaseOrders.map(r => ({ href: `/purchase-orders/${r.id}`, title: r.title, meta: r.meta, extra: money(r.total) })) },
+          { label: t('Sales orders'), icon: 'clipboard-list', items: results.salesOrders.map(r => ({ href: `/sales-orders/${r.id}`, title: r.title, meta: r.meta, extra: canSeeRestricted ? money(r.total) : '' })) },
+          { label: t('Purchase orders'), icon: 'clipboard', items: results.purchaseOrders.map(r => ({ href: `/purchase-orders/${r.id}`, title: r.title, meta: r.meta, extra: canSeeRestricted ? money(r.total) : '' })) },
           { label: t('Sales invoices'), icon: 'receipt', items: results.invoices.map(r => ({ href: `/sales/${r.id}`, title: r.title, meta: r.meta, extra: money(r.total) })) },
           { label: t('POS sales'), icon: 'building', items: results.posSales.map(r => ({ href: `/pos/sales/${r.id}`, title: r.title, meta: [r.pos_code, r.pos_name, t(r.ticket_type), h.formatDate(r.sale_date)].filter(Boolean).join(' · '), extra: money(r.total) })) }
         ];

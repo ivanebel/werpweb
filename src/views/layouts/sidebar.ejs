@@ -1,7 +1,8 @@
 <%
+  const managementRoles = ['admin', 'manager'];
   const groups = [
     { label: null, items: [ { key: 'dashboard', label: 'Dashboard', href: '/dashboard', icon: 'dashboard' } ] },
-    { label: 'Contacts', items: [
+    { label: 'Contacts', roles: managementRoles, items: [
       { key: 'customers', label: 'Customers', href: '/customers', icon: 'users' },
       { key: 'suppliers', label: 'Suppliers', href: '/suppliers', icon: 'truck' },
       { key: 'employees', label: 'Employees', href: '/employees', icon: 'user-group' },
@@ -15,38 +16,38 @@
     ] },
     { label: 'Purchasing', items: [
       { key: 'purchase-orders', label: 'Purchase orders', href: '/purchase-orders', icon: 'clipboard' },
-      { key: 'purchases', label: 'Purchase invoices', href: '/purchases', icon: 'banknotes' },
-      { key: 'payments-supplier', label: 'Supplier payments', href: '/payments?type=supplier', icon: 'banknotes' }
+      { key: 'purchases', label: 'Purchase invoices', href: '/purchases', icon: 'banknotes', roles: managementRoles },
+      { key: 'payments-supplier', label: 'Supplier payments', href: '/payments?type=supplier', icon: 'banknotes', roles: managementRoles }
     ] },
     { label: 'Sales', items: [
       { key: 'sales-orders', label: 'Sales orders', href: '/sales-orders', icon: 'clipboard-list' },
-      { key: 'sales', label: 'Sales invoices', href: '/sales', icon: 'receipt' },
-      { key: 'payments-customer', label: 'Customer payments', href: '/payments?type=customer', icon: 'banknotes' },
+      { key: 'sales', label: 'Sales invoices', href: '/sales', icon: 'receipt', roles: managementRoles },
+      { key: 'payments-customer', label: 'Customer payments', href: '/payments?type=customer', icon: 'banknotes', roles: managementRoles },
       { key: 'deliveries', label: 'Deliveries', href: '/deliveries', icon: 'truck' },
-      { key: 'carriers', label: 'Carriers', href: '/carriers', icon: 'truck', roles: ['admin', 'manager'] },
+      { key: 'carriers', label: 'Carriers', href: '/carriers', icon: 'truck', roles: managementRoles },
       { key: 'deliveries-cai', label: 'CAI authorizations', href: '/deliveries/cai', icon: 'shield', adminOnly: true }
     ] },
     { label: 'Point of Sale', items: [
-      { key: 'pos-dashboard', label: 'POS dashboard', href: '/pos', icon: 'chart' },
-      { key: 'pos-sales', label: 'POS sales', href: '/pos/sales', icon: 'receipt' },
-      { key: 'pos-cash', label: 'POS cash sessions', href: '/pos/cash', icon: 'banknotes' },
+      { key: 'pos-dashboard', label: 'POS dashboard', href: '/pos', icon: 'chart', roles: managementRoles },
+      { key: 'pos-sales', label: 'POS sales', href: '/pos/sales', icon: 'receipt', roles: managementRoles },
+      { key: 'pos-cash', label: 'POS cash sessions', href: '/pos/cash', icon: 'banknotes', roles: managementRoles },
       { key: 'pos-internal-orders', label: 'Internal orders', href: '/pos/internal-orders', icon: 'clipboard-list' },
-      { key: 'pos-performance', label: 'Sales performance', href: '/pos/performance', icon: 'list' },
-      { key: 'pos-locations', label: 'Points of sale', href: '/pos/locations', icon: 'building' },
-      { key: 'pos-import', label: 'Import POS sales', href: '/pos/import', icon: 'download', roles: ['admin', 'manager'] }
+      { key: 'pos-performance', label: 'Sales performance', href: '/pos/performance', icon: 'list', roles: managementRoles },
+      { key: 'pos-locations', label: 'Points of sale', href: '/pos/locations', icon: 'building', roles: managementRoles },
+      { key: 'pos-import', label: 'Import POS sales', href: '/pos/import', icon: 'download', roles: managementRoles }
     ] },
     { label: 'Finance', items: [
-      { key: 'finance-costs', label: 'Costs & profitability', href: '/finance/costs', icon: 'chart', roles: ['admin', 'manager'] },
-      { key: 'finance-simulator', label: 'Sales simulator', href: '/finance/simulator', icon: 'list', roles: ['admin', 'manager'] },
-      { key: 'finance-prices', label: 'Price analysis', href: '/finance/prices', icon: 'tag', roles: ['admin', 'manager'] },
-      { key: 'finance-cash', label: 'Cash flow', href: '/finance/cash', icon: 'banknotes', roles: ['admin', 'manager'] },
-      { key: 'finance-taxes', label: 'Taxes', href: '/finance/taxes', icon: 'receipt', roles: ['admin', 'manager'] },
-      { key: 'finance-withholdings', label: 'Withholdings', href: '/finance/withholdings', icon: 'scale', roles: ['admin', 'manager'] }
+      { key: 'finance-costs', label: 'Costs & profitability', href: '/finance/costs', icon: 'chart', roles: managementRoles },
+      { key: 'finance-simulator', label: 'Sales simulator', href: '/finance/simulator', icon: 'list', roles: managementRoles },
+      { key: 'finance-prices', label: 'Price analysis', href: '/finance/prices', icon: 'tag', roles: managementRoles },
+      { key: 'finance-cash', label: 'Cash flow', href: '/finance/cash', icon: 'banknotes', roles: managementRoles },
+      { key: 'finance-taxes', label: 'Taxes', href: '/finance/taxes', icon: 'receipt', roles: managementRoles },
+      { key: 'finance-withholdings', label: 'Withholdings', href: '/finance/withholdings', icon: 'scale', roles: managementRoles }
     ] },
-    { label: 'Treasury', items: [
+    { label: 'Treasury', roles: managementRoles, items: [
       { key: 'checks', label: 'Checks', href: '/checks', icon: 'check-circle' },
       { key: 'payments', label: 'All payments', href: '/payments', icon: 'banknotes' },
-      { key: 'bank-accounts', label: 'Bank accounts', href: '/bank-accounts', icon: 'banknotes', roles: ['admin', 'manager'] }
+      { key: 'bank-accounts', label: 'Bank accounts', href: '/bank-accounts', icon: 'banknotes', roles: managementRoles }
     ] },
     { label: 'Manufacturing', items: [
       { key: 'manufacturing-boms', label: 'Bills of materials', href: '/manufacturing/boms', icon: 'list' },
@@ -87,6 +88,7 @@
 
   <nav class="no-scrollbar flex-1 overflow-y-auto px-4 pb-6">
     <% groups.forEach((group, gi) => { %>
+      <% if (group.roles && (!currentUser || !group.roles.includes(currentUser.role))) return; %>
       <% const visibleItems = group.items.filter(item => {
         if (item.adminOnly) return currentUser && currentUser.role === 'admin';
         if (item.roles) return currentUser && item.roles.includes(currentUser.role);

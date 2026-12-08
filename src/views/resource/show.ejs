@@ -4,6 +4,7 @@
   <%- include('/layouts/header') %>
   <main class="flex-1 p-4 md:p-6">
     <div class="mx-auto max-w-[1300px]">
+      <% const canSeeFinancials = currentUser && ['admin', 'manager'].includes(currentUser.role); %>
 
       <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
         <div class="flex items-start gap-4">
@@ -50,7 +51,7 @@
               <%- include('/partials/icon', { name: 'banknotes', className: 'h-4 w-4' }) %> <%= t('New supplier payment') %>
             </a>
           <% } %>
-          <% if (resource.key === 'products') { %>
+          <% if (resource.key === 'products' && currentUser && ['admin', 'manager'].includes(currentUser.role)) { %>
             <a href="<%= resource.basePath %>/<%= row.id %>/duplicate" class="btn btn-secondary btn-sm">
               <%- include('/partials/icon', { name: 'copy', className: 'h-4 w-4' }) %> <%= t('Duplicate') %>
             </a>
@@ -319,14 +320,16 @@
                   <span class="text-gray-500 dark:text-gray-400">Reorder level</span>
                   <span class="font-medium text-gray-700 dark:text-gray-300"><%= h.formatQty(row.reorder_level) %> <%= row.unit %></span>
                 </div>
-                <div class="flex items-center justify-between">
-                  <span class="text-gray-500 dark:text-gray-400">Stock value</span>
-                  <span class="font-medium text-gray-700 dark:text-gray-300"><%= money(Number(row.stock_qty) * Number(row.cost_price)) %></span>
-                </div>
-                <div class="flex items-center justify-between">
-                  <span class="text-gray-500 dark:text-gray-400">Margin</span>
-                  <span class="font-medium text-gray-700 dark:text-gray-300"><%= money(Number(row.sale_price) - Number(row.cost_price)) %></span>
-                </div>
+                <% if (canSeeFinancials) { %>
+                  <div class="flex items-center justify-between">
+                    <span class="text-gray-500 dark:text-gray-400">Stock value</span>
+                    <span class="font-medium text-gray-700 dark:text-gray-300"><%= money(Number(row.stock_qty) * Number(row.cost_price)) %></span>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <span class="text-gray-500 dark:text-gray-400">Margin</span>
+                    <span class="font-medium text-gray-700 dark:text-gray-300"><%= money(Number(row.sale_price) - Number(row.cost_price)) %></span>
+                  </div>
+                <% } %>
               </div>
               <a href="/deliveries/new" class="btn btn-secondary btn-sm mt-4 w-full">Deliveries</a>
             </div>

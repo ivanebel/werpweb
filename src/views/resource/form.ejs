@@ -41,12 +41,15 @@
 
       <form method="POST" action="<%= action %>">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <%
+          const canSeeField = (f) => !f.roles || (currentUser && f.roles.includes(currentUser.role));
+        %>
 
         <div class="space-y-5">
           <%
             const sections = [];
             const defaultSection = t('General');
-            formFields.forEach(f => {
+            formFields.filter(canSeeField).forEach(f => {
               const s = f.section || defaultSection;
               if (!sections.includes(s)) sections.push(s);
             });
@@ -57,7 +60,7 @@
                 <h2 class="card-title"><%= section %></h2>
               </div>
               <div class="grid grid-cols-1 gap-5 p-5 md:grid-cols-2 md:p-6">
-                <% formFields.filter(f => (f.section || defaultSection) === section).forEach(f => { %>
+                <% formFields.filter(f => canSeeField(f) && (f.section || defaultSection) === section).forEach(f => { %>
                   <% const value = row[f.name] === null || row[f.name] === undefined ? '' : row[f.name]; %>
                   <% if (f.type === 'checkbox') { %>
                     <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 p-4 transition hover:border-brand-300 dark:border-gray-700 dark:hover:border-brand-500/50">

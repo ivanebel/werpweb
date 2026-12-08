@@ -17,6 +17,7 @@ function monthStart(offset = 0) {
 
 router.get(['/', '/dashboard'], async (req, res, next) => {
   try {
+    const showFinancials = ['admin', 'manager'].includes(req.session.user.role);
     const thisMonth = iso(monthStart(0));
     const nextMonth = iso(monthStart(1));
     const prevMonth = iso(monthStart(-1));
@@ -216,13 +217,31 @@ router.get(['/', '/dashboard'], async (req, res, next) => {
       })),
     };
 
+    if (!showFinancials) {
+      // Do not send monetary figures to the dashboard of a staff user, even in
+      // the JSON used by the charts.
+      stats.revenue = 0;
+      stats.revenueDelta = 0;
+      stats.revenueCount = 0;
+      stats.purchases = 0;
+      stats.purchasesDelta = 0;
+      stats.openOrderValue = 0;
+      stats.stockValue = 0;
+      stats.grossProfit = 0;
+      charts.revenue = [];
+      charts.purchases = [];
+      charts.revenueMix = { labels: [], values: [] };
+      charts.topProducts = [];
+    }
+
     res.render('dashboard', {
       title: req.t('Dashboard'),
       active: 'dashboard',
       breadcrumbs: [{ label: req.t('Dashboard') }],
       stats,
       charts,
-      recentOrders,
+      showFinancials,
+      recentOrders: showFinancials ? recentOrders : [],
       lowStock,
       stockType,
       activity,

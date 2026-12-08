@@ -31,10 +31,13 @@
               <%= t('Attendance') %>
             </a>
           <% } %>
-          <a href="<%= resource.basePath %>/new" class="btn btn-primary btn-sm">
-            <%- include('/partials/icon', { name: 'plus', className: 'h-4 w-4' }) %>
-            <%= resource.newLabel %>
-          </a>
+          <% const canCreateResource = !(resource.key === 'products' && currentUser && currentUser.role === 'staff'); %>
+          <% if (canCreateResource) { %>
+            <a href="<%= resource.basePath %>/new" class="btn btn-primary btn-sm">
+              <%- include('/partials/icon', { name: 'plus', className: 'h-4 w-4' }) %>
+              <%= resource.newLabel %>
+            </a>
+          <% } %>
         </div>
       </div>
 
@@ -247,7 +250,9 @@
                     </span>
                     <p class="text-sm font-medium text-gray-700 dark:text-gray-300"><%= t('No {items} found', { items: resource.titleLower }) %></p>
                     <p class="mt-1 text-sm text-gray-400"><%= t('Try adjusting your search or add a new {item}.', { item: resource.singularLower }) %></p>
-                    <a href="<%= resource.basePath %>/new" class="btn btn-primary btn-sm mt-4"><%= t('Add {item}', { item: resource.singularLower }) %></a>
+                    <% if (canCreateResource) { %>
+                      <a href="<%= resource.basePath %>/new" class="btn btn-primary btn-sm mt-4"><%= t('Add {item}', { item: resource.singularLower }) %></a>
+                    <% } %>
                   </td>
                 </tr>
               <% } %>

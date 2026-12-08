@@ -14,6 +14,18 @@ const { refreshCashSessionTotals } = require('../lib/posAgentConsolidation');
 const router = express.Router();
 const managePos = requireRole('admin', 'manager');
 
+// Staff users keep the internal-order flow, which is mounted separately, but
+// not the POS financial pages (dashboard, sales, cash, performance) or the
+// points-of-sale detail pages that expose revenue and average ticket.
+router.use((req, res, next) => {
+  if (req.session.user && !['admin', 'manager'].includes(req.session.user.role)) {
+    const err = new Error(req.t('You do not have permission to access this page.'));
+    err.status = 403;
+    return next(err);
+  }
+  return next();
+});
+
 const TICKET_TYPE_SUGGESTIONS = ['Ticket', 'Invoice', 'Credit note'];
 const PAYMENT_METHODS = [
   { value: 'cash', label: 'Cash' },

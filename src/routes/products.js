@@ -213,13 +213,13 @@ const fields = [
   { name: 'lead_time_days', label: 'Lead time (days)', type: 'number', min: 0, integer: true, default: 0, section: 'Purchasing', help: 'Days between placing a purchase order and receiving the product. Used by the sales simulator.' },
   { name: 'min_order_qty', label: 'Minimum order quantity', type: 'decimal', min: 0, default: 0, section: 'Purchasing', help: 'Smallest quantity a supplier will accept. Used to round the suggested purchase quantity.' },
   { name: 'order_multiple', label: 'Order multiple', type: 'decimal', min: 0, default: 0, section: 'Purchasing', help: 'Round suggested purchases up to this multiple, for example a full box or pallet. Leave zero for no rounding.' },
-  { name: 'cost_gross_price', label: 'Cost gross price', type: 'decimal', min: 0, default: 0, section: 'Pricing' },
-  { name: 'cost_vat_rate', label: 'Cost VAT rate', type: 'select', options: VAT_RATE_OPTIONS, default: DEFAULT_VAT_RATE.toFixed(2), allowLegacy: true, required: true, section: 'Pricing' },
-  { name: 'cost_levy_rate', label: 'Supplier levy rate (%)', type: 'decimal', min: 0, max: 100, default: 0, section: 'Pricing', help: 'Levies vary by supplier; the default comes from the selected supplier.' },
-  { name: 'cost_price', label: 'Net cost price', type: 'decimal', min: 0, default: 0, readonly: true, section: 'Pricing', help: 'Calculated as gross + VAT + levies. Used for stock valuation and purchasing.' },
-  { name: 'sale_gross_price', label: 'Sale gross price', type: 'decimal', min: 0, default: 0, section: 'Pricing' },
-  { name: 'sale_vat_rate', label: 'Sale VAT rate', type: 'select', options: VAT_RATE_OPTIONS, default: DEFAULT_VAT_RATE.toFixed(2), allowLegacy: true, required: true, section: 'Pricing' },
-  { name: 'sale_price', label: 'Net sale price (incl. VAT)', type: 'decimal', min: 0, default: 0, readonly: true, section: 'Pricing', help: 'Calculated as gross + VAT. This is the tax-inclusive price used on documents.' },
+  { name: 'cost_gross_price', label: 'Cost gross price', type: 'decimal', min: 0, default: 0, section: 'Pricing', roles: ['admin', 'manager'] },
+  { name: 'cost_vat_rate', label: 'Cost VAT rate', type: 'select', options: VAT_RATE_OPTIONS, default: DEFAULT_VAT_RATE.toFixed(2), allowLegacy: true, required: true, section: 'Pricing', roles: ['admin', 'manager'] },
+  { name: 'cost_levy_rate', label: 'Supplier levy rate (%)', type: 'decimal', min: 0, max: 100, default: 0, section: 'Pricing', help: 'Levies vary by supplier; the default comes from the selected supplier.', roles: ['admin', 'manager'] },
+  { name: 'cost_price', label: 'Net cost price', type: 'decimal', min: 0, default: 0, readonly: true, section: 'Pricing', help: 'Calculated as gross + VAT + levies. Used for stock valuation and purchasing.', roles: ['admin', 'manager'] },
+  { name: 'sale_gross_price', label: 'Sale gross price', type: 'decimal', min: 0, default: 0, section: 'Pricing', roles: ['admin', 'manager'] },
+  { name: 'sale_vat_rate', label: 'Sale VAT rate', type: 'select', options: VAT_RATE_OPTIONS, default: DEFAULT_VAT_RATE.toFixed(2), allowLegacy: true, required: true, section: 'Pricing', roles: ['admin', 'manager'] },
+  { name: 'sale_price', label: 'Net sale price (incl. VAT)', type: 'decimal', min: 0, default: 0, readonly: true, section: 'Pricing', help: 'Calculated as gross + VAT. This is the tax-inclusive price used on documents.', roles: ['admin', 'manager'] },
 
   { name: 'stock_qty', label: 'Stock on hand', type: 'decimal', default: 0, section: 'Inventory', help: 'Changing this value records a manual stock adjustment.' },
   { name: 'reorder_level', label: 'Reorder level', type: 'decimal', min: 0, default: 0, section: 'Inventory' },
@@ -257,9 +257,9 @@ const resourceRouter = makeResourceRouter({
     { key: 'category_name', label: 'Category' },
     { key: 'type', label: 'Type', type: 'status' },
     { key: 'stock_qty', label: 'In stock', type: 'stock', align: 'right', unitKey: 'unit', reorderKey: 'reorder_level', trackKey: 'track_stock' },
-    { key: 'sale_price', label: 'Sale price (incl. VAT)', type: 'money', align: 'right' },
-    { key: 'cost_price', label: 'Net cost', type: 'money', align: 'right' },
-    { key: 'margin', label: 'Net margin', type: 'margin', align: 'right', saleKey: 'sale_price', costKey: 'cost_price' },
+    { key: 'sale_price', label: 'Sale price (incl. VAT)', type: 'money', align: 'right', roles: ['admin', 'manager'] },
+    { key: 'cost_price', label: 'Net cost', type: 'money', align: 'right', roles: ['admin', 'manager'] },
+    { key: 'margin', label: 'Net margin', type: 'margin', align: 'right', saleKey: 'sale_price', costKey: 'cost_price', roles: ['admin', 'manager'] },
     { key: 'status', label: 'Status', type: 'status' },
   ],
   showData: async (row) => ({ productBarcodes: productBarcodes(row) }),
@@ -372,7 +372,12 @@ router.get('/barcode', (req, res) => {
 // generated again on save, identifiers must stay unique and stock starts at 0.
 const duplicateSkipFields = new Set(['sku', 'old_id', 'ean13', 'dun14', 'plu', 'stock_qty']);
 
-router.get('/:id/duplicate', async (req, res, next) => {
+// Creating or duplicating a product requires prices, which are hidden from
+// staff. Staff can still view products and edit their non-pricing fields.
+router.get('/new', requireRole('admin', 'manager'), (req, res, next) => next());
+router.post('/', requireRole('admin', 'manager'), (req, res, next) => next());
+
+router.get('/:id/duplicate', requireRole('admin', 'manager'), async (req, res, next) => {
   try {
     const product = await one('SELECT * FROM products WHERE id = ?', [req.params.id]);
     if (!product) {
@@ -384,6 +389,9 @@ router.get('/:id/duplicate', async (req, res, next) => {
     const params = new URLSearchParams();
     for (const field of fields) {
       if (duplicateSkipFields.has(field.name)) continue;
+      // Do not put restricted values (for example cost or sale price) in the
+      // query string for a role that cannot see them.
+      if (field.roles && !field.roles.includes(req.session.user.role)) continue;
       const value = product[field.name];
       if (value === null || value === undefined || value === '') continue;
       params.set(field.name, String(value));

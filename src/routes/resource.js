@@ -220,11 +220,28 @@ function makeResourceRouter(config) {
     );
   }
 
+  // Fields can declare roles to hide them from part of the UI. Hidden fields
+  // are never rendered, and their existing values are preserved server-side
+  // on update so a restricted user cannot wipe them by submitting the form.
+  const canSeeField = (field, role) => !field.roles || field.roles.includes(role);
+
+  function splitFieldsForRole(formFields, role) {
+    return {
+      visible: formFields.filter((field) => canSeeField(field, role)),
+      hidden: formFields.filter((field) => !canSeeField(field, role)),
+    };
+  }
+
   router.get('/', async (req, res, next) => {
     try {
       const search = String(req.query.q || '').trim();
       const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
       const lc = localizedConfig(config, req.locale);
+      // Columns can declare roles: ['admin', 'manager'] to hide them from
+      // other roles, for example product cost, sale price and margin.
+      const visibleColumns = lc.columns.filter(
+        (column) => !column.roles || column.roles.includes(req.session.user.role),
+      );
 
       const filters = localizeFilters(await resolveOptions(filterDefs), req.t);
       const activeFilters = [];
@@ -266,7 +283,7 @@ function makeResourceRouter(config) {
         title: lc.title,
         active: config.active || config.key,
         breadcrumbs: [{ label: lc.title }],
-        resource: { ...lc, basePath },
+        resource: { ...lc, basePath, columns: visibleColumns },
         filters,
         activeFilters,
         search,
@@ -309,7 +326,14 @@ function makeResourceRouter(config) {
     try {
       const lc = localizedConfig(config, req.locale);
       const formFields = localizeFields(await resolveOptions(fields), req.t);
-      const { data, errors } = collect(formFields, req.body, null, req.t);
+      const { visible, hidden } = splitFieldsForRole(formFields, req.session.user.role);
+      const { data, errors } = collect(visible, req.body, null, req.t);
+
+      for (const field of hidden) {
+        data[field.name] = field.default !== undefined
+          ? field.default
+          : (field.type === 'checkbox' ? 0 : null);
+      }
 
       if (Object.keys(errors).length === 0 && config.number && config.numberField) {
         if (!data[config.numberField]) {
@@ -379,7 +403,13 @@ function makeResourceRouter(config) {
       }
 
       const detailFields = localizeFields(
-        await resolveOptions(fields.filter((f) => f.type !== 'password' && !f.hideInDetail)),
+        await resolveOptions(
+          fields.filter(
+            (f) => f.type !== 'password'
+              && !f.hideInDetail
+              && (!f.roles || f.roles.includes(req.session.user.role)),
+          ),
+        ),
         req.t,
       );
       let related = [];
@@ -444,7 +474,12 @@ function makeResourceRouter(config) {
       }
 
       const formFields = localizeFields(await resolveOptions(fields), req.t);
-      const { data, errors } = collect(formFields, req.body, existing, req.t);
+      const { visible, hidden } = splitFieldsForRole(formFields, req.session.user.role);
+      const { data, errors } = collect(visible, req.body, existing, req.t);
+
+      for (const field of hidden) {
+        data[field.name] = existing[field.name];
+      }
 
       // Never wipe a required document number/code when the field is submitted empty.
       if (config.number && config.numberField && !data[config.numberField]) {

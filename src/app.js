@@ -152,23 +152,25 @@ async function createApp() {
   app.use(attendancePortalRoutes);
   app.use(requireAuth);
 
+  const managementOnly = requireRole('admin', 'manager');
+
   app.use('/', dashboardRoutes);
   app.use('/search', searchRoutes);
-  app.use('/customers', customerRoutes);
-  app.use('/suppliers', supplierRoutes);
-  app.use('/employees', employeeRoutes);
-  app.use('/shifts', shiftRoutes);
-  app.use('/attendance', attendanceRoutes);
+  app.use('/customers', managementOnly, customerRoutes);
+  app.use('/suppliers', managementOnly, supplierRoutes);
+  app.use('/employees', managementOnly, employeeRoutes);
+  app.use('/shifts', managementOnly, shiftRoutes);
+  app.use('/attendance', managementOnly, attendanceRoutes);
   app.use('/products', productRoutes);
   app.use('/product-categories', categoryRoutes);
   app.use('/brands', brandRoutes);
   app.use('/sales-orders', salesOrderRoutes);
   app.use('/purchase-orders', purchaseOrderRoutes);
-  app.use('/sales/import-arca', salesArcaImportRoutes);
-  app.use('/sales', salesInvoiceRoutes);
-  app.use('/purchases', purchaseInvoiceRoutes);
-  app.use('/payments', paymentRoutes);
-  app.use('/checks', checkRoutes);
+  app.use('/sales/import-arca', managementOnly, salesArcaImportRoutes);
+  app.use('/sales', managementOnly, salesInvoiceRoutes);
+  app.use('/purchases', managementOnly, purchaseInvoiceRoutes);
+  app.use('/payments', managementOnly, paymentRoutes);
+  app.use('/checks', managementOnly, checkRoutes);
   app.use('/deliveries', deliveryRoutes);
   app.use('/carriers', requireRole('admin', 'manager'), carrierRoutes);
   app.use('/bank-accounts', requireRole('admin', 'manager'), bankAccountRoutes);
