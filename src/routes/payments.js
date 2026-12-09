@@ -166,11 +166,19 @@ function computeTotals(methods, adjustments, allocations) {
 
 async function loadPartyOptions(type) {
   const cfg = TYPES[type];
-  return query(
-    `SELECT id, company_name, ${cfg.partyNumberField} AS party_no
+  const rows = await query(
+    `SELECT id, company_name, ${cfg.partyNumberField} AS party_no, tax_id_type, tax_id
        FROM ${cfg.partyTable}
       ORDER BY company_name`,
   );
+  return rows.map((row) => {
+    const taxType = String(row.tax_id_type || '').trim();
+    const taxId = String(row.tax_id || '').trim();
+    return {
+      ...row,
+      tax_label: [taxType, taxId].filter(Boolean).join(' '),
+    };
+  });
 }
 
 async function loadOpenInvoices(type, partyId) {

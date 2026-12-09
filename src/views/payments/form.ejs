@@ -57,7 +57,7 @@
                     <option value=""><%= t('Select a {party}', { party: partyText }) %></option>
                     <% partyOptions.forEach(option => { %>
                       <option value="<%= option.id %>" <%= String(partyId) === String(option.id) ? 'selected' : '' %>>
-                        <%= option.company_name %><%= option.party_no ? ` (${option.party_no})` : '' %>
+                        <%= option.company_name %><%= option.tax_label ? ` (${option.tax_label})` : '' %>
                       </option>
                     <% }) %>
                   </select>
