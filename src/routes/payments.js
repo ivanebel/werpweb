@@ -174,9 +174,12 @@ async function loadPartyOptions(type) {
   return rows.map((row) => {
     const taxType = String(row.tax_id_type || '').trim();
     const taxId = String(row.tax_id || '').trim();
+    const taxLabel = taxId
+      ? [taxType, taxId].filter(Boolean).join(' ')
+      : (taxType ? `${taxType} s/n` : 's/n');
     return {
       ...row,
-      tax_label: [taxType, taxId].filter(Boolean).join(' '),
+      tax_label: taxLabel,
     };
   });
 }
