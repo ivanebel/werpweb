@@ -343,7 +343,7 @@
           <div class="card-header">
             <div>
               <h2 class="card-title"><%= t('Other withholdings') %></h2>
-              <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('Income tax and other withholdings recorded on customer payments. These are not netted against IIBB.') %></p>
+              <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('Income tax, VAT, social security and other withholdings recorded on customer payments. These are not netted against IIBB or VAT in this estimate.') %></p>
             </div>
             <a href="/finance/taxes/withholdings?from=<%= range.from %>&to=<%= range.to %>" class="btn btn-secondary btn-sm"><%= t('Classify') %></a>
           </div>
@@ -357,13 +357,16 @@
               </thead>
               <tbody>
                 <tr class="table-row"><td class="table-td"><%= t('Income tax') %></td><td class="table-td text-right"><%= money(report.otherWithholdings.income) %></td></tr>
+                <tr class="table-row"><td class="table-td"><%= t('VAT / IVA') %></td><td class="table-td text-right"><%= money(report.otherWithholdings.vat) %></td></tr>
+                <tr class="table-row"><td class="table-td"><%= t('Social security contributions') %></td><td class="table-td text-right"><%= money(report.otherWithholdings.social_security) %></td></tr>
+                <tr class="table-row"><td class="table-td"><%= t('Municipal tax') %></td><td class="table-td text-right"><%= money(report.otherWithholdings.municipal) %></td></tr>
                 <tr class="table-row"><td class="table-td"><%= t('Other') %></td><td class="table-td text-right"><%= money(report.otherWithholdings.other) %></td></tr>
                 <tr class="table-row"><td class="table-td"><%= t('Unclassified') %></td><td class="table-td text-right"><%= money(report.otherWithholdings.unclassified) %></td></tr>
               </tbody>
               <tfoot>
                 <tr class="border-t-2 border-gray-200 bg-gray-50 font-semibold dark:border-gray-700 dark:bg-gray-800/60">
                   <td class="px-5 py-3 text-sm"><%= t('Total') %></td>
-                  <td class="px-3 py-3 text-right text-sm"><%= money(report.otherWithholdings.income + report.otherWithholdings.other + report.otherWithholdings.unclassified) %></td>
+                  <td class="px-3 py-3 text-right text-sm"><%= money(report.otherWithholdings.income + report.otherWithholdings.vat + report.otherWithholdings.social_security + report.otherWithholdings.municipal + report.otherWithholdings.other + report.otherWithholdings.unclassified) %></td>
                 </tr>
               </tfoot>
             </table>

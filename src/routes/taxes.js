@@ -11,12 +11,7 @@ const adminOnly = requireRole('admin');
 const manageTaxes = requireRole('admin', 'manager');
 const basePath = '/finance/taxes';
 
-const withholdingTypeOptions = [
-  { value: 'none', label: 'Unclassified' },
-  { value: 'iibb', label: 'IIBB (Ingresos Brutos)' },
-  { value: 'income', label: 'Income tax' },
-  { value: 'other', label: 'Other' },
-];
+const withholdingTypeOptions = taxes.WITHHOLDING_TYPE_OPTIONS;
 
 function currencyFor(res) {
   return (res.locals.settings && res.locals.settings.currency) || 'USD';
@@ -34,6 +29,7 @@ const LEVY_TAX_TYPES = [
   { value: 'vat', label: 'VAT / IVA' },
   { value: 'income', label: 'Income tax (Ganancias)' },
   { value: 'municipal', label: 'Municipal tax' },
+  { value: 'social_security', label: 'Social security contributions' },
   { value: 'other', label: 'Other' },
 ];
 const LEVY_TAX_TYPE_VALUES = LEVY_TAX_TYPES.map((item) => item.value);

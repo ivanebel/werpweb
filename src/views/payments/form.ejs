@@ -266,6 +266,9 @@
                         <input type="text" name="adjustment_reference[]" value="<%= adjustment.reference || '' %>" maxlength="120" class="form-input" placeholder="<%= t('Credit note, debit note or withholding reference') %>">
                       </div>
                     </div>
+                    <% if (typeKey === 'customer') { %>
+                      <%- include('/payments/adjustment-classification', { adjustment }) %>
+                    <% } %>
                     <div class="mt-3 flex items-end gap-3">
                       <div class="flex-1">
                         <label class="form-label"><%= t('Notes') %></label>
@@ -409,6 +412,9 @@
           <input type="text" name="adjustment_reference[]" maxlength="120" class="form-input" placeholder="<%= t('Credit note, debit note or withholding reference') %>">
         </div>
       </div>
+      <% if (typeKey === 'customer') { %>
+        <%- include('/payments/adjustment-classification', { adjustment: {} }) %>
+      <% } %>
       <div class="mt-3 flex items-end gap-3">
         <div class="flex-1">
           <label class="form-label"><%= t('Notes') %></label>

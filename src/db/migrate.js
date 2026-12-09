@@ -123,6 +123,22 @@ async function addConstraint(conn, dbName, table, constraintName, definition) {
   return true;
 }
 
+async function ensureEnumValue(conn, dbName, table, column, value, definition) {
+  const [rows] = await conn.query(
+    `SELECT COLUMN_TYPE AS column_type
+       FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?
+      LIMIT 1`,
+    [dbName, table, column],
+  );
+  if (!rows.length) return false;
+  const columnType = String(rows[0].column_type || rows[0].COLUMN_TYPE || '');
+  if (columnType.includes(`'${value}'`)) return false;
+  await conn.query(`ALTER TABLE \`${table}\` MODIFY COLUMN \`${column}\` ${definition}`);
+  console.log(`[migrate] added ${table}.${column} value ${value}`);
+  return true;
+}
+
 /**
  * Adds the columns/tables introduced after the initial release to databases
  * that already exist. schema.sql handles fresh installs; these ALTERs keep
@@ -414,10 +430,26 @@ async function upgradeSchema(conn, dbName) {
   await addColumn(conn, dbName, 'purchase_invoices', 'stock_skipped', 'TINYINT(1) NOT NULL DEFAULT 0 AFTER stock_posted');
   await addColumn(conn, dbName, 'purchase_invoices', 'levy_total', 'DECIMAL(14,2) NOT NULL DEFAULT 0 AFTER tax_total');
   await addColumn(conn, dbName, 'tax_levies', 'tax_type', "ENUM('iibb','vat','income','municipal','other') NOT NULL DEFAULT 'other' AFTER levy_type");
+  await ensureEnumValue(
+    conn,
+    dbName,
+    'tax_levies',
+    'tax_type',
+    'social_security',
+    "ENUM('iibb','vat','income','municipal','social_security','other') NOT NULL DEFAULT 'other'",
+  );
   await addColumn(conn, dbName, 'tax_levies', 'jurisdiction_id', 'INT UNSIGNED NULL AFTER tax_type');
   await addIndex(conn, dbName, 'tax_levies', 'idx_tax_levies_tax_type', 'KEY `idx_tax_levies_tax_type` (`tax_type`)');
   await addIndex(conn, dbName, 'tax_levies', 'idx_tax_levies_jurisdiction', 'KEY `idx_tax_levies_jurisdiction` (`jurisdiction_id`)');
   await addColumn(conn, dbName, 'purchase_invoice_levies', 'tax_type', "ENUM('iibb','vat','income','municipal','other') NOT NULL DEFAULT 'other' AFTER name");
+  await ensureEnumValue(
+    conn,
+    dbName,
+    'purchase_invoice_levies',
+    'tax_type',
+    'social_security',
+    "ENUM('iibb','vat','income','municipal','social_security','other') NOT NULL DEFAULT 'other'",
+  );
   await addColumn(conn, dbName, 'purchase_invoice_levies', 'jurisdiction_id', 'INT UNSIGNED NULL AFTER tax_type');
   await addColumn(conn, dbName, 'purchase_invoice_levies', 'jurisdiction_code', 'VARCHAR(20) NULL AFTER jurisdiction_id');
   await addColumn(conn, dbName, 'purchase_invoice_levies', 'jurisdiction_name', 'VARCHAR(120) NULL AFTER jurisdiction_code');
@@ -555,6 +587,22 @@ async function upgradeSchema(conn, dbName) {
   // ------------------------------------------------------------------- taxes
   const addedSalesShare = await addColumn(conn, dbName, 'tax_jurisdictions', 'sales_share', 'DECIMAL(5,2) NOT NULL DEFAULT 0 AFTER name');
   await addColumn(conn, dbName, 'payment_adjustments', 'tax_type', "ENUM('none','iibb','income','other') NOT NULL DEFAULT 'none' AFTER kind");
+  await ensureEnumValue(
+    conn,
+    dbName,
+    'payment_adjustments',
+    'tax_type',
+    'vat',
+    "ENUM('none','iibb','vat','income','municipal','social_security','other') NOT NULL DEFAULT 'none'",
+  );
+  await ensureEnumValue(
+    conn,
+    dbName,
+    'payment_adjustments',
+    'tax_type',
+    'social_security',
+    "ENUM('none','iibb','vat','income','municipal','social_security','other') NOT NULL DEFAULT 'none'",
+  );
   await addColumn(conn, dbName, 'payment_adjustments', 'jurisdiction_id', 'INT UNSIGNED NULL AFTER tax_type');
   await addIndex(conn, dbName, 'payment_adjustments', 'idx_payment_adjustments_jurisdiction', 'KEY `idx_payment_adjustments_jurisdiction` (`jurisdiction_id`)');
   await addConstraint(
@@ -563,6 +611,15 @@ async function upgradeSchema(conn, dbName) {
     'payment_adjustments',
     'fk_payment_adjustments_jurisdiction',
     'FOREIGN KEY (`jurisdiction_id`) REFERENCES `tax_jurisdictions` (`id`) ON DELETE SET NULL',
+  );
+  await addColumn(conn, dbName, 'payment_adjustments', 'tax_levy_id', 'INT UNSIGNED NULL AFTER jurisdiction_id');
+  await addIndex(conn, dbName, 'payment_adjustments', 'idx_payment_adjustments_tax_levy', 'KEY `idx_payment_adjustments_tax_levy` (`tax_levy_id`)');
+  await addConstraint(
+    conn,
+    dbName,
+    'payment_adjustments',
+    'fk_payment_adjustments_tax_levy',
+    'FOREIGN KEY (`tax_levy_id`) REFERENCES `tax_levies` (`id`) ON DELETE SET NULL',
   );
   await addColumn(conn, dbName, 'tax_settings', 'include_pos_sales', 'TINYINT(1) NOT NULL DEFAULT 1 AFTER default_jurisdiction_id');
   await conn.query('INSERT IGNORE INTO tax_settings (id) VALUES (1)');

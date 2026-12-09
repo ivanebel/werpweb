@@ -5,7 +5,16 @@ const { todayISO } = require('./helpers');
 
 const SALES_STATUSES = ['sent', 'paid', 'overdue'];
 const PURCHASE_STATUSES = ['received', 'paid', 'overdue'];
-const WITHHOLDING_TYPES = ['none', 'iibb', 'income', 'other'];
+const WITHHOLDING_TYPE_OPTIONS = [
+  { value: 'none', label: 'Unclassified' },
+  { value: 'iibb', label: 'IIBB (Ingresos Brutos)' },
+  { value: 'vat', label: 'VAT / IVA' },
+  { value: 'income', label: 'Income tax' },
+  { value: 'municipal', label: 'Municipal tax' },
+  { value: 'social_security', label: 'Social security contributions' },
+  { value: 'other', label: 'Other' },
+];
+const WITHHOLDING_TYPES = WITHHOLDING_TYPE_OPTIONS.map((option) => option.value);
 
 const round2 = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 
@@ -447,12 +456,15 @@ async function loadDraftPurchaseSummary(from, to) {
 async function loadWithholdings(from, to) {
   return query(
     `SELECT pa.id, pa.payment_id, pa.amount, pa.reference, pa.notes, pa.tax_type,
-            pa.jurisdiction_id, j.code AS jurisdiction_code, j.name AS jurisdiction_name,
+            pa.jurisdiction_id, pa.tax_levy_id,
+            j.code AS jurisdiction_code, j.name AS jurisdiction_name,
+            tl.code AS tax_levy_code, tl.name AS tax_levy_name,
             p.payment_no AS number, p.payment_date AS date, c.company_name AS party_name
        FROM payment_adjustments pa
        JOIN payments p ON p.id = pa.payment_id
        JOIN customers c ON c.id = p.customer_id
        LEFT JOIN tax_jurisdictions j ON j.id = pa.jurisdiction_id
+       LEFT JOIN tax_levies tl ON tl.id = pa.tax_levy_id
       WHERE pa.kind = 'withholding'
         AND p.direction = 'customer'
         AND p.payment_date BETWEEN ? AND ?
@@ -574,7 +586,7 @@ async function buildTaxReport(from, to) {
   });
 
   const withholdingByJurisdiction = new Map();
-  const withholdingByType = { iibb: 0, income: 0, other: 0, none: 0 };
+  const withholdingByType = Object.fromEntries(WITHHOLDING_TYPES.map((type) => [type, 0]));
   let unclassifiedCount = 0;
   let unassignedIibbCount = 0;
   const withholdingRows = withholdings.map((row) => {
@@ -811,6 +823,9 @@ async function buildTaxReport(from, to) {
     },
     otherWithholdings: {
       income: withholdingByType.income,
+      vat: withholdingByType.vat,
+      municipal: withholdingByType.municipal,
+      social_security: withholdingByType.social_security,
       other: withholdingByType.other,
       unclassified: withholdingByType.none,
       rows: withholdingRows.filter((row) => row.tax_type !== 'iibb'),
@@ -824,6 +839,7 @@ module.exports = {
   SALES_STATUSES,
   PURCHASE_STATUSES,
   WITHHOLDING_TYPES,
+  WITHHOLDING_TYPE_OPTIONS,
   round2,
   validDate,
   monthRange,

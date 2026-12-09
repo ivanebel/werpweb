@@ -832,7 +832,7 @@ CREATE TABLE IF NOT EXISTS tax_levies (
   code               VARCHAR(20) NOT NULL,
   name               VARCHAR(150) NOT NULL,
   levy_type          ENUM('levy','withholding') NOT NULL DEFAULT 'levy',
-  tax_type           ENUM('iibb','vat','income','municipal','other') NOT NULL DEFAULT 'other',
+  tax_type           ENUM('iibb','vat','income','municipal','social_security','other') NOT NULL DEFAULT 'other',
   jurisdiction_id    INT UNSIGNED NULL,
   default_percentage DECIMAL(7,4) NOT NULL DEFAULT 0,
   notes              VARCHAR(500) NULL,
@@ -975,7 +975,7 @@ CREATE TABLE IF NOT EXISTS purchase_invoice_levies (
   levy_id     INT UNSIGNED NOT NULL,
   code        VARCHAR(20) NOT NULL,
   name        VARCHAR(150) NOT NULL,
-  tax_type    ENUM('iibb','vat','income','municipal','other') NOT NULL DEFAULT 'other',
+  tax_type    ENUM('iibb','vat','income','municipal','social_security','other') NOT NULL DEFAULT 'other',
   jurisdiction_id   INT UNSIGNED NULL,
   jurisdiction_code VARCHAR(20) NULL,
   jurisdiction_name VARCHAR(120) NULL,
@@ -1231,8 +1231,9 @@ CREATE TABLE IF NOT EXISTS payment_adjustments (
   id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
   payment_id      INT UNSIGNED NOT NULL,
   kind            ENUM('credit_note','debit_note','withholding') NOT NULL,
-  tax_type        ENUM('none','iibb','income','other') NOT NULL DEFAULT 'none',
+  tax_type        ENUM('none','iibb','vat','income','municipal','social_security','other') NOT NULL DEFAULT 'none',
   jurisdiction_id INT UNSIGNED NULL,
+  tax_levy_id     INT UNSIGNED NULL,
   amount          DECIMAL(14,2) NOT NULL DEFAULT 0,
   reference       VARCHAR(120) NULL,
   notes           VARCHAR(255) NULL,
@@ -1240,10 +1241,13 @@ CREATE TABLE IF NOT EXISTS payment_adjustments (
   PRIMARY KEY (id),
   KEY idx_payment_adjustments_payment (payment_id),
   KEY idx_payment_adjustments_jurisdiction (jurisdiction_id),
+  KEY idx_payment_adjustments_tax_levy (tax_levy_id),
   CONSTRAINT fk_payment_adjustments_payment FOREIGN KEY (payment_id)
     REFERENCES payments (id) ON DELETE CASCADE,
   CONSTRAINT fk_payment_adjustments_jurisdiction FOREIGN KEY (jurisdiction_id)
-    REFERENCES tax_jurisdictions (id) ON DELETE SET NULL
+    REFERENCES tax_jurisdictions (id) ON DELETE SET NULL,
+  CONSTRAINT fk_payment_adjustments_tax_levy FOREIGN KEY (tax_levy_id)
+    REFERENCES tax_levies (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------------

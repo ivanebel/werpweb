@@ -216,6 +216,7 @@
                 <thead>
                   <tr>
                     <th class="table-th"><%= t('Type') %></th>
+                    <th class="table-th"><%= t('Classification') %></th>
                     <th class="table-th"><%= t('Reference') %></th>
                     <th class="table-th"><%= t('Notes') %></th>
                     <th class="table-th text-right"><%= t('Amount') %></th>
@@ -225,13 +226,26 @@
                   <% payment.adjustments.forEach(adjustment => { %>
                     <tr class="table-row">
                       <td class="table-td font-medium"><%= adjustmentLabels[adjustment.kind] || adjustment.kind %></td>
-                      <td class="table-td text-gray-500 dark:text-gray-400"><%= adjustment.reference || '—' %></td>
-                      <td class="table-td text-gray-500 dark:text-gray-400"><%= adjustment.notes || '—' %></td>
+                      <td class="table-td text-gray-500 dark:text-gray-400">
+                        <% if (adjustment.kind === 'withholding') { %>
+                          <span class="badge bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300"><%= withholdingTypeLabels[adjustment.tax_type] || t('Unclassified') %></span>
+                          <% if (adjustment.tax_levy_name) { %>
+                            <span class="mt-0.5 block text-xs text-gray-500 dark:text-gray-400"><%= adjustment.tax_levy_code ? `${adjustment.tax_levy_code} — ` : '' %><%= adjustment.tax_levy_name %></span>
+                          <% } %>
+                          <% if (adjustment.tax_type === 'iibb') { %>
+                            <span class="mt-0.5 block text-xs <%= adjustment.jurisdiction_name ? 'text-gray-500 dark:text-gray-400' : 'text-warning-600 dark:text-warning-400' %>"><%= adjustment.jurisdiction_name || t('No jurisdiction') %></span>
+                          <% } %>
+                        <% } else { %>
+                          -
+                        <% } %>
+                      </td>
+                      <td class="table-td text-gray-500 dark:text-gray-400"><%= adjustment.reference || '-' %></td>
+                      <td class="table-td text-gray-500 dark:text-gray-400"><%= adjustment.notes || '-' %></td>
                       <td class="table-td text-right font-medium <%= adjustment.kind === 'debit_note' ? 'text-error-600 dark:text-error-400' : '' %>"><%= money(adjustment.amount) %></td>
                     </tr>
                   <% }) %>
                   <% if (!payment.adjustments.length) { %>
-                    <tr><td colspan="4" class="px-6 py-10 text-center text-sm text-gray-400"><%= t('No credit notes, debit notes or withholdings were applied.') %></td></tr>
+                    <tr><td colspan="5" class="px-6 py-10 text-center text-sm text-gray-400"><%= t('No credit notes, debit notes or withholdings were applied.') %></td></tr>
                   <% } %>
                 </tbody>
               </table>

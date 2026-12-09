@@ -1,7 +1,7 @@
 <%- include('/layouts/head') %>
 <%- include('/layouts/sidebar') %>
 <%
-  const taxTypeLabel = (value) => (taxTypes.find((item) => item.value === value) || { label: value || 'Other' }).label;
+  const taxTypeLabel = (value) => t((taxTypes.find((item) => item.value === value) || { label: value || 'Other' }).label);
 %>
 <div class="flex min-h-screen flex-col lg:pl-[290px]">
   <%- include('/layouts/header') %>

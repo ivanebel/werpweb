@@ -1,0 +1,46 @@
+<%
+  const currentConcept = adjustment && adjustment.tax_levy_id ? String(adjustment.tax_levy_id) : '';
+  const currentTaxType = adjustment && adjustment.tax_type ? adjustment.tax_type : 'none';
+  const currentJurisdiction = adjustment && adjustment.jurisdiction_id ? String(adjustment.jurisdiction_id) : '';
+%>
+<div class="mt-3 hidden rounded-xl border border-brand-100 bg-brand-50/50 p-3 dark:border-brand-500/20 dark:bg-brand-500/5" data-adjustment-classification>
+  <p class="text-xs font-semibold uppercase tracking-wide text-gray-400"><%= t('Withholding classification') %></p>
+  <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-12">
+    <div class="sm:col-span-5">
+      <label class="form-label"><%= t('Withholding concept') %></label>
+      <select name="adjustment_tax_levy_id[]" class="form-select" data-adjustment-tax-levy>
+        <option value=""><%= t('No specific concept') %></option>
+        <% withholdingConcepts.forEach((concept) => { %>
+          <option
+            value="<%= concept.id %>"
+            data-tax-type="<%= concept.tax_type %>"
+            data-jurisdiction-id="<%= concept.jurisdiction_id || '' %>"
+            <%= currentConcept === String(concept.id) ? 'selected' : '' %>
+          >
+            <%= concept.code %> — <%= concept.name %><% if (Number(concept.default_percentage) > 0) { %> (<%= h.formatNumber(concept.default_percentage, 2) %>%)<% } %><% if (concept.jurisdiction_name) { %> · <%= concept.jurisdiction_name %><% } %>
+          </option>
+        <% }) %>
+      </select>
+      <p class="form-help"><%= t('Selecting a concept fills the tax type and jurisdiction. You can adjust them.') %></p>
+    </div>
+    <div class="sm:col-span-3">
+      <label class="form-label"><%= t('Tax type') %></label>
+      <select name="adjustment_tax_type[]" class="form-select" data-adjustment-tax-type>
+        <% withholdingTypeOptions.forEach((option) => { %>
+          <option value="<%= option.value %>" <%= currentTaxType === option.value ? 'selected' : '' %>><%= option.label %></option>
+        <% }) %>
+      </select>
+    </div>
+    <div class="sm:col-span-4" data-adjustment-jurisdiction-wrap>
+      <label class="form-label"><%= t('Jurisdiction') %></label>
+      <select name="adjustment_jurisdiction_id[]" class="form-select" data-adjustment-jurisdiction>
+        <option value=""><%= t('No jurisdiction') %></option>
+        <% jurisdictions.forEach((jurisdiction) => { %>
+          <option value="<%= jurisdiction.id %>" <%= currentJurisdiction === String(jurisdiction.id) ? 'selected' : '' %>>
+            <%= jurisdiction.name %><% if (jurisdiction.code) { %> (<%= jurisdiction.code %>)<% } %>
+          </option>
+        <% }) %>
+      </select>
+    </div>
+  </div>
+</div>

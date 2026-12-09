@@ -12,6 +12,11 @@ const {
   reversePaymentChecks,
 } = require('../lib/checks');
 const { getSettings } = require('../lib/settings');
+const {
+  WITHHOLDING_TYPE_OPTIONS,
+  WITHHOLDING_TYPES,
+  loadJurisdictions,
+} = require('../lib/taxes');
 
 const router = express.Router();
 const PER_PAGE = 12;
@@ -100,6 +105,18 @@ function adjustmentOptions(type, locale) {
   return TYPES[type].adjustmentKinds.map((value) => ({ value, label: t(ADJUSTMENT_LABELS[value]) }));
 }
 
+function withholdingTypeOptions(locale) {
+  const t = translator(locale);
+  return WITHHOLDING_TYPE_OPTIONS.map((option) => ({
+    value: option.value,
+    label: t(option.label),
+  }));
+}
+
+function withholdingTypeLabels(locale) {
+  return Object.fromEntries(withholdingTypeOptions(locale).map((option) => [option.value, option.label]));
+}
+
 function asArray(value) {
   if (value === undefined || value === null || value === '') return [];
   return Array.isArray(value) ? value : [value];
@@ -184,6 +201,18 @@ async function loadPartyOptions(type) {
   });
 }
 
+async function loadWithholdingConcepts() {
+  return query(
+    `SELECT l.id, l.code, l.name, l.tax_type, l.jurisdiction_id, l.default_percentage,
+            j.code AS jurisdiction_code, j.name AS jurisdiction_name
+       FROM tax_levies l
+       LEFT JOIN tax_jurisdictions j ON j.id = l.jurisdiction_id
+      WHERE l.levy_type = 'withholding'
+        AND l.status = 'active'
+      ORDER BY l.tax_type, l.code, l.name`,
+  );
+}
+
 async function loadOpenInvoices(type, partyId) {
   const cfg = TYPES[type];
   const id = Number.parseInt(partyId, 10) || 0;
@@ -242,7 +271,18 @@ function parseAdjustmentRows(body) {
   const amounts = asArray(body.adjustment_amount);
   const references = asArray(body.adjustment_reference);
   const notes = asArray(body.adjustment_notes);
-  const count = Math.max(kinds.length, amounts.length, references.length, notes.length);
+  const taxLevyIds = asArray(body.adjustment_tax_levy_id);
+  const taxTypes = asArray(body.adjustment_tax_type);
+  const jurisdictionIds = asArray(body.adjustment_jurisdiction_id);
+  const count = Math.max(
+    kinds.length,
+    amounts.length,
+    references.length,
+    notes.length,
+    taxLevyIds.length,
+    taxTypes.length,
+    jurisdictionIds.length,
+  );
   const rows = [];
   for (let i = 0; i < count; i += 1) {
     rows.push({
@@ -250,6 +290,9 @@ function parseAdjustmentRows(body) {
       amount: amounts[i] === undefined ? '' : amounts[i],
       reference: references[i] === undefined ? '' : references[i],
       notes: notes[i] === undefined ? '' : notes[i],
+      tax_levy_id: taxLevyIds[i] === undefined ? '' : taxLevyIds[i],
+      tax_type: taxTypes[i] === undefined ? '' : taxTypes[i],
+      jurisdiction_id: jurisdictionIds[i] === undefined ? '' : jurisdictionIds[i],
     });
   }
   return rows;
@@ -297,7 +340,7 @@ function validateMethods(rows, t) {
   return { lines, errors };
 }
 
-function validateAdjustments(rows, cfg, t) {
+function validateAdjustments(rows, cfg, t, { conceptsById = new Map(), jurisdictionsById = new Map() } = {}) {
   const lines = [];
   const errors = [];
   for (const row of rows) {
@@ -313,11 +356,59 @@ function validateAdjustments(rows, cfg, t) {
       errors.push(t('This adjustment type cannot be used on this payment.'));
       continue;
     }
+
+    if (row.kind !== 'withholding') {
+      lines.push({
+        kind: row.kind,
+        amount,
+        reference,
+        notes,
+        tax_levy_id: null,
+        tax_type: 'none',
+        jurisdiction_id: null,
+      });
+      continue;
+    }
+
+    const taxLevyId = Number.parseInt(row.tax_levy_id, 10) || null;
+    const concept = taxLevyId ? conceptsById.get(taxLevyId) : null;
+    if (taxLevyId && !concept) {
+      errors.push(t('Select a valid withholding concept.'));
+      continue;
+    }
+
+    const submittedType = String(row.tax_type || '').trim();
+    const conceptType = concept && WITHHOLDING_TYPES.includes(concept.tax_type)
+      ? concept.tax_type
+      : null;
+    const taxType = WITHHOLDING_TYPES.includes(submittedType) && submittedType !== 'none'
+      ? submittedType
+      : (conceptType || 'none');
+
+    let jurisdictionId = null;
+    if (taxType === 'iibb') {
+      const submittedJurisdiction = Number.parseInt(row.jurisdiction_id, 10) || null;
+      const conceptJurisdiction = concept && concept.jurisdiction_id
+        ? Number(concept.jurisdiction_id)
+        : null;
+      const jurisdiction = (submittedJurisdiction && jurisdictionsById.has(submittedJurisdiction))
+        ? submittedJurisdiction
+        : (conceptJurisdiction && jurisdictionsById.has(conceptJurisdiction) ? conceptJurisdiction : null);
+      if (!jurisdiction) {
+        errors.push(t('Select the jurisdiction for an IIBB withholding.'));
+        continue;
+      }
+      jurisdictionId = jurisdiction;
+    }
+
     lines.push({
       kind: row.kind,
       amount,
       reference,
       notes,
+      tax_levy_id: concept ? Number(concept.id) : null,
+      tax_type: taxType,
+      jurisdiction_id: jurisdictionId,
     });
   }
   return { lines, errors };
@@ -425,7 +516,16 @@ async function parsePaymentBody(req) {
   const methodRows = parseMethodRows(req.body);
   const adjustmentRows = parseAdjustmentRows(req.body);
   const methodsResult = validateMethods(methodRows, t);
-  const adjustmentsResult = validateAdjustments(adjustmentRows, cfg, t);
+
+  const withholdingConcepts = type === 'customer' ? await loadWithholdingConcepts() : [];
+  const jurisdictions = type === 'customer' ? await loadJurisdictions({ activeOnly: true }) : [];
+  const conceptsById = new Map(withholdingConcepts.map((row) => [Number(row.id), row]));
+  const jurisdictionsById = new Map(jurisdictions.map((row) => [Number(row.id), row]));
+  const adjustmentsResult = validateAdjustments(adjustmentRows, cfg, t, {
+    conceptsById,
+    jurisdictionsById,
+  });
+
   const allocationResult = parseAllocations(req.body, openInvoices, t);
 
   if (methodsResult.errors.length) errors.methods = [...new Set(methodsResult.errors)].join(' ');
@@ -474,6 +574,8 @@ async function renderForm(req, res, state, status = 200) {
   const cfg = localizeType(type, req.locale);
   const partyOptions = await loadPartyOptions(type);
   const availableChecks = type === 'supplier' ? await loadAvailableChecks() : [];
+  const withholdingConcepts = type === 'customer' ? await loadWithholdingConcepts() : [];
+  const jurisdictions = type === 'customer' ? await loadJurisdictions({ activeOnly: true }) : [];
   const selected = {};
   for (const allocation of state.allocations || []) {
     selected[String(allocation.invoice_id)] = allocation.amount;
@@ -489,6 +591,9 @@ async function renderForm(req, res, state, status = 200) {
     typeKey: type,
     partyOptions,
     availableChecks,
+    withholdingConcepts,
+    jurisdictions,
+    withholdingTypeOptions: withholdingTypeOptions(req.locale),
     partyId: state.partyId || '',
     openInvoices: state.openInvoices || [],
     selected,
@@ -595,7 +700,16 @@ async function loadPaymentDetail(id) {
   const [allocations, methods, adjustments, checks] = await Promise.all([
     query('SELECT * FROM payment_allocations WHERE payment_id = ? ORDER BY id', [id]),
     query('SELECT * FROM payment_methods WHERE payment_id = ? ORDER BY sort_order, id', [id]),
-    query('SELECT * FROM payment_adjustments WHERE payment_id = ? ORDER BY sort_order, id', [id]),
+    query(
+      `SELECT pa.*, tl.code AS tax_levy_code, tl.name AS tax_levy_name,
+              j.code AS jurisdiction_code, j.name AS jurisdiction_name
+         FROM payment_adjustments pa
+         LEFT JOIN tax_levies tl ON tl.id = pa.tax_levy_id
+         LEFT JOIN tax_jurisdictions j ON j.id = pa.jurisdiction_id
+        WHERE pa.payment_id = ?
+        ORDER BY pa.sort_order, pa.id`,
+      [id],
+    ),
     query(
       `SELECT k.*, COALESCE(c.company_name, s.company_name, k.drawer_name) AS party_name
          FROM checks k
@@ -820,9 +934,20 @@ router.post('/', async (req, res, next) => {
         const line = parsed.adjustmentLines[i];
         await conn.query(
           `INSERT INTO payment_adjustments
-             (payment_id, kind, amount, reference, notes, sort_order)
-           VALUES (?, ?, ?, ?, ?, ?)`,
-          [id, line.kind, line.amount, line.reference, line.notes, i],
+             (payment_id, kind, tax_type, jurisdiction_id, tax_levy_id,
+              amount, reference, notes, sort_order)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            id,
+            line.kind,
+            line.tax_type || 'none',
+            line.jurisdiction_id || null,
+            line.tax_levy_id || null,
+            line.amount,
+            line.reference,
+            line.notes,
+            i,
+          ],
         );
       }
       for (const allocation of parsed.allocations) {
@@ -870,6 +995,7 @@ router.get('/:id(\\d+)/print', async (req, res, next) => {
       adjustmentLabels: Object.fromEntries(
         Object.entries(ADJUSTMENT_LABELS).map(([value, label]) => [value, req.t(label)]),
       ),
+      withholdingTypeLabels: withholdingTypeLabels(req.locale),
     });
   } catch (err) {
     next(err);
@@ -900,6 +1026,7 @@ router.get('/:id(\\d+)', async (req, res, next) => {
       adjustmentLabels: Object.fromEntries(
         Object.entries(ADJUSTMENT_LABELS).map(([value, label]) => [value, req.t(label)]),
       ),
+      withholdingTypeLabels: withholdingTypeLabels(req.locale),
     });
   } catch (err) {
     next(err);

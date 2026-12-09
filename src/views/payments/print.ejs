@@ -112,6 +112,7 @@
           <thead>
             <tr class="border-y border-gray-200 bg-gray-50 text-[10px] uppercase tracking-wide text-gray-500">
               <th class="py-2.5 pl-3 pr-2 font-semibold"><%= t('Type') %></th>
+              <th class="px-2 py-2.5 font-semibold"><%= t('Classification') %></th>
               <th class="px-2 py-2.5 font-semibold"><%= t('Reference') %></th>
               <th class="py-2.5 pl-2 pr-3 text-right font-semibold"><%= t('Amount') %></th>
             </tr>
@@ -120,7 +121,14 @@
             <% payment.adjustments.forEach(adjustment => { %>
               <tr class="border-b border-gray-100">
                 <td class="py-3 pl-3 pr-2 font-medium text-gray-800"><%= adjustmentLabels[adjustment.kind] || adjustment.kind %></td>
-                <td class="px-2 py-3 text-gray-600"><%= adjustment.reference || '—' %></td>
+                <td class="px-2 py-3 text-gray-600">
+                  <% if (adjustment.kind === 'withholding') { %>
+                    <%= withholdingTypeLabels[adjustment.tax_type] || t('Unclassified') %><% if (adjustment.tax_levy_name) { %> · <%= adjustment.tax_levy_name %><% } %><% if (adjustment.tax_type === 'iibb' && adjustment.jurisdiction_name) { %> · <%= adjustment.jurisdiction_name %><% } %>
+                  <% } else { %>
+                    -
+                  <% } %>
+                </td>
+                <td class="px-2 py-3 text-gray-600"><%= adjustment.reference || '-' %></td>
                 <td class="py-3 pl-2 pr-3 text-right font-medium whitespace-nowrap"><%= money(adjustment.amount) %></td>
               </tr>
             <% }) %>

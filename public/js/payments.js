@@ -185,10 +185,57 @@
     if (placeholder) placeholder.remove();
   }
 
+  function syncAdjustmentJurisdiction(row) {
+    const taxType = row.querySelector('[data-adjustment-tax-type]');
+    const wrap = row.querySelector('[data-adjustment-jurisdiction-wrap]');
+    const jurisdiction = row.querySelector('[data-adjustment-jurisdiction]');
+    if (!taxType || !jurisdiction) return;
+    const needsJurisdiction = taxType.value === 'iibb';
+    if (wrap) wrap.classList.toggle('hidden', !needsJurisdiction);
+    if (!needsJurisdiction) jurisdiction.value = '';
+  }
+
+  function syncAdjustmentClassification(row) {
+    const kind = row.querySelector('select[name="adjustment_kind[]"]');
+    const block = row.querySelector('[data-adjustment-classification]');
+    if (!block) return;
+    const isWithholding = Boolean(kind && kind.value === 'withholding');
+    block.classList.toggle('hidden', !isWithholding);
+    if (isWithholding) syncAdjustmentJurisdiction(row);
+  }
+
+  function applyAdjustmentConcept(row) {
+    const concept = row.querySelector('[data-adjustment-tax-levy]');
+    if (!concept) return;
+    const option = concept.selectedOptions[0];
+    if (!option || !option.value) {
+      syncAdjustmentClassification(row);
+      return;
+    }
+    const taxType = row.querySelector('[data-adjustment-tax-type]');
+    const jurisdiction = row.querySelector('[data-adjustment-jurisdiction]');
+    if (taxType && option.dataset.taxType) taxType.value = option.dataset.taxType;
+    if (jurisdiction && option.dataset.jurisdictionId) {
+      jurisdiction.value = option.dataset.jurisdictionId;
+    }
+    syncAdjustmentClassification(row);
+  }
+
   function bindAdjustmentRow(row) {
     row.querySelectorAll('[data-adjustment-amount]').forEach((input) => input.addEventListener('input', recalculate));
-    const select = row.querySelector('select[name="adjustment_kind[]"]');
-    if (select) select.addEventListener('change', recalculate);
+    const kind = row.querySelector('select[name="adjustment_kind[]"]');
+    if (kind) {
+      kind.addEventListener('change', () => {
+        syncAdjustmentClassification(row);
+        recalculate();
+      });
+    }
+    const concept = row.querySelector('[data-adjustment-tax-levy]');
+    if (concept) concept.addEventListener('change', () => applyAdjustmentConcept(row));
+    const taxType = row.querySelector('[data-adjustment-tax-type]');
+    if (taxType) taxType.addEventListener('change', () => syncAdjustmentJurisdiction(row));
+    syncAdjustmentClassification(row);
+
     const remove = row.querySelector('[data-remove-adjustment]');
     if (!remove) return;
     remove.addEventListener('click', () => {
