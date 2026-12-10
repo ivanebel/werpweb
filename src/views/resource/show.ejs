@@ -346,8 +346,8 @@
       <% related.forEach(section => { %>
         <div class="card mt-5">
           <div class="card-header">
-            <h2 class="card-title"><%= section.title %></h2>
-            <% if (section.href) { %><a href="<%= section.href %>" class="btn btn-secondary btn-sm">View all</a><% } %>
+            <h2 class="card-title"><%= t(section.title) %></h2>
+            <% if (section.href) { %><a href="<%= section.href %>" class="btn btn-secondary btn-sm"><%= t('View all') %></a><% } %>
           </div>
           <% if (section.rows && section.rows.length) { %>
             <div class="table-wrap">
@@ -355,7 +355,7 @@
                 <thead>
                   <tr>
                     <% section.columns.forEach(col => { %>
-                      <th class="table-th <%= col.align === 'right' ? 'text-right' : '' %>"><%= col.label %></th>
+                      <th class="table-th <%= col.align === 'right' ? 'text-right' : '' %>"><%= t(col.label) %></th>
                     <% }) %>
                   </tr>
                 </thead>
@@ -378,6 +378,8 @@
                             <%= h.formatNumber(v, 0) %>
                           <% } else if (col.type === 'stock_note') { %>
                             <span class="text-gray-600 dark:text-gray-300"><%= h.localizeStockNote(v) %></span>
+                          <% } else if (col.type === 'key') { %>
+                            <span class="text-gray-600 dark:text-gray-300"><%= t(v) %></span>
                           <% } else if (section.linkBase && col === section.columns[0]) { %>
                             <a href="<%= section.linkBase %>/<%= r.id %>" class="link"><%= v %></a>
                           <% } else { %>
@@ -391,7 +393,7 @@
               </table>
             </div>
           <% } else { %>
-            <p class="px-6 py-10 text-center text-sm text-gray-400"><%= section.emptyText || t('Nothing to show yet.') %></p>
+            <p class="px-6 py-10 text-center text-sm text-gray-400"><%= section.emptyText ? t(section.emptyText) : t('Nothing to show yet.') %></p>
           <% } %>
         </div>
       <% }) %>

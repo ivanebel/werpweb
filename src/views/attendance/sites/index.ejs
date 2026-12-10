@@ -24,12 +24,13 @@
 
       <div class="card">
         <div class="table-wrap">
-          <table class="table-base min-w-[1000px]">
+          <table class="table-base min-w-[1150px]">
             <thead>
               <tr>
                 <th class="table-th"><%= t('Site') %></th>
                 <th class="table-th"><%= t('Type') %></th>
                 <th class="table-th"><%= t('Point of sale') %></th>
+                <th class="table-th text-right"><%= t('Employees') %></th>
                 <th class="table-th"><%= t('Geofence') %></th>
                 <th class="table-th"><%= t('Status') %></th>
                 <th class="table-th text-right"><%= t('Punches') %></th>
@@ -45,6 +46,7 @@
                   </td>
                   <td class="table-td capitalize"><%= site.kind === 'pos' ? t('Point of sale') : site.kind === 'factory' ? t('Factory') : t('Other') %></td>
                   <td class="table-td"><%= site.pos_name ? `${site.pos_code ? `${site.pos_code} · ` : ''}${site.pos_name}` : '—' %></td>
+                  <td class="table-td text-right font-medium"><%= h.formatNumber(site.employee_count, 0) %></td>
                   <td class="table-td text-gray-500 dark:text-gray-400">
                     <% if (site.geofence_lat !== null && site.geofence_lng !== null) { %>
                       <span class="font-mono text-xs"><%= site.geofence_lat %>, <%= site.geofence_lng %></span>
@@ -58,6 +60,7 @@
                   <td class="table-td text-right">
                     <div class="flex flex-wrap items-center justify-end gap-1">
                       <a href="/attendance/sites/<%= site.id %>/qr" class="btn btn-secondary btn-sm"><%= t('QR') %></a>
+                      <a href="/attendance/sites/<%= site.id %>/employees" class="btn btn-secondary btn-sm"><%= t('Employees') %></a>
                       <a href="/attendance/sites/<%= site.id %>/edit" class="btn btn-secondary btn-sm"><%= t('Edit') %></a>
                       <form method="POST" action="/attendance/sites/<%= site.id %>/delete" data-confirm="<%= t('Delete attendance site {name}?', { name: site.name }) %>">
                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -69,7 +72,7 @@
               <% }) %>
               <% if (!sites.length) { %>
                 <tr>
-                  <td colspan="7" class="px-6 py-16 text-center">
+                  <td colspan="8" class="px-6 py-16 text-center">
                     <p class="text-sm font-medium text-gray-700 dark:text-gray-300"><%= t('No attendance sites yet') %></p>
                     <p class="mt-1 text-sm text-gray-400"><%= t('Create one site for the factory and one for each store.') %></p>
                     <a href="/attendance/sites/new" class="btn btn-primary btn-sm mt-4"><%= t('New site') %></a>

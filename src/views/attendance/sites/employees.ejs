@@ -1,0 +1,126 @@
+<%- include('/layouts/head') %>
+<%- include('/layouts/sidebar') %>
+<div class="flex min-h-screen flex-col lg:pl-[290px]">
+  <%- include('/layouts/header') %>
+  <main class="flex-1 p-4 md:p-6">
+    <div class="mx-auto max-w-[1200px]">
+      <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+        <div>
+          <h1 class="page-title"><%= t('Employees at {site}', { site: site.name }) %></h1>
+          <p class="page-subtitle"><%= t('Assign the employees that clock in at this location. For point-of-sale locations you can also choose the point of sale that corresponds to each employee.') %></p>
+          <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+            <span class="font-mono"><%= site.code %></span>
+            <span>·</span>
+            <span><%= site.kind === 'pos' ? t('Point of sale') : site.kind === 'factory' ? t('Factory') : t('Other') %></span>
+            <% if (site.pos_name) { %>
+              <span>·</span>
+              <span><%= t('Site point of sale') %>: <%= site.pos_code ? `${site.pos_code} · ` : '' %><%= site.pos_name %></span>
+            <% } %>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <a href="/attendance/sites" class="btn btn-secondary btn-sm"><%= t('Back to sites') %></a>
+          <a href="/attendance/sites/<%= site.id %>/qr" class="btn btn-secondary btn-sm"><%= t('View QR') %></a>
+        </div>
+      </div>
+
+      <% if (Object.keys(errors || {}).length) { %>
+        <div class="mb-5 rounded-xl border border-error-200 bg-error-50 p-4 dark:border-error-500/30 dark:bg-error-500/10">
+          <p class="text-sm font-semibold text-error-700 dark:text-error-400"><%= t('Please fix the following:') %></p>
+          <ul class="mt-1 list-inside list-disc text-sm text-error-600 dark:text-error-400">
+            <% Object.values(errors).forEach((message) => { %><li><%= message %></li><% }) %>
+          </ul>
+        </div>
+      <% } %>
+
+      <form method="POST" action="/attendance/sites/<%= site.id %>/employees" class="card">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title"><%= t('Assigned employees') %></h2>
+            <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('An employee can be assigned to more than one location.') %></p>
+          </div>
+          <span class="rounded-full bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300"><%= h.pluralize(selectedIds.size, 'employee', 'employees', locale) %></span>
+        </div>
+
+        <div class="table-wrap">
+          <table class="table-base min-w-[900px]">
+            <thead>
+              <tr>
+                <th class="table-th w-12">
+                  <input type="checkbox" class="form-checkbox" data-select-all-employees title="<%= t('Select all') %>">
+                </th>
+                <th class="table-th"><%= t('Employee') %></th>
+                <th class="table-th"><%= t('Department') %></th>
+                <th class="table-th"><%= t('Status') %></th>
+                <% if (site.kind === 'pos') { %>
+                  <th class="table-th"><%= t('Point of sale for this employee') %></th>
+                <% } %>
+              </tr>
+            </thead>
+            <tbody>
+              <% employees.forEach((employee) => { const checked = selectedIds.has(String(employee.id)); %>
+                <tr class="table-row <%= Number(employee.status === 'inactive') ? 'opacity-60' : '' %>">
+                  <td class="table-td">
+                    <input type="checkbox" class="form-checkbox" name="employee_id[]" value="<%= employee.id %>" <%= checked ? 'checked' : '' %> data-employee-check>
+                  </td>
+                  <td class="table-td">
+                    <p class="font-medium text-gray-900 dark:text-white/90"><%= employee.last_name %>, <%= employee.first_name %></p>
+                    <p class="mt-0.5 font-mono text-xs text-gray-400"><%= employee.employee_no %></p>
+                  </td>
+                  <td class="table-td"><%= employee.department || '—' %></td>
+                  <td class="table-td"><%- statusBadge(employee.status) %></td>
+                  <% if (site.kind === 'pos') { %>
+                    <td class="table-td">
+                      <select name="pos_location_id_<%= employee.id %>" class="form-select">
+                        <option value="">
+                          <%= site.pos_name ? t('Site default: {pos}', { pos: `${site.pos_code ? `${site.pos_code} · ` : ''}${site.pos_name}` }) : t('No point of sale') %>
+                        </option>
+                        <% posLocations.forEach((location) => { %>
+                          <option value="<%= location.id %>" <%= String(posSelections[String(employee.id)] || '') === String(location.id) ? 'selected' : '' %>>
+                            <%= location.code %> · <%= location.name %><%= location.status === 'inactive' ? ` (${t('Inactive')})` : '' %>
+                          </option>
+                        <% }) %>
+                      </select>
+                    </td>
+                  <% } %>
+                </tr>
+              <% }) %>
+              <% if (!employees.length) { %>
+                <tr>
+                  <td colspan="<%= site.kind === 'pos' ? 5 : 4 %>" class="px-6 py-12 text-center text-sm text-gray-400">
+                    <%= t('No employees found.') %>
+                  </td>
+                </tr>
+              <% } %>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="flex flex-col-reverse justify-end gap-3 border-t border-gray-100 px-5 py-4 dark:border-gray-800 sm:flex-row md:px-6">
+          <a href="/attendance/sites" class="btn btn-secondary"><%= t('Cancel') %></a>
+          <button type="submit" class="btn btn-primary"><%= t('Save assignments') %></button>
+        </div>
+      </form>
+    </div>
+  </main>
+  <%- include('/layouts/footer') %>
+</div>
+<script>
+  (function () {
+    const master = document.querySelector('[data-select-all-employees]');
+    if (!master) return;
+    const boxes = () => Array.from(document.querySelectorAll('[data-employee-check]'));
+    const sync = () => {
+      const all = boxes();
+      master.checked = all.length > 0 && all.every((box) => box.checked);
+      master.indeterminate = all.some((box) => box.checked) && !master.checked;
+    };
+    master.addEventListener('change', () => {
+      boxes().forEach((box) => { box.checked = master.checked; });
+      sync();
+    });
+    boxes().forEach((box) => box.addEventListener('change', sync));
+    sync();
+  })();
+</script>

@@ -106,7 +106,35 @@ const resourceRouter = makeResourceRouter({
         LIMIT 10`,
       [row.id],
     );
+    const siteAssignments = await query(
+      `SELECT s.id, s.code, s.name, s.kind, eas.pos_location_id,
+              p.code AS pos_code, p.name AS pos_name
+         FROM employee_attendance_sites eas
+         JOIN attendance_sites s ON s.id = eas.attendance_site_id
+         LEFT JOIN pos_locations p ON p.id = eas.pos_location_id
+        WHERE eas.employee_id = ?
+        ORDER BY s.name`,
+      [row.id],
+    );
     return [
+      {
+        title: 'Attendance locations',
+        href: '/attendance/sites',
+        columns: [
+          { key: 'site_name', label: 'Location' },
+          { key: 'site_kind', label: 'Type', type: 'key' },
+          { key: 'pos_name', label: 'Point of sale' },
+        ],
+        rows: siteAssignments.map((assignment) => ({
+          id: assignment.id,
+          site_name: `${assignment.name} (${assignment.code})`,
+          site_kind: assignment.kind === 'pos' ? 'Point of sale' : assignment.kind === 'factory' ? 'Factory' : 'Other',
+          pos_name: assignment.pos_name
+            ? `${assignment.pos_code ? `${assignment.pos_code} · ` : ''}${assignment.pos_name}`
+            : '—',
+        })),
+        emptyText: 'No attendance locations assigned yet. Assign them from Attendance sites.',
+      },
       {
         title: 'Shift assignments',
         href: '/shifts',

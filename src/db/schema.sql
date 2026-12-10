@@ -2474,6 +2474,25 @@ CREATE TABLE IF NOT EXISTS attendance_sites (
   KEY idx_attendance_sites_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS employee_attendance_sites (
+  id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  employee_id        INT UNSIGNED NOT NULL,
+  attendance_site_id INT UNSIGNED NOT NULL,
+  pos_location_id    INT UNSIGNED NULL,
+  created_at         TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at         TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_employee_attendance_site (employee_id, attendance_site_id),
+  KEY idx_employee_attendance_sites_site (attendance_site_id),
+  KEY idx_employee_attendance_sites_pos (pos_location_id),
+  CONSTRAINT fk_employee_attendance_sites_employee FOREIGN KEY (employee_id)
+    REFERENCES employees (id) ON DELETE CASCADE,
+  CONSTRAINT fk_employee_attendance_sites_site FOREIGN KEY (attendance_site_id)
+    REFERENCES attendance_sites (id) ON DELETE CASCADE,
+  CONSTRAINT fk_employee_attendance_sites_pos FOREIGN KEY (pos_location_id)
+    REFERENCES pos_locations (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS employee_portal_credentials (
   employee_id     INT UNSIGNED NOT NULL,
   pin_hash        VARCHAR(255) NOT NULL,

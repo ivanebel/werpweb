@@ -399,6 +399,116 @@ async function renderSiteForm(req, res, { status = 200, mode = 'create', row = n
   });
 }
 
+function asList(value) {
+  if (value === undefined || value === null) return [];
+  return Array.isArray(value) ? value : [value];
+}
+
+async function loadSiteWithPos(siteId) {
+  return one(
+    `SELECT s.*, p.code AS pos_code, p.name AS pos_name
+       FROM attendance_sites s
+       LEFT JOIN pos_locations p ON p.id = s.pos_location_id
+      WHERE s.id = ? LIMIT 1`,
+    [siteId],
+  );
+}
+
+async function renderSiteEmployees(req, res, { status = 200, site, values = null, errors = {} } = {}) {
+  const [employees, posLocations] = await Promise.all([
+    query(
+      `SELECT e.id, e.employee_no, e.first_name, e.last_name, e.department, e.status,
+              eas.id AS assignment_id, eas.pos_location_id AS assigned_pos_location_id
+         FROM employees e
+         LEFT JOIN employee_attendance_sites eas
+           ON eas.employee_id = e.id AND eas.attendance_site_id = ?
+        ORDER BY e.status = 'inactive', e.last_name, e.first_name`,
+      [site.id],
+    ),
+    query(
+      `SELECT id, code, name, status
+         FROM pos_locations
+        ORDER BY name`,
+    ),
+  ]);
+  const selectedIds = values
+    ? new Set(values.employee_ids.map((id) => String(id)))
+    : new Set(employees.filter((employee) => employee.assignment_id).map((employee) => String(employee.id)));
+  const posSelections = values
+    ? values.pos
+    : Object.fromEntries(
+      employees
+        .filter((employee) => employee.assignment_id)
+        .map((employee) => [
+          String(employee.id),
+          employee.assigned_pos_location_id ? String(employee.assigned_pos_location_id) : '',
+        ]),
+    );
+  return res.status(status).render('attendance/sites/employees', {
+    title: req.t('Employees at {site}', { site: site.name }),
+    active: 'attendance',
+    breadcrumbs: [
+      { label: req.t('Attendance'), href: basePath },
+      { label: req.t('Attendance sites'), href: `${basePath}/sites` },
+      { label: site.name, href: `${basePath}/sites/${site.id}/edit` },
+      { label: req.t('Employees') },
+    ],
+    site,
+    employees,
+    posLocations,
+    selectedIds,
+    posSelections,
+    errors,
+  });
+}
+
+async function validateSiteEmployeeAssignments(site, body, req) {
+  const rawIds = asList(body.employee_id)
+    .map((id) => Number.parseInt(id, 10))
+    .filter((id) => Number.isInteger(id) && id > 0);
+  const employeeIds = [...new Set(rawIds)];
+  const errors = {};
+
+  let employees = [];
+  if (employeeIds.length) {
+    const placeholders = employeeIds.map(() => '?').join(',');
+    employees = await query(
+      `SELECT id FROM employees WHERE id IN (${placeholders})`,
+      employeeIds,
+    );
+  }
+  const validIds = new Set(employees.map((employee) => Number(employee.id)));
+  const invalidIds = employeeIds.filter((id) => !validIds.has(id));
+  if (invalidIds.length) errors.employee_id = req.t('Select valid employees.');
+
+  const posLocations = await query('SELECT id FROM pos_locations');
+  const validPosIds = new Set(posLocations.map((row) => Number(row.id)));
+  const posSelections = {};
+  const posRaw = {};
+  for (const [key, value] of Object.entries(body)) {
+    const match = key.match(/^pos_location_id_(\d+)$/);
+    if (match) posRaw[match[1]] = value;
+  }
+  for (const employeeId of employeeIds) {
+    if (!validIds.has(employeeId)) continue;
+    if (site.kind !== 'pos') {
+      posSelections[String(employeeId)] = '';
+      continue;
+    }
+    const posId = Number.parseInt(posRaw[String(employeeId)], 10) || 0;
+    if (posId && !validPosIds.has(posId)) {
+      errors.pos_location_id = req.t('Select a valid point of sale.');
+      continue;
+    }
+    posSelections[String(employeeId)] = posId ? String(posId) : '';
+  }
+
+  return {
+    values: { employee_ids: employeeIds, pos: posSelections },
+    errors,
+  };
+}
+
 async function renderPortalAccounts(req, res, { status = 200 } = {}) {
   const employees = await query(
     `SELECT e.id, e.employee_no, e.first_name, e.last_name, e.department, e.status,
@@ -425,7 +535,8 @@ router.get('/sites', manageAttendance, async (req, res, next) => {
   try {
     const sites = await query(
       `SELECT s.*, p.code AS pos_code, p.name AS pos_name,
-              (SELECT COUNT(*) FROM attendance_punches ap WHERE ap.site_id = s.id) AS punch_count
+              (SELECT COUNT(*) FROM attendance_punches ap WHERE ap.site_id = s.id) AS punch_count,
+              (SELECT COUNT(*) FROM employee_attendance_sites eas WHERE eas.attendance_site_id = s.id) AS employee_count
          FROM attendance_sites s
          LEFT JOIN pos_locations p ON p.id = s.pos_location_id
         ORDER BY s.status, s.name`,
@@ -484,6 +595,55 @@ router.post('/sites', manageAttendance, async (req, res, next) => {
   }
 });
 
+router.get('/sites/:id(\\d+)/employees', manageAttendance, async (req, res, next) => {
+  try {
+    const site = await loadSiteWithPos(req.params.id);
+    if (!site) {
+      return next(Object.assign(new Error(req.t('Attendance site not found.')), { status: 404 }));
+    }
+    return renderSiteEmployees(req, res, { site });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/sites/:id(\\d+)/employees', manageAttendance, async (req, res, next) => {
+  try {
+    const site = await loadSiteWithPos(req.params.id);
+    if (!site) {
+      return next(Object.assign(new Error(req.t('Attendance site not found.')), { status: 404 }));
+    }
+    const { values, errors } = await validateSiteEmployeeAssignments(site, req.body, req);
+    if (Object.keys(errors).length) {
+      return renderSiteEmployees(req, res, { status: 422, site, values, errors });
+    }
+    await withTransaction(async (conn) => {
+      await conn.query(
+        'DELETE FROM employee_attendance_sites WHERE attendance_site_id = ?',
+        [site.id],
+      );
+      if (values.employee_ids.length) {
+        await conn.query(
+          `INSERT INTO employee_attendance_sites
+             (employee_id, attendance_site_id, pos_location_id)
+           VALUES ?`,
+          [
+            values.employee_ids.map((employeeId) => [
+              employeeId,
+              site.id,
+              values.pos[String(employeeId)] ? Number(values.pos[String(employeeId)]) : null,
+            ]),
+          ],
+        );
+      }
+    });
+    req.flash('success', req.t('Attendance location assignments saved.'));
+    return res.redirect(`${basePath}/sites/${site.id}/employees`);
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/sites/:id(\\d+)/edit', manageAttendance, async (req, res, next) => {
   try {
     const site = await one('SELECT * FROM attendance_sites WHERE id = ? LIMIT 1', [req.params.id]);
@@ -530,6 +690,12 @@ router.post('/sites/:id(\\d+)', manageAttendance, async (req, res, next) => {
         site.id,
       ],
     );
+    if (values.kind !== 'pos') {
+      await query(
+        'UPDATE employee_attendance_sites SET pos_location_id = NULL WHERE attendance_site_id = ?',
+        [site.id],
+      );
+    }
     req.flash('success', req.t('Attendance site updated.'));
     return res.redirect(`${basePath}/sites`);
   } catch (err) {
