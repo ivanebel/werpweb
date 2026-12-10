@@ -1,0 +1,104 @@
+<%- include('/layouts/head') %>
+<%- include('/layouts/sidebar') %>
+<div class="flex min-h-screen flex-col lg:pl-[290px]">
+  <%- include('/layouts/header') %>
+  <main class="flex-1 p-4 md:p-6">
+    <div class="mx-auto max-w-[1400px]">
+      <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <h1 class="page-title"><%= t('Customer withholding defaults') %></h1>
+          <p class="page-subtitle"><%= t('Assign habitual withholdings to customers. They will be suggested when recording a customer payment.') %></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <a href="/finance/taxes/withholdings" class="btn btn-secondary btn-sm">
+            <%- include('/partials/icon', { name: 'arrow-left', className: 'h-4 w-4' }) %>
+            <%= t('Tax withholdings') %>
+          </a>
+          <a href="/finance/taxes/customer-withholdings/new<%= selectedCustomerId ? `?customer_id=${selectedCustomerId}` : '' %>" class="btn btn-primary btn-sm">
+            <%- include('/partials/icon', { name: 'plus', className: 'h-4 w-4' }) %>
+            <%= t('New customer withholding') %>
+          </a>
+        </div>
+      </div>
+
+      <div class="card mb-5 p-4 md:p-5">
+        <form method="GET" action="/finance/taxes/customer-withholdings" class="flex flex-wrap items-end gap-3">
+          <div class="w-full sm:w-96">
+            <label for="customer-filter" class="form-label"><%= t('Customer') %></label>
+            <select id="customer-filter" name="customer_id" class="form-select">
+              <option value=""><%= t('All customers') %></option>
+              <% customers.forEach((customer) => { %>
+                <option value="<%= customer.id %>" <%= String(selectedCustomerId) === String(customer.id) ? 'selected' : '' %>>
+                  <%= customer.company_name %><% if (customer.customer_no) { %> (<%= customer.customer_no %>)<% } %>
+                </option>
+              <% }) %>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-secondary"><%= t('Apply') %></button>
+          <% if (selectedCustomerId) { %>
+            <a href="/finance/taxes/customer-withholdings" class="btn btn-ghost"><%= t('Reset') %></a>
+          <% } %>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="table-wrap">
+          <table class="table-base min-w-[900px]">
+            <thead>
+              <tr>
+                <th class="table-th"><%= t('Customer') %></th>
+                <th class="table-th"><%= t('Withholding concept') %></th>
+                <th class="table-th"><%= t('Tax type') %></th>
+                <th class="table-th"><%= t('Jurisdiction') %></th>
+                <th class="table-th text-right"><%= t('Rate (%)') %></th>
+                <th class="table-th"><%= t('Status') %></th>
+                <th class="table-th text-right"><%= t('Actions') %></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% rows.forEach((row) => { %>
+                <tr class="table-row">
+                  <td class="table-td">
+                    <p class="font-medium text-gray-900 dark:text-white/90"><%= row.company_name %></p>
+                    <p class="mt-0.5 font-mono text-xs text-gray-400"><%= row.customer_no %></p>
+                  </td>
+                  <td class="table-td">
+                    <p class="font-medium text-gray-800 dark:text-gray-200"><%= row.levy_code %> — <%= row.levy_name %></p>
+                    <p class="mt-0.5 text-xs text-gray-400"><%= t('Default') %>: <%= h.formatNumber(row.default_percentage, 2) %>%</p>
+                  </td>
+                  <td class="table-td"><%= t((withholdingTypeOptions.find((item) => item.value === row.tax_type) || { label: row.tax_type }).label) %></td>
+                  <td class="table-td text-gray-500 dark:text-gray-400">
+                    <%= row.jurisdiction_name || '—' %><% if (row.jurisdiction_code) { %> (<%= row.jurisdiction_code %>)<% } %>
+                  </td>
+                  <td class="table-td text-right font-medium"><%= h.formatNumber(row.percentage, 2) %>%</td>
+                  <td class="table-td"><%- statusBadge(row.status) %></td>
+                  <td class="table-td">
+                    <div class="flex items-center justify-end gap-1">
+                      <a href="/finance/taxes/customer-withholdings/<%= row.id %>/edit" class="btn-icon" title="<%= t('Edit') %>">
+                        <%- include('/partials/icon', { name: 'pencil', className: 'h-4 w-4' }) %>
+                      </a>
+                      <form method="POST" action="/finance/taxes/customer-withholdings/<%= row.id %>/delete" data-confirm="<%= t('Delete this customer withholding default?') %>">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <button type="submit" class="btn-icon text-error-500 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-500/10" title="<%= t('Delete') %>">
+                          <%- include('/partials/icon', { name: 'trash', className: 'h-4 w-4' }) %>
+                        </button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              <% }) %>
+              <% if (!rows.length) { %>
+                <tr>
+                  <td colspan="7" class="px-6 py-14 text-center text-sm text-gray-400">
+                    <%= t('No customer withholding defaults configured yet.') %>
+                  </td>
+                </tr>
+              <% } %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+  <%- include('/layouts/footer') %>
+</div>

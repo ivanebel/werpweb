@@ -455,7 +455,7 @@ async function loadDraftPurchaseSummary(from, to) {
 
 async function loadWithholdings(from, to) {
   return query(
-    `SELECT pa.id, pa.payment_id, pa.amount, pa.reference, pa.notes, pa.tax_type,
+    `SELECT pa.id, pa.payment_id, pa.amount, pa.percentage, pa.reference, pa.notes, pa.tax_type,
             pa.jurisdiction_id, pa.tax_levy_id,
             j.code AS jurisdiction_code, j.name AS jurisdiction_name,
             tl.code AS tax_levy_code, tl.name AS tax_levy_name,
@@ -566,7 +566,12 @@ async function buildTaxReport(from, to) {
     includePosSales ? [...sales, ...posSales] : sales,
     purchases,
   );
-  const vatNet = round2(outputVat - inputVat);
+  const vatWithholdings = round2(withholdings.reduce((sum, row) => {
+    const type = WITHHOLDING_TYPES.includes(row.tax_type) ? row.tax_type : 'none';
+    return type === 'vat' ? sum + Number(row.amount || 0) : sum;
+  }, 0));
+  const vatNetBeforeWithholdings = round2(outputVat - inputVat);
+  const vatNet = round2(vatNetBeforeWithholdings - vatWithholdings);
 
   const perceptionByJurisdiction = new Map();
   const perceptionRows = perceptions.map((row) => {
@@ -760,7 +765,9 @@ async function buildTaxReport(from, to) {
     vat: {
       output: outputVat,
       input: inputVat,
+      withholdings: vatWithholdings,
       net: vatNet,
+      netBeforeWithholdings: vatNetBeforeWithholdings,
       payable: Math.max(0, vatNet),
       credit: Math.max(0, round2(-vatNet)),
       byRate: vatByRate,

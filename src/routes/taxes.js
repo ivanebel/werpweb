@@ -594,6 +594,228 @@ router.post('/withholdings/:id(\\d+)', async (req, res, next) => {
 });
 
 // ------------------------------------------------------------ levies registry
+// ------------------------------------------------- customer withholding defaults
+const customerWithholdingsPath = `${basePath}/customer-withholdings`;
+
+async function customerWithholdingOptions(includeTaxLevyId = null) {
+  const levyParams = [];
+  let levyWhere = "l.levy_type = 'withholding' AND l.status = 'active'";
+  if (includeTaxLevyId) {
+    levyWhere += ' OR (l.levy_type = \'withholding\' AND l.id = ?)';
+    levyParams.push(includeTaxLevyId);
+  }
+  const [customers, concepts] = await Promise.all([
+    query(
+      `SELECT id, customer_no, company_name, status
+         FROM customers
+        ORDER BY company_name`,
+    ),
+    query(
+      `SELECT l.id, l.code, l.name, l.tax_type, l.jurisdiction_id, l.default_percentage,
+              l.status, j.name AS jurisdiction_name, j.code AS jurisdiction_code
+         FROM tax_levies l
+         LEFT JOIN tax_jurisdictions j ON j.id = l.jurisdiction_id
+        WHERE ${levyWhere}
+        ORDER BY l.tax_type, l.code, l.name`,
+      levyParams,
+    ),
+  ]);
+  return { customers, concepts };
+}
+
+async function renderCustomerWithholdingForm(req, res, { row, errors = {}, status = 200 } = {}) {
+  const { customers, concepts } = await customerWithholdingOptions(row.tax_levy_id || null);
+  return res.status(status).render('finance/taxes/customer-withholdings/form', {
+    title: row.id ? req.t('Edit customer withholding') : req.t('New customer withholding'),
+    active: 'finance-taxes',
+    breadcrumbs: [
+      { label: req.t('Taxes'), href: basePath },
+      { label: req.t('Customer withholding defaults'), href: customerWithholdingsPath },
+      { label: row.id ? req.t('Edit') : req.t('New') },
+    ],
+    row,
+    errors,
+    customers,
+    concepts,
+    withholdingTypeOptions,
+  });
+}
+
+async function validateCustomerWithholding(body, existingId, req) {
+  const rawPercentage = String(body.percentage ?? '').trim();
+  const percentage = Number(rawPercentage);
+  const values = {
+    customer_id: Number.parseInt(body.customer_id, 10) || 0,
+    tax_levy_id: Number.parseInt(body.tax_levy_id, 10) || 0,
+    percentage: Number.isFinite(percentage)
+      ? Math.round((percentage + Number.EPSILON) * 10000) / 10000
+      : 0,
+    status: body.status === 'inactive' ? 'inactive' : 'active',
+  };
+  const errors = {};
+
+  const customer = values.customer_id
+    ? await one('SELECT id FROM customers WHERE id = ? LIMIT 1', [values.customer_id])
+    : null;
+  if (!customer) errors.customer_id = req.t('Select a customer.');
+
+  const concept = values.tax_levy_id
+    ? await one(
+      "SELECT id FROM tax_levies WHERE id = ? AND levy_type = 'withholding' LIMIT 1",
+      [values.tax_levy_id],
+    )
+    : null;
+  if (!concept) errors.tax_levy_id = req.t('Select a withholding concept.');
+
+  if (!rawPercentage || !Number.isFinite(percentage) || percentage < 0 || percentage > 100) {
+    errors.percentage = req.t('Percentage must be between 0 and 100.');
+  }
+
+  if (!errors.customer_id && !errors.tax_levy_id) {
+    const duplicate = await one(
+      `SELECT id FROM customer_tax_withholdings
+        WHERE customer_id = ? AND tax_levy_id = ?${existingId ? ' AND id <> ?' : ''}
+        LIMIT 1`,
+      existingId
+        ? [values.customer_id, values.tax_levy_id, existingId]
+        : [values.customer_id, values.tax_levy_id],
+    );
+    if (duplicate) errors.tax_levy_id = req.t('This customer already has this withholding assigned.');
+  }
+
+  return { values, errors };
+}
+
+router.get('/customer-withholdings', async (req, res, next) => {
+  try {
+    const customerId = Number.parseInt(req.query.customer_id, 10) || 0;
+    const rows = await query(
+      `SELECT ctw.*, c.customer_no, c.company_name,
+              l.code AS levy_code, l.name AS levy_name, l.tax_type, l.default_percentage,
+              l.status AS levy_status, j.name AS jurisdiction_name, j.code AS jurisdiction_code
+         FROM customer_tax_withholdings ctw
+         JOIN customers c ON c.id = ctw.customer_id
+         JOIN tax_levies l ON l.id = ctw.tax_levy_id
+         LEFT JOIN tax_jurisdictions j ON j.id = l.jurisdiction_id
+        ${customerId ? 'WHERE ctw.customer_id = ?' : ''}
+        ORDER BY c.company_name, l.name`,
+      customerId ? [customerId] : [],
+    );
+    const customers = await query(
+      'SELECT id, customer_no, company_name FROM customers ORDER BY company_name',
+    );
+    return res.render('finance/taxes/customer-withholdings/index', {
+      title: req.t('Customer withholding defaults'),
+      active: 'finance-taxes',
+      breadcrumbs: [
+        { label: req.t('Taxes'), href: basePath },
+        { label: req.t('Customer withholding defaults') },
+      ],
+      rows,
+      customers,
+      selectedCustomerId: customerId,
+      withholdingTypeOptions,
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/customer-withholdings/new', (req, res, next) => {
+  renderCustomerWithholdingForm(req, res, {
+    row: {
+      id: null,
+      customer_id: req.query.customer_id || '',
+      tax_levy_id: '',
+      percentage: '',
+      status: 'active',
+    },
+  }).catch(next);
+});
+
+router.post('/customer-withholdings', async (req, res, next) => {
+  try {
+    const { values, errors } = await validateCustomerWithholding(req.body, 0, req);
+    if (Object.keys(errors).length) {
+      return renderCustomerWithholdingForm(req, res, {
+        row: { ...values, id: null },
+        errors,
+        status: 422,
+      });
+    }
+    await query(
+      `INSERT INTO customer_tax_withholdings (customer_id, tax_levy_id, percentage, status)
+       VALUES (?, ?, ?, ?)`,
+      [values.customer_id, values.tax_levy_id, values.percentage, values.status],
+    );
+    req.flash('success', 'Customer withholding default created.');
+    return res.redirect(customerWithholdingsPath);
+  } catch (error) {
+    if (error.code === 'ER_DUP_ENTRY') {
+      req.flash('error', 'This customer already has this withholding assigned.');
+      return res.redirect(`${customerWithholdingsPath}/new`);
+    }
+    return next(error);
+  }
+});
+
+router.get('/customer-withholdings/:id(\\d+)/edit', async (req, res, next) => {
+  try {
+    const row = await one('SELECT * FROM customer_tax_withholdings WHERE id = ? LIMIT 1', [req.params.id]);
+    if (!row) {
+      return next(Object.assign(new Error(req.t('Customer withholding default not found.')), { status: 404 }));
+    }
+    return renderCustomerWithholdingForm(req, res, { row });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post('/customer-withholdings/:id(\\d+)', async (req, res, next) => {
+  try {
+    const existing = await one('SELECT * FROM customer_tax_withholdings WHERE id = ? LIMIT 1', [req.params.id]);
+    if (!existing) {
+      return next(Object.assign(new Error(req.t('Customer withholding default not found.')), { status: 404 }));
+    }
+    const { values, errors } = await validateCustomerWithholding(req.body, existing.id, req);
+    if (Object.keys(errors).length) {
+      return renderCustomerWithholdingForm(req, res, {
+        row: { ...existing, ...values },
+        errors,
+        status: 422,
+      });
+    }
+    await query(
+      `UPDATE customer_tax_withholdings
+          SET customer_id = ?, tax_levy_id = ?, percentage = ?, status = ?
+        WHERE id = ?`,
+      [values.customer_id, values.tax_levy_id, values.percentage, values.status, existing.id],
+    );
+    req.flash('success', 'Customer withholding default updated.');
+    return res.redirect(customerWithholdingsPath);
+  } catch (error) {
+    if (error.code === 'ER_DUP_ENTRY') {
+      req.flash('error', 'This customer already has this withholding assigned.');
+      return res.redirect(`${customerWithholdingsPath}/${req.params.id}/edit`);
+    }
+    return next(error);
+  }
+});
+
+router.post('/customer-withholdings/:id(\\d+)/delete', async (req, res, next) => {
+  try {
+    const existing = await one('SELECT id FROM customer_tax_withholdings WHERE id = ? LIMIT 1', [req.params.id]);
+    if (!existing) {
+      return next(Object.assign(new Error(req.t('Customer withholding default not found.')), { status: 404 }));
+    }
+    await query('DELETE FROM customer_tax_withholdings WHERE id = ?', [existing.id]);
+    req.flash('success', 'Customer withholding default deleted.');
+    return res.redirect(customerWithholdingsPath);
+  } catch (error) {
+    return next(error);
+  }
+});
+
 async function renderLevyForm(req, res, { status = 200, row = null, errors = {} } = {}) {
   const jurisdictions = await taxes.loadJurisdictions();
   return res.status(status).render('finance/taxes/levies/form', {

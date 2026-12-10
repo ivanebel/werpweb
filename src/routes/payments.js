@@ -213,6 +213,23 @@ async function loadWithholdingConcepts() {
   );
 }
 
+async function loadCustomerWithholdingDefaults(customerId) {
+  const id = Number.parseInt(customerId, 10) || 0;
+  if (!id) return [];
+  return query(
+    `SELECT ctw.tax_levy_id, ctw.percentage, l.tax_type, l.jurisdiction_id,
+            l.code, l.name
+       FROM customer_tax_withholdings ctw
+       JOIN tax_levies l ON l.id = ctw.tax_levy_id
+      WHERE ctw.customer_id = ?
+        AND ctw.status = 'active'
+        AND l.status = 'active'
+        AND l.levy_type = 'withholding'
+      ORDER BY l.tax_type, l.code, l.name`,
+    [id],
+  );
+}
+
 async function loadOpenInvoices(type, partyId) {
   const cfg = TYPES[type];
   const id = Number.parseInt(partyId, 10) || 0;
@@ -220,7 +237,8 @@ async function loadOpenInvoices(type, partyId) {
   const placeholders = cfg.openStatuses.map(() => '?').join(', ');
   const rows = await query(
     `SELECT id, ${cfg.numberField} AS invoice_no, invoice_date, due_date, status, total, amount_paid,
-            ROUND(total - amount_paid, 2) AS balance
+            ROUND(total - amount_paid, 2) AS balance,
+            ROUND(subtotal - tax_total - discount_total, 2) AS net_base
        FROM ${cfg.invoiceTable}
       WHERE ${cfg.partyField} = ?
         AND status IN (${placeholders})
@@ -274,6 +292,7 @@ function parseAdjustmentRows(body) {
   const taxLevyIds = asArray(body.adjustment_tax_levy_id);
   const taxTypes = asArray(body.adjustment_tax_type);
   const jurisdictionIds = asArray(body.adjustment_jurisdiction_id);
+  const percentages = asArray(body.adjustment_percentage);
   const count = Math.max(
     kinds.length,
     amounts.length,
@@ -282,6 +301,7 @@ function parseAdjustmentRows(body) {
     taxLevyIds.length,
     taxTypes.length,
     jurisdictionIds.length,
+    percentages.length,
   );
   const rows = [];
   for (let i = 0; i < count; i += 1) {
@@ -293,6 +313,7 @@ function parseAdjustmentRows(body) {
       tax_levy_id: taxLevyIds[i] === undefined ? '' : taxLevyIds[i],
       tax_type: taxTypes[i] === undefined ? '' : taxTypes[i],
       jurisdiction_id: jurisdictionIds[i] === undefined ? '' : jurisdictionIds[i],
+      percentage: percentages[i] === undefined ? '' : percentages[i],
     });
   }
   return rows;
@@ -366,6 +387,7 @@ function validateAdjustments(rows, cfg, t, { conceptsById = new Map(), jurisdict
         tax_levy_id: null,
         tax_type: 'none',
         jurisdiction_id: null,
+        percentage: 0,
       });
       continue;
     }
@@ -401,6 +423,11 @@ function validateAdjustments(rows, cfg, t, { conceptsById = new Map(), jurisdict
       jurisdictionId = jurisdiction;
     }
 
+    const rawPercentage = Number(row.percentage);
+    const percentage = Number.isFinite(rawPercentage)
+      ? Math.min(100, Math.max(0, Math.round((rawPercentage + Number.EPSILON) * 10000) / 10000))
+      : 0;
+
     lines.push({
       kind: row.kind,
       amount,
@@ -409,6 +436,7 @@ function validateAdjustments(rows, cfg, t, { conceptsById = new Map(), jurisdict
       tax_levy_id: concept ? Number(concept.id) : null,
       tax_type: taxType,
       jurisdiction_id: jurisdictionId,
+      percentage,
     });
   }
   return { lines, errors };
@@ -576,6 +604,24 @@ async function renderForm(req, res, state, status = 200) {
   const availableChecks = type === 'supplier' ? await loadAvailableChecks() : [];
   const withholdingConcepts = type === 'customer' ? await loadWithholdingConcepts() : [];
   const jurisdictions = type === 'customer' ? await loadJurisdictions({ activeOnly: true }) : [];
+  let adjustments = state.adjustments || [];
+  let suggestedWithholdings = false;
+  if (type === 'customer' && state.partyId && !adjustments.length) {
+    const defaults = await loadCustomerWithholdingDefaults(state.partyId);
+    if (defaults.length) {
+      adjustments = defaults.map((row) => ({
+        kind: 'withholding',
+        amount: '',
+        percentage: row.percentage,
+        tax_levy_id: String(row.tax_levy_id),
+        tax_type: row.tax_type,
+        jurisdiction_id: row.jurisdiction_id ? String(row.jurisdiction_id) : '',
+        reference: '',
+        notes: '',
+      }));
+      suggestedWithholdings = true;
+    }
+  }
   const selected = {};
   for (const allocation of state.allocations || []) {
     selected[String(allocation.invoice_id)] = allocation.amount;
@@ -599,7 +645,8 @@ async function renderForm(req, res, state, status = 200) {
     selected,
     form: state.form || { payment_date: todayISO(), reference: '', notes: '' },
     methods: state.methods && state.methods.length ? state.methods : [blankMethod()],
-    adjustments: state.adjustments || [],
+    adjustments,
+    suggestedWithholdings,
     methodOptions: methodOptions(req.locale),
     adjustmentOptions: adjustmentOptions(type, req.locale),
     errors: state.errors || {},
@@ -935,8 +982,8 @@ router.post('/', async (req, res, next) => {
         await conn.query(
           `INSERT INTO payment_adjustments
              (payment_id, kind, tax_type, jurisdiction_id, tax_levy_id,
-              amount, reference, notes, sort_order)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              amount, percentage, reference, notes, sort_order)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             id,
             line.kind,
@@ -944,6 +991,7 @@ router.post('/', async (req, res, next) => {
             line.jurisdiction_id || null,
             line.tax_levy_id || null,
             line.amount,
+            line.percentage || 0,
             line.reference,
             line.notes,
             i,

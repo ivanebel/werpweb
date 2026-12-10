@@ -881,6 +881,24 @@ CREATE TABLE IF NOT EXISTS customer_withholdings (
     REFERENCES withholdings (id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS customer_tax_withholdings (
+  id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  customer_id    INT UNSIGNED NOT NULL,
+  tax_levy_id    INT UNSIGNED NOT NULL,
+  percentage     DECIMAL(7,4) NOT NULL DEFAULT 0,
+  status         ENUM('active','inactive') NOT NULL DEFAULT 'active',
+  created_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_customer_tax_withholding (customer_id, tax_levy_id),
+  KEY idx_customer_tax_withholdings_customer (customer_id),
+  KEY idx_customer_tax_withholdings_levy (tax_levy_id),
+  CONSTRAINT fk_customer_tax_withholdings_customer FOREIGN KEY (customer_id)
+    REFERENCES customers (id) ON DELETE CASCADE,
+  CONSTRAINT fk_customer_tax_withholdings_levy FOREIGN KEY (tax_levy_id)
+    REFERENCES tax_levies (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS purchase_concepts (
   id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
   code        VARCHAR(10) NOT NULL,
@@ -1235,6 +1253,7 @@ CREATE TABLE IF NOT EXISTS payment_adjustments (
   jurisdiction_id INT UNSIGNED NULL,
   tax_levy_id     INT UNSIGNED NULL,
   amount          DECIMAL(14,2) NOT NULL DEFAULT 0,
+  percentage      DECIMAL(7,4) NOT NULL DEFAULT 0,
   reference       VARCHAR(120) NULL,
   notes           VARCHAR(255) NULL,
   sort_order      INT NOT NULL DEFAULT 0,

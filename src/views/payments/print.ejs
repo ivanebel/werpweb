@@ -123,7 +123,7 @@
                 <td class="py-3 pl-3 pr-2 font-medium text-gray-800"><%= adjustmentLabels[adjustment.kind] || adjustment.kind %></td>
                 <td class="px-2 py-3 text-gray-600">
                   <% if (adjustment.kind === 'withholding') { %>
-                    <%= withholdingTypeLabels[adjustment.tax_type] || t('Unclassified') %><% if (adjustment.tax_levy_name) { %> · <%= adjustment.tax_levy_name %><% } %><% if (adjustment.tax_type === 'iibb' && adjustment.jurisdiction_name) { %> · <%= adjustment.jurisdiction_name %><% } %>
+                    <%= withholdingTypeLabels[adjustment.tax_type] || t('Unclassified') %><% if (adjustment.tax_levy_name) { %> · <%= adjustment.tax_levy_name %><% } %><% if (Number(adjustment.percentage) > 0) { %> · <%= h.formatNumber(adjustment.percentage, 2) %>%<% } %><% if (adjustment.tax_type === 'iibb' && adjustment.jurisdiction_name) { %> · <%= adjustment.jurisdiction_name %><% } %>
                   <% } else { %>
                     -
                   <% } %>

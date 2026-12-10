@@ -1,0 +1,99 @@
+<%- include('/layouts/head') %>
+<%- include('/layouts/sidebar') %>
+<div class="flex min-h-screen flex-col lg:pl-[290px]">
+  <%- include('/layouts/header') %>
+  <main class="flex-1 p-4 md:p-6">
+    <div class="mx-auto max-w-[900px]">
+      <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <h1 class="page-title"><%= title %></h1>
+          <p class="page-subtitle"><%= t('Define the habitual withholding for this customer. The rate will be suggested on new customer payments.') %></p>
+        </div>
+        <a href="/finance/taxes/customer-withholdings" class="btn btn-secondary btn-sm">
+          <%- include('/partials/icon', { name: 'arrow-left', className: 'h-4 w-4' }) %>
+          <%= t('Back to customer withholding defaults') %>
+        </a>
+      </div>
+
+      <% const errorList = Object.values(errors); %>
+      <% if (errorList.length) { %>
+        <div class="mb-5 rounded-xl border border-error-200 bg-error-50 p-4 dark:border-error-500/30 dark:bg-error-500/10">
+          <ul class="list-inside list-disc text-sm text-error-600 dark:text-error-400">
+            <% errorList.forEach((message) => { %><li><%= message %></li><% }) %>
+          </ul>
+        </div>
+      <% } %>
+
+      <form method="POST" action="<%= row.id ? `/finance/taxes/customer-withholdings/${row.id}` : '/finance/taxes/customer-withholdings' %>" class="card">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="card-header">
+          <h2 class="card-title"><%= t('Customer withholding default') %></h2>
+        </div>
+        <div class="grid grid-cols-1 gap-5 p-5 md:grid-cols-2 md:p-6">
+          <div class="md:col-span-2">
+            <label for="customer_id" class="form-label"><%= t('Customer') %></label>
+            <select id="customer_id" name="customer_id" class="form-select" required>
+              <option value=""><%= t('Select a customer') %></option>
+              <% customers.forEach((customer) => { %>
+                <option value="<%= customer.id %>" <%= String(row.customer_id || '') === String(customer.id) ? 'selected' : '' %>>
+                  <%= customer.company_name %><% if (customer.customer_no) { %> (<%= customer.customer_no %>)<% } %>
+                </option>
+              <% }) %>
+            </select>
+          </div>
+
+          <div class="md:col-span-2">
+            <label for="tax_levy_id" class="form-label"><%= t('Withholding concept') %></label>
+            <select id="tax_levy_id" name="tax_levy_id" class="form-select" required data-withholding-concept>
+              <option value=""><%= t('Select a withholding concept') %></option>
+              <% concepts.forEach((concept) => { %>
+                <option
+                  value="<%= concept.id %>"
+                  data-default-percentage="<%= concept.default_percentage || 0 %>"
+                  <%= String(row.tax_levy_id || '') === String(concept.id) ? 'selected' : '' %>
+                >
+                  <%= concept.code %> — <%= concept.name %><% if (concept.jurisdiction_name) { %> · <%= concept.jurisdiction_name %><% } %><% if (concept.status === 'inactive') { %> (<%= t('Inactive') %>)<% } %>
+                </option>
+              <% }) %>
+            </select>
+            <p class="form-help"><%= t('Only active withholding concepts from the levies and withholdings registry are available.') %></p>
+          </div>
+
+          <div>
+            <label for="percentage" class="form-label"><%= t('Rate (%)') %></label>
+            <input id="percentage" name="percentage" type="number" min="0" max="100" step="0.0001" value="<%= row.percentage === null || row.percentage === undefined ? '' : row.percentage %>" class="form-input text-right" required data-withholding-percentage>
+          </div>
+
+          <div>
+            <label for="status" class="form-label"><%= t('Status') %></label>
+            <select id="status" name="status" class="form-select">
+              <option value="active" <%= row.status !== 'inactive' ? 'selected' : '' %>><%= t('Active') %></option>
+              <option value="inactive" <%= row.status === 'inactive' ? 'selected' : '' %>><%= t('Inactive') %></option>
+            </select>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 border-t border-gray-100 px-5 py-4 dark:border-gray-800">
+          <a href="/finance/taxes/customer-withholdings" class="btn btn-secondary"><%= t('Cancel') %></a>
+          <button type="submit" class="btn btn-primary">
+            <%- include('/partials/icon', { name: 'check', className: 'h-4 w-4' }) %>
+            <%= row.id ? t('Save changes') : t('Create') %>
+          </button>
+        </div>
+      </form>
+    </div>
+  </main>
+  <script>
+    (function () {
+      const concept = document.querySelector('[data-withholding-concept]');
+      const percentage = document.querySelector('[data-withholding-percentage]');
+      if (!concept || !percentage) return;
+      concept.addEventListener('change', function () {
+        const option = concept.selectedOptions[0];
+        if (!option || !option.value) return;
+        if (percentage.value === '' || Number(percentage.value) === 0) {
+          percentage.value = option.dataset.defaultPercentage || '';
+        }
+      });
+    })();
+  </script>
+  <%- include('/layouts/footer') %>

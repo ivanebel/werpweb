@@ -29,7 +29,7 @@
         <div>
           <h1 class="page-title"><%= t('Tax withholdings') %></h1>
           <p class="page-subtitle"><%= t('Classify the withholdings recorded on customer payments so they reduce the correct tax.') %></p>
-          <p class="mt-1 text-xs text-gray-400"><%= t('IIBB withholdings reduce the jurisdiction balance. Income tax, VAT, social security and other withholdings are shown separately.') %></p>
+          <p class="mt-1 text-xs text-gray-400"><%= t('IIBB withholdings reduce the jurisdiction balance. VAT withholdings are included as VAT credits; income tax, social security and other withholdings are shown separately.') %></p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <a href="/finance/taxes?from=<%= range.from %>&to=<%= range.to %>" class="btn btn-secondary btn-sm">
@@ -37,6 +37,10 @@
             <%= t('Taxes') %>
           </a>
           <a href="/finance/taxes/perceptions?from=<%= range.from %>&to=<%= range.to %>" class="btn btn-secondary btn-sm"><%= t('IIBB perceptions') %></a>
+          <a href="/finance/taxes/customer-withholdings" class="btn btn-secondary btn-sm">
+            <%- include('/partials/icon', { name: 'users', className: 'h-4 w-4' }) %>
+            <%= t('Customer withholding defaults') %>
+          </a>
         </div>
       </div>
 
@@ -79,7 +83,7 @@
         <div class="card p-5">
           <p class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('VAT withholdings') %></p>
           <p class="mt-2 text-2xl font-bold text-purple-600 dark:text-purple-400"><%= money(report.withholdings.byType.vat) %></p>
-          <p class="mt-1 text-xs text-gray-400"><%= t('VAT withheld by customers') %></p>
+          <p class="mt-1 text-xs text-gray-400"><%= t('Included in VAT credit') %></p>
         </div>
         <div class="card p-5">
           <p class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Social security contributions') %></p>
@@ -119,7 +123,7 @@
           <span class="rounded-full bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300"><%= h.pluralize(report.withholdings.count, 'record', 'records', locale) %></span>
         </div>
         <div class="table-wrap max-h-[600px] overflow-y-auto">
-          <table class="table-base min-w-[1250px]">
+          <table class="table-base min-w-[1400px]">
             <thead>
               <tr>
                 <th class="table-th"><%= t('Date') %></th>
@@ -140,7 +144,7 @@
                   <td class="table-td"><%= row.party_name %></td>
                   <td class="table-td text-gray-500 dark:text-gray-400">
                     <% if (row.tax_levy_name) { %>
-                      <%= row.tax_levy_code ? `${row.tax_levy_code} — ` : '' %><%= row.tax_levy_name %>
+                      <%= row.tax_levy_code ? `${row.tax_levy_code} — ` : '' %><%= row.tax_levy_name %><% if (Number(row.percentage) > 0) { %> · <%= h.formatNumber(row.percentage, 2) %>%<% } %>
                     <% } else { %>
                       —
                     <% } %>
@@ -191,7 +195,7 @@
           </table>
         </div>
         <p class="border-t border-gray-100 px-5 py-3 text-xs text-gray-400 dark:border-gray-800">
-          <%= t('The jurisdiction is required only for IIBB withholdings. Income tax, VAT, social security and other withholdings are kept outside the IIBB balance.') %>
+          <%= t('The jurisdiction is required only for IIBB withholdings. VAT withholdings are included in the VAT position; income tax, social security and other withholdings are kept outside the IIBB balance.') %>
         </p>
       </div>
 

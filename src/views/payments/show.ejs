@@ -230,7 +230,7 @@
                         <% if (adjustment.kind === 'withholding') { %>
                           <span class="badge bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300"><%= withholdingTypeLabels[adjustment.tax_type] || t('Unclassified') %></span>
                           <% if (adjustment.tax_levy_name) { %>
-                            <span class="mt-0.5 block text-xs text-gray-500 dark:text-gray-400"><%= adjustment.tax_levy_code ? `${adjustment.tax_levy_code} — ` : '' %><%= adjustment.tax_levy_name %></span>
+                            <span class="mt-0.5 block text-xs text-gray-500 dark:text-gray-400"><%= adjustment.tax_levy_code ? `${adjustment.tax_levy_code} — ` : '' %><%= adjustment.tax_levy_name %><% if (Number(adjustment.percentage) > 0) { %> · <%= h.formatNumber(adjustment.percentage, 2) %>%<% } %></span>
                           <% } %>
                           <% if (adjustment.tax_type === 'iibb') { %>
                             <span class="mt-0.5 block text-xs <%= adjustment.jurisdiction_name ? 'text-gray-500 dark:text-gray-400' : 'text-warning-600 dark:text-warning-400' %>"><%= adjustment.jurisdiction_name || t('No jurisdiction') %></span>

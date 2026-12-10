@@ -613,6 +613,7 @@ async function upgradeSchema(conn, dbName) {
     'FOREIGN KEY (`jurisdiction_id`) REFERENCES `tax_jurisdictions` (`id`) ON DELETE SET NULL',
   );
   await addColumn(conn, dbName, 'payment_adjustments', 'tax_levy_id', 'INT UNSIGNED NULL AFTER jurisdiction_id');
+  await addColumn(conn, dbName, 'payment_adjustments', 'percentage', 'DECIMAL(7,4) NOT NULL DEFAULT 0 AFTER amount');
   await addIndex(conn, dbName, 'payment_adjustments', 'idx_payment_adjustments_tax_levy', 'KEY `idx_payment_adjustments_tax_levy` (`tax_levy_id`)');
   await addConstraint(
     conn,

@@ -273,6 +273,9 @@
                 <a href="/customers/<%= row.id %>/product-codes" class="btn btn-secondary w-full justify-start">
                   <%- include('/partials/icon', { name: 'tag', className: 'h-4 w-4' }) %> Customer product codes
                 </a>
+                <a href="/finance/taxes/customer-withholdings?customer_id=<%= row.id %>" class="btn btn-secondary w-full justify-start">
+                  <%- include('/partials/icon', { name: 'banknotes', className: 'h-4 w-4' }) %> <%= t('Withholding defaults') %>
+                </a>
               </div>
             </div>
           <% } %>

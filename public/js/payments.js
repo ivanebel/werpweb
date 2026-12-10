@@ -72,10 +72,10 @@
     syncInvoice(checkbox, true);
     checkbox.addEventListener('change', () => {
       syncInvoice(checkbox, false);
-      recalculate();
+      refreshTotals();
     });
     const amount = invoiceAmount(checkbox);
-    if (amount) amount.addEventListener('input', recalculate);
+    if (amount) amount.addEventListener('input', refreshTotals);
   });
 
   const applyAll = form.querySelector('[data-apply-all]');
@@ -89,7 +89,7 @@
           amount.value = amount.getAttribute('data-balance') || '';
         }
       });
-      recalculate();
+      refreshTotals();
     });
   }
 
@@ -208,39 +208,72 @@
     const concept = row.querySelector('[data-adjustment-tax-levy]');
     if (!concept) return;
     const option = concept.selectedOptions[0];
+    const amount = row.querySelector('[data-adjustment-amount]');
+    if (amount) amount.dataset.manual = 'false';
     if (!option || !option.value) {
       syncAdjustmentClassification(row);
+      refreshTotals();
       return;
     }
     const taxType = row.querySelector('[data-adjustment-tax-type]');
     const jurisdiction = row.querySelector('[data-adjustment-jurisdiction]');
+    const percentage = row.querySelector('[data-adjustment-percentage]');
     if (taxType && option.dataset.taxType) taxType.value = option.dataset.taxType;
     if (jurisdiction && option.dataset.jurisdictionId) {
       jurisdiction.value = option.dataset.jurisdictionId;
     }
+    if (
+      percentage
+      && option.dataset.defaultPercentage !== undefined
+      && (!percentage.value || number(percentage.value) === 0)
+    ) {
+      percentage.value = option.dataset.defaultPercentage;
+    }
     syncAdjustmentClassification(row);
+    refreshTotals();
   }
 
   function bindAdjustmentRow(row) {
-    row.querySelectorAll('[data-adjustment-amount]').forEach((input) => input.addEventListener('input', recalculate));
+    const amount = row.querySelector('[data-adjustment-amount]');
+    if (amount) {
+      if (amount.value) amount.dataset.manual = 'true';
+      amount.addEventListener('input', () => {
+        amount.dataset.manual = 'true';
+        recalculate();
+      });
+    }
     const kind = row.querySelector('select[name="adjustment_kind[]"]');
     if (kind) {
       kind.addEventListener('change', () => {
         syncAdjustmentClassification(row);
-        recalculate();
+        refreshTotals();
       });
     }
     const concept = row.querySelector('[data-adjustment-tax-levy]');
     if (concept) concept.addEventListener('change', () => applyAdjustmentConcept(row));
     const taxType = row.querySelector('[data-adjustment-tax-type]');
     if (taxType) taxType.addEventListener('change', () => syncAdjustmentJurisdiction(row));
+    const percentage = row.querySelector('[data-adjustment-percentage]');
+    if (percentage) {
+      percentage.addEventListener('input', () => {
+        if (amount) amount.dataset.manual = 'false';
+        refreshTotals();
+      });
+    }
+    const recalc = row.querySelector('[data-recalc-withholding]');
+    if (recalc) {
+      recalc.addEventListener('click', () => {
+        if (amount) amount.dataset.manual = 'false';
+        refreshTotals();
+      });
+    }
     syncAdjustmentClassification(row);
 
     const remove = row.querySelector('[data-remove-adjustment]');
     if (!remove) return;
     remove.addEventListener('click', () => {
       row.remove();
-      recalculate();
+      refreshTotals();
     });
   }
 
@@ -253,7 +286,7 @@
       const row = adjustmentTemplate.content.firstElementChild.cloneNode(true);
       adjustmentRows.appendChild(row);
       bindAdjustmentRow(row);
-      recalculate();
+      refreshTotals();
       const amount = row.querySelector('[data-adjustment-amount]');
       if (amount) amount.focus();
     });
@@ -276,6 +309,52 @@
         return total + (amount ? number(amount.value) : 0);
       }, 0),
     );
+  }
+
+  function withholdingBase() {
+    return round2(
+      invoiceChecks.reduce((total, checkbox) => {
+        if (!checkbox.checked) return total;
+        const row = checkbox.closest('[data-invoice-row]');
+        const amount = invoiceAmount(checkbox);
+        if (!row || !amount) return total;
+        const invoiceTotal = number(row.dataset.invoiceTotal);
+        const netBase = number(row.dataset.netBase);
+        const applied = Math.min(number(amount.value), invoiceTotal);
+        if (invoiceTotal <= 0 || applied <= 0) return total;
+        return total + (netBase * applied / invoiceTotal);
+      }, 0),
+    );
+  }
+
+  function updateWithholdingAmounts() {
+    if (!adjustmentRows) return;
+    const base = withholdingBase();
+    adjustmentRows.querySelectorAll('[data-adjustment-row]').forEach((row) => {
+      const kind = row.querySelector('select[name="adjustment_kind[]"]');
+      const note = row.querySelector('[data-adjustment-base-note]');
+      const amount = row.querySelector('[data-adjustment-amount]');
+      const percentage = row.querySelector('[data-adjustment-percentage]');
+      if (!kind || kind.value !== 'withholding') {
+        if (note) note.textContent = '';
+        return;
+      }
+      const pct = percentage ? number(percentage.value) : 0;
+      const suggested = round2(base * pct / 100);
+      if (note) {
+        note.textContent = pct > 0
+          ? `Base: ${money.format(base)} · ${pct.toFixed(2)}% = ${money.format(suggested)}`
+          : `Base: ${money.format(base)}`;
+      }
+      if (amount && amount.dataset.manual !== 'true') {
+        amount.value = suggested > 0 ? suggested.toFixed(2) : '';
+      }
+    });
+  }
+
+  function refreshTotals() {
+    updateWithholdingAmounts();
+    recalculate();
   }
 
   function recalculate() {
@@ -306,5 +385,5 @@
     }
   }
 
-  recalculate();
+  refreshTotals();
 })();
