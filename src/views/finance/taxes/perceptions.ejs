@@ -25,6 +25,10 @@
             <%= t('Taxes') %>
           </a>
           <a href="/finance/taxes/withholdings?from=<%= range.from %>&to=<%= range.to %>" class="btn btn-secondary btn-sm"><%= t('Tax withholdings') %></a>
+          <a href="/finance/taxes/supplier-perceptions" class="btn btn-secondary btn-sm">
+            <%- include('/partials/icon', { name: 'truck', className: 'h-4 w-4' }) %>
+            <%= t('Supplier perception defaults') %>
+          </a>
         </div>
       </div>
 

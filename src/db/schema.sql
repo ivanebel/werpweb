@@ -899,6 +899,24 @@ CREATE TABLE IF NOT EXISTS customer_tax_withholdings (
     REFERENCES tax_levies (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS supplier_tax_levies (
+  id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  supplier_id    INT UNSIGNED NOT NULL,
+  tax_levy_id    INT UNSIGNED NOT NULL,
+  percentage     DECIMAL(7,4) NOT NULL DEFAULT 0,
+  status         ENUM('active','inactive') NOT NULL DEFAULT 'active',
+  created_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_supplier_tax_levy (supplier_id, tax_levy_id),
+  KEY idx_supplier_tax_levies_supplier (supplier_id),
+  KEY idx_supplier_tax_levies_levy (tax_levy_id),
+  CONSTRAINT fk_supplier_tax_levies_supplier FOREIGN KEY (supplier_id)
+    REFERENCES suppliers (id) ON DELETE CASCADE,
+  CONSTRAINT fk_supplier_tax_levies_levy FOREIGN KEY (tax_levy_id)
+    REFERENCES tax_levies (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS purchase_concepts (
   id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
   code        VARCHAR(10) NOT NULL,

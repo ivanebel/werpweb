@@ -17,6 +17,7 @@ const range = taxes.monthRange(today, 0);
 let supplierId = null;
 let jurisdictionId = null;
 let levyId = null;
+let vatLevyId = null;
 let posLocationId = null;
 let posSaleId = null;
 let originalIncludePos = null;
@@ -27,6 +28,7 @@ const cleanup = async () => {
   if (posSaleId) await db.query('DELETE FROM pos_sales WHERE id = ?', [posSaleId]);
   if (posLocationId) await db.query('DELETE FROM pos_locations WHERE id = ?', [posLocationId]);
   await db.query('DELETE FROM purchase_invoices WHERE bill_no IN (?, ?)', billNumbers);
+  if (vatLevyId) await db.query('DELETE FROM tax_levies WHERE id = ?', [vatLevyId]);
   if (levyId) await db.query('DELETE FROM tax_levies WHERE id = ?', [levyId]);
   if (supplierId) await db.query('DELETE FROM suppliers WHERE id = ?', [supplierId]);
   if (jurisdictionId) await db.query('DELETE FROM tax_jurisdictions WHERE id = ?', [jurisdictionId]);
@@ -61,10 +63,19 @@ const cleanup = async () => {
   );
   levyId = levy.insertId;
 
+  // A VAT perception on a purchase invoice is a VAT credit, not an IIBB levy.
+  const vatLevy = await db.query(
+    `INSERT INTO tax_levies
+       (code, name, levy_type, tax_type, jurisdiction_id, default_percentage, status)
+     VALUES (?, 'PercepciA3n IVA Test', 'levy', 'vat', NULL, 1, 'active')`,
+    [`TV${suffix.slice(-4)}`],
+  );
+  vatLevyId = vatLevy.insertId;
+
   const invoice = await db.query(
     `INSERT INTO purchase_invoices
        (bill_no, supplier_id, invoice_date, status, subtotal, discount_total, tax_total, levy_total, total)
-     VALUES (?, ?, ?, 'received', 48233760.83, 0, 10129089.78, 1446916.36, 59809766.97)`,
+     VALUES (?, ?, ?, 'received', 48233760.83, 0, 10129089.78, 1447016.36, 59809866.97)`,
     [billNumbers[0], supplierId, range.from],
   );
 
@@ -74,6 +85,13 @@ const cleanup = async () => {
         jurisdiction_name, percentage, base_amount, amount, sort_order)
      VALUES (?, ?, ?, 'Percepción IIBB Test', 'other', NULL, NULL, NULL, 3, 48230545.33, 1446916.36, 0)`,
     [invoice.insertId, levyId, `T9${suffix.slice(-4)}`],
+  );
+  await db.query(
+    `INSERT INTO purchase_invoice_levies
+       (invoice_id, levy_id, code, name, tax_type, jurisdiction_id, jurisdiction_code,
+        jurisdiction_name, percentage, base_amount, amount, sort_order)
+     VALUES (?, ?, ?, 'PercepciA3n IVA Test', 'vat', NULL, NULL, NULL, 1, 10000, 100, 1)`,
+    [invoice.insertId, vatLevyId, `TV${suffix.slice(-4)}`],
   );
 
   // A draft invoice must be reported as missing from the tax position.
@@ -119,6 +137,12 @@ const cleanup = async () => {
   assert.equal(report.levies.iibb >= 1446916.36, true);
   assert.equal(report.levies.inferred_iibb_count >= 1, true);
   assert.equal(report.levies.rows.some((row) => row.classification_inferred), true);
+  assert.equal(report.levies.vat >= 100, true);
+  assert.equal(report.vat.purchaseLevies >= 100, true);
+  assert.equal(
+    report.vat.net,
+    taxes.round2(report.vat.output - report.vat.input - report.vat.purchaseLevies - report.vat.withholdings),
+  );
   assert.equal(report.alerts.some((alert) => alert.code === 'inferred_iibb_levies'), true);
   assert.equal(report.purchases.draft.count >= 1, true);
   assert.equal(report.alerts.some((alert) => alert.code === 'draft_purchases'), true);

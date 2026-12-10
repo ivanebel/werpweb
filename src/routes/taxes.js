@@ -816,6 +816,230 @@ router.post('/customer-withholdings/:id(\\d+)/delete', async (req, res, next) =>
   }
 });
 
+// ------------------------------------------------- supplier perception defaults
+const supplierPerceptionsPath = `${basePath}/supplier-perceptions`;
+
+async function supplierLevyOptions(includeTaxLevyId = null) {
+  const levyParams = [];
+  let levyWhere = "l.levy_type = 'levy' AND l.status = 'active' AND (l.expiry_date IS NULL OR l.expiry_date >= CURDATE())";
+  if (includeTaxLevyId) {
+    levyWhere += ' OR (l.levy_type = \'levy\' AND l.id = ?)';
+    levyParams.push(includeTaxLevyId);
+  }
+  const [suppliers, concepts] = await Promise.all([
+    query(
+      `SELECT id, supplier_no, company_name, status
+         FROM suppliers
+        ORDER BY company_name`,
+    ),
+    query(
+      `SELECT l.id, l.code, l.name, l.tax_type, l.jurisdiction_id, l.default_percentage,
+              l.status, l.expiry_date,
+              j.name AS jurisdiction_name, j.code AS jurisdiction_code
+         FROM tax_levies l
+         LEFT JOIN tax_jurisdictions j ON j.id = l.jurisdiction_id
+        WHERE ${levyWhere}
+        ORDER BY l.code, l.name`,
+      levyParams,
+    ),
+  ]);
+  return { suppliers, concepts };
+}
+
+async function renderSupplierPerceptionForm(req, res, { row, errors = {}, status = 200 } = {}) {
+  const { suppliers, concepts } = await supplierLevyOptions(row.tax_levy_id || null);
+  return res.status(status).render('finance/taxes/supplier-perceptions/form', {
+    title: row.id ? req.t('Edit supplier perception') : req.t('New supplier perception'),
+    active: 'finance-taxes',
+    breadcrumbs: [
+      { label: req.t('Taxes'), href: basePath },
+      { label: req.t('Supplier perception defaults'), href: supplierPerceptionsPath },
+      { label: row.id ? req.t('Edit') : req.t('New') },
+    ],
+    row,
+    errors,
+    suppliers,
+    concepts,
+    withholdingTypeOptions,
+  });
+}
+
+async function validateSupplierPerception(body, existingId, req) {
+  const rawPercentage = String(body.percentage ?? '').trim();
+  const percentage = Number(rawPercentage);
+  const values = {
+    supplier_id: Number.parseInt(body.supplier_id, 10) || 0,
+    tax_levy_id: Number.parseInt(body.tax_levy_id, 10) || 0,
+    percentage: Number.isFinite(percentage)
+      ? Math.round((percentage + Number.EPSILON) * 10000) / 10000
+      : 0,
+    status: body.status === 'inactive' ? 'inactive' : 'active',
+  };
+  const errors = {};
+
+  const supplier = values.supplier_id
+    ? await one('SELECT id FROM suppliers WHERE id = ? LIMIT 1', [values.supplier_id])
+    : null;
+  if (!supplier) errors.supplier_id = req.t('Select a supplier.');
+
+  const concept = values.tax_levy_id
+    ? await one(
+      "SELECT id FROM tax_levies WHERE id = ? AND levy_type = 'levy' LIMIT 1",
+      [values.tax_levy_id],
+    )
+    : null;
+  if (!concept) errors.tax_levy_id = req.t('Select a levy or perception.');
+
+  if (!rawPercentage || !Number.isFinite(percentage) || percentage < 0 || percentage > 100) {
+    errors.percentage = req.t('Percentage must be between 0 and 100.');
+  }
+
+  if (!errors.supplier_id && !errors.tax_levy_id) {
+    const duplicate = await one(
+      `SELECT id FROM supplier_tax_levies
+        WHERE supplier_id = ? AND tax_levy_id = ?${existingId ? ' AND id <> ?' : ''}
+        LIMIT 1`,
+      existingId
+        ? [values.supplier_id, values.tax_levy_id, existingId]
+        : [values.supplier_id, values.tax_levy_id],
+    );
+    if (duplicate) errors.tax_levy_id = req.t('This supplier already has this perception assigned.');
+  }
+
+  return { values, errors };
+}
+
+router.get('/supplier-perceptions', async (req, res, next) => {
+  try {
+    const supplierId = Number.parseInt(req.query.supplier_id, 10) || 0;
+    const rows = await query(
+      `SELECT stl.*, s.supplier_no, s.company_name,
+              l.code AS levy_code, l.name AS levy_name, l.tax_type, l.default_percentage,
+              l.status AS levy_status, l.expiry_date,
+              j.name AS jurisdiction_name, j.code AS jurisdiction_code
+         FROM supplier_tax_levies stl
+         JOIN suppliers s ON s.id = stl.supplier_id
+         JOIN tax_levies l ON l.id = stl.tax_levy_id
+         LEFT JOIN tax_jurisdictions j ON j.id = l.jurisdiction_id
+        ${supplierId ? 'WHERE stl.supplier_id = ?' : ''}
+        ORDER BY s.company_name, l.code, l.name`,
+      supplierId ? [supplierId] : [],
+    );
+    const suppliers = await query(
+      'SELECT id, supplier_no, company_name FROM suppliers ORDER BY company_name',
+    );
+    return res.render('finance/taxes/supplier-perceptions/index', {
+      title: req.t('Supplier perception defaults'),
+      active: 'finance-taxes',
+      breadcrumbs: [
+        { label: req.t('Taxes'), href: basePath },
+        { label: req.t('Supplier perception defaults') },
+      ],
+      rows,
+      suppliers,
+      selectedSupplierId: supplierId,
+      withholdingTypeOptions,
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/supplier-perceptions/new', (req, res, next) => {
+  renderSupplierPerceptionForm(req, res, {
+    row: {
+      id: null,
+      supplier_id: req.query.supplier_id || '',
+      tax_levy_id: '',
+      percentage: '',
+      status: 'active',
+    },
+  }).catch(next);
+});
+
+router.post('/supplier-perceptions', async (req, res, next) => {
+  try {
+    const { values, errors } = await validateSupplierPerception(req.body, 0, req);
+    if (Object.keys(errors).length) {
+      return renderSupplierPerceptionForm(req, res, {
+        row: { ...values, id: null },
+        errors,
+        status: 422,
+      });
+    }
+    await query(
+      `INSERT INTO supplier_tax_levies (supplier_id, tax_levy_id, percentage, status)
+       VALUES (?, ?, ?, ?)`,
+      [values.supplier_id, values.tax_levy_id, values.percentage, values.status],
+    );
+    req.flash('success', 'Supplier perception default created.');
+    return res.redirect(supplierPerceptionsPath);
+  } catch (error) {
+    if (error.code === 'ER_DUP_ENTRY') {
+      req.flash('error', 'This supplier already has this perception assigned.');
+      return res.redirect(`${supplierPerceptionsPath}/new`);
+    }
+    return next(error);
+  }
+});
+
+router.get('/supplier-perceptions/:id(\\d+)/edit', async (req, res, next) => {
+  try {
+    const row = await one('SELECT * FROM supplier_tax_levies WHERE id = ? LIMIT 1', [req.params.id]);
+    if (!row) {
+      return next(Object.assign(new Error(req.t('Supplier perception default not found.')), { status: 404 }));
+    }
+    return renderSupplierPerceptionForm(req, res, { row });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post('/supplier-perceptions/:id(\\d+)', async (req, res, next) => {
+  try {
+    const existing = await one('SELECT * FROM supplier_tax_levies WHERE id = ? LIMIT 1', [req.params.id]);
+    if (!existing) {
+      return next(Object.assign(new Error(req.t('Supplier perception default not found.')), { status: 404 }));
+    }
+    const { values, errors } = await validateSupplierPerception(req.body, existing.id, req);
+    if (Object.keys(errors).length) {
+      return renderSupplierPerceptionForm(req, res, {
+        row: { ...existing, ...values },
+        errors,
+        status: 422,
+      });
+    }
+    await query(
+      `UPDATE supplier_tax_levies
+          SET supplier_id = ?, tax_levy_id = ?, percentage = ?, status = ?
+        WHERE id = ?`,
+      [values.supplier_id, values.tax_levy_id, values.percentage, values.status, existing.id],
+    );
+    req.flash('success', 'Supplier perception default updated.');
+    return res.redirect(supplierPerceptionsPath);
+  } catch (error) {
+    if (error.code === 'ER_DUP_ENTRY') {
+      req.flash('error', 'This supplier already has this perception assigned.');
+      return res.redirect(`${supplierPerceptionsPath}/${req.params.id}/edit`);
+    }
+    return next(error);
+  }
+});
+
+router.post('/supplier-perceptions/:id(\\d+)/delete', async (req, res, next) => {
+  try {
+    const existing = await one('SELECT id FROM supplier_tax_levies WHERE id = ? LIMIT 1', [req.params.id]);
+    if (!existing) {
+      return next(Object.assign(new Error(req.t('Supplier perception default not found.')), { status: 404 }));
+    }
+    await query('DELETE FROM supplier_tax_levies WHERE id = ?', [existing.id]);
+    req.flash('success', 'Supplier perception default deleted.');
+    return res.redirect(supplierPerceptionsPath);
+  } catch (error) {
+    return next(error);
+  }
+});
+
 async function renderLevyForm(req, res, { status = 200, row = null, errors = {} } = {}) {
   const jurisdictions = await taxes.loadJurisdictions();
   return res.status(status).render('finance/taxes/levies/form', {

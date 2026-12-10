@@ -74,7 +74,7 @@
         </div>
       <% } %>
 
-      <form id="document-form" method="POST" action="<%= action %>" data-currency="<%= currency %>" data-default-tax="<%= defaultTaxRate %>" data-pack-units="<%= supportsPackUnits ? '1' : '0' %>" data-net-prices="<%= netLineEntry ? '1' : '0' %>" data-customer-codes="<%= JSON.stringify(customerCodes || {}) %>" data-warehouses="<%= JSON.stringify(warehouseOptions || []) %>">
+      <form id="document-form" method="POST" action="<%= action %>" data-currency="<%= currency %>" data-default-tax="<%= defaultTaxRate %>" data-pack-units="<%= supportsPackUnits ? '1' : '0' %>" data-net-prices="<%= netLineEntry ? '1' : '0' %>" data-customer-codes="<%= JSON.stringify(customerCodes || {}) %>" data-warehouses="<%= JSON.stringify(warehouseOptions || []) %>" data-doc-kind="<%= doc.kind %>" data-supplier-levies-url="<%= doc.kind === 'purchase_invoice' ? `${doc.basePath}/supplier-levies` : '' %>" data-supplier-levies-note="<%= t('Perceptions suggested from the supplier habitual configuration.') %>" data-supplier-levies-merged="<%= t('The supplier habitual perceptions were updated in the loaded lines.') %>" data-supplier-levies-empty="<%= t('This supplier has no habitual perceptions configured.') %>" data-supplier-levies-error="<%= t('Could not load the supplier habitual perceptions.') %>">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <% if (doc.linkOrder) { %>
           <input type="hidden" name="<%= doc.linkOrder.field %>" value="<%= row[doc.linkOrder.field] || '' %>">
@@ -536,10 +536,16 @@
               <div>
                 <h2 class="card-title"><%= t('Levies and perceptions') %></h2>
                 <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('Add the supplier levies that apply to this purchase invoice. They are calculated on the gross amount without VAT.') %></p>
+                <p id="supplier-levies-note" class="mt-2 hidden text-xs text-gray-500 dark:text-gray-400" role="status" aria-live="polite"></p>
               </div>
-              <button type="button" id="add-levy" class="btn btn-secondary btn-sm">
-                <%- include('/partials/icon', { name: 'plus', className: 'h-4 w-4' }) %> <%= t('Add levy') %>
-              </button>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" data-load-supplier-levies class="btn btn-secondary btn-sm">
+                  <%- include('/partials/icon', { name: 'download', className: 'h-4 w-4' }) %> <%= t('Load supplier perceptions') %>
+                </button>
+                <button type="button" id="add-levy" class="btn btn-secondary btn-sm">
+                  <%- include('/partials/icon', { name: 'plus', className: 'h-4 w-4' }) %> <%= t('Add levy') %>
+                </button>
+              </div>
             </div>
             <div class="table-wrap">
               <table class="table-base min-w-[760px]">

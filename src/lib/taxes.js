@@ -525,6 +525,7 @@ async function buildTaxReport(from, to) {
   });
   const levyByJurisdiction = new Map();
   let iibbLevyTotal = 0;
+  let purchaseVatLevyTotal = 0;
   let otherLevyTotal = 0;
   let unassignedIibbLevyCount = 0;
   let inferredIibbLevyCount = 0;
@@ -539,11 +540,13 @@ async function buildTaxReport(from, to) {
       iibbLevyTotal = round2(iibbLevyTotal + row.signed_amount);
       if (key === null) unassignedIibbLevyCount += 1;
       if (row.classification_inferred) inferredIibbLevyCount += 1;
+    } else if (row.classified_tax_type === 'vat') {
+      purchaseVatLevyTotal = round2(purchaseVatLevyTotal + row.signed_amount);
     } else {
       otherLevyTotal = round2(otherLevyTotal + row.signed_amount);
     }
   }
-  const purchaseLevyTotal = round2(iibbLevyTotal + otherLevyTotal);
+  const purchaseLevyTotal = round2(iibbLevyTotal + purchaseVatLevyTotal + otherLevyTotal);
 
   const invoiceGross = round2(sales.reduce((sum, invoice) => sum + invoice.gross, 0));
   const invoiceNet = round2(sales.reduce((sum, invoice) => sum + invoice.net, 0));
@@ -571,7 +574,7 @@ async function buildTaxReport(from, to) {
     return type === 'vat' ? sum + Number(row.amount || 0) : sum;
   }, 0));
   const vatNetBeforeWithholdings = round2(outputVat - inputVat);
-  const vatNet = round2(vatNetBeforeWithholdings - vatWithholdings);
+  const vatNet = round2(vatNetBeforeWithholdings - purchaseVatLevyTotal - vatWithholdings);
 
   const perceptionByJurisdiction = new Map();
   const perceptionRows = perceptions.map((row) => {
@@ -757,6 +760,7 @@ async function buildTaxReport(from, to) {
       rows: levyRows,
       total: purchaseLevyTotal,
       iibb: iibbLevyTotal,
+      vat: purchaseVatLevyTotal,
       other: otherLevyTotal,
       count: levyRows.length,
       inferred_iibb_count: inferredIibbLevyCount,
@@ -765,6 +769,7 @@ async function buildTaxReport(from, to) {
     vat: {
       output: outputVat,
       input: inputVat,
+      purchaseLevies: purchaseVatLevyTotal,
       withholdings: vatWithholdings,
       net: vatNet,
       netBeforeWithholdings: vatNetBeforeWithholdings,

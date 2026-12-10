@@ -94,6 +94,9 @@
   const noteInvoiceSection = document.getElementById('note-invoices-section');
   const associationsCard = document.getElementById('invoice-associations-card');
   const invoiceNumberInput = document.querySelector('[data-invoice-number]');
+  const supplierLeviesUrl = form.getAttribute('data-supplier-levies-url') || '';
+  const supplierLeviesNote = document.getElementById('supplier-levies-note');
+  let supplierLeviesRequest = 0;
   let warehouses = [];
   try {
     warehouses = JSON.parse(form.getAttribute('data-warehouses') || '[]');
@@ -796,15 +799,112 @@
   }
 
   if (levyContainer) {
+    const formatPercent = (value) => Number(value || 0)
+      .toFixed(4)
+      .replace(/0+$/, '')
+      .replace(/\.$/, '');
     const applyDefaultPercentage = (row) => {
       const select = row.querySelector('[data-levy-select]');
       const percentage = row.querySelector('[data-levy-percentage]');
       if (!select || !percentage) return;
       const option = select.selectedOptions[0];
       if (option && option.value && option.dataset.percentage !== undefined) {
-        percentage.value = Number(option.dataset.percentage || 0).toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
+        percentage.value = formatPercent(option.dataset.percentage);
       }
     };
+    const selectedLevyIds = () => new Set(
+      [...levyContainer.querySelectorAll('[data-levy-select]')]
+        .map((select) => select.value)
+        .filter(Boolean),
+    );
+    const showSupplierNote = (message, tone = 'muted') => {
+      if (!supplierLeviesNote) return;
+      if (!message) {
+        supplierLeviesNote.textContent = '';
+        supplierLeviesNote.classList.add('hidden');
+        return;
+      }
+      supplierLeviesNote.textContent = message;
+      supplierLeviesNote.classList.remove('hidden');
+      supplierLeviesNote.classList.toggle('text-warning-600', tone === 'warning');
+      supplierLeviesNote.classList.toggle('dark:text-warning-400', tone === 'warning');
+    };
+    const addLevyRow = (levy = {}) => {
+      if (!levyTemplate) return null;
+      const wrapper = document.createElement('tbody');
+      wrapper.innerHTML = levyTemplate.innerHTML.trim();
+      const row = wrapper.querySelector('[data-levy]');
+      if (!row) return null;
+      levyContainer.appendChild(row);
+      const select = row.querySelector('[data-levy-select]');
+      if (select && levy.id) select.value = String(levy.id);
+      const percentage = row.querySelector('[data-levy-percentage]');
+      if (percentage && select && select.value) {
+        percentage.value = formatPercent(levy.percentage ?? levy.default_percentage);
+      }
+      return row;
+    };
+    const applySupplierLevies = (levies) => {
+      const rowsById = new Map();
+      levyContainer.querySelectorAll('[data-levy]').forEach((row) => {
+        const value = row.querySelector('[data-levy-select]')?.value;
+        if (value) rowsById.set(value, row);
+      });
+      let added = 0;
+      levies.forEach((levy) => {
+        const id = String(levy.id);
+        let row = rowsById.get(id);
+        if (!row) {
+          row = addLevyRow(levy);
+          if (row) {
+            rowsById.set(id, row);
+            added += 1;
+          }
+          return;
+        }
+        const select = row.querySelector('[data-levy-select]');
+        if (select) select.value = id;
+        const percentage = row.querySelector('[data-levy-percentage]');
+        if (percentage) percentage.value = formatPercent(levy.percentage ?? levy.default_percentage);
+      });
+      recalcAll();
+      return added;
+    };
+    const loadSupplierLevies = async ({ auto = false } = {}) => {
+      if (!supplierLeviesUrl || !partySelect) return;
+      const supplierId = partySelect.value;
+      if (!supplierId) {
+        if (!auto) showSupplierNote(form.getAttribute('data-supplier-levies-empty') || '');
+        return;
+      }
+      if (auto && selectedLevyIds().size) return;
+      const requestId = ++supplierLeviesRequest;
+      try {
+        const response = await fetch(
+          `${supplierLeviesUrl}?supplier_id=${encodeURIComponent(supplierId)}`,
+          { headers: { Accept: 'application/json' } },
+        );
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        if (requestId !== supplierLeviesRequest) return;
+        const levies = Array.isArray(data.levies) ? data.levies : [];
+        if (!levies.length) {
+          showSupplierNote(form.getAttribute('data-supplier-levies-empty') || '');
+          return;
+        }
+        const added = applySupplierLevies(levies);
+        showSupplierNote(
+          added > 0
+            ? (form.getAttribute('data-supplier-levies-note') || '')
+            : (form.getAttribute('data-supplier-levies-merged') || ''),
+        );
+      } catch (error) {
+        if (requestId === supplierLeviesRequest) {
+          showSupplierNote(form.getAttribute('data-supplier-levies-error') || '', 'warning');
+        }
+      }
+    };
+
     levyContainer.addEventListener('change', (event) => {
       if (!event.target.matches('[data-levy-select]')) return;
       applyDefaultPercentage(event.target.closest('[data-levy]'));
@@ -821,15 +921,20 @@
       recalcAll();
     });
     document.getElementById('add-levy')?.addEventListener('click', () => {
-      if (!levyTemplate) return;
-      const wrapper = document.createElement('tbody');
-      wrapper.innerHTML = levyTemplate.innerHTML.trim();
-      const row = wrapper.querySelector('[data-levy]');
+      const row = addLevyRow();
       if (!row) return;
-      levyContainer.appendChild(row);
       row.querySelector('[data-levy-select]')?.focus();
       recalcAll();
     });
+    document.querySelector('[data-load-supplier-levies]')?.addEventListener('click', () => {
+      loadSupplierLevies();
+    });
+    if (supplierLeviesUrl && partySelect) {
+      partySelect.addEventListener('change', () => {
+        loadSupplierLevies({ auto: true });
+      });
+      if (partySelect.value) loadSupplierLevies({ auto: true });
+    }
   }
 
   const discount = document.getElementById('discount_total');

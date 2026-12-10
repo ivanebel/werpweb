@@ -200,6 +200,24 @@ async function loadPurchaseConcepts(includeIds = []) {
   );
 }
 
+async function loadSupplierLevyDefaults(supplierId) {
+  const id = Number.parseInt(supplierId, 10) || 0;
+  if (!id) return [];
+  return query(
+    `SELECT stl.tax_levy_id, stl.percentage, l.code, l.name, l.tax_type,
+            l.default_percentage
+       FROM supplier_tax_levies stl
+       JOIN tax_levies l ON l.id = stl.tax_levy_id
+      WHERE stl.supplier_id = ?
+        AND stl.status = 'active'
+        AND l.status = 'active'
+        AND l.levy_type = 'levy'
+        AND (l.expiry_date IS NULL OR l.expiry_date >= CURDATE())
+      ORDER BY l.code, l.name`,
+    [id],
+  );
+}
+
 async function loadPurchaseInvoiceLevies(invoiceId) {
   return query(
     `SELECT id, invoice_id, levy_id, code, name, tax_type, jurisdiction_id,
@@ -976,6 +994,27 @@ function canTransition(kind, from, to) {
 function makeDocumentRouter(config) {
   const router = express.Router();
   const basePath = config.basePath;
+
+  if (config.kind === 'purchase_invoice') {
+    router.get('/supplier-levies', async (req, res, next) => {
+      try {
+        const supplierId = Number.parseInt(req.query.supplier_id, 10) || 0;
+        const rows = await loadSupplierLevyDefaults(supplierId);
+        return res.json({
+          levies: rows.map((row) => ({
+            id: Number(row.tax_levy_id),
+            code: row.code,
+            name: row.name,
+            percentage: Number(row.percentage) || 0,
+            default_percentage: Number(row.default_percentage) || 0,
+            tax_type: row.tax_type,
+          })),
+        });
+      } catch (err) {
+        return next(err);
+      }
+    });
+  }
 
   if (config.kind === 'sales_invoice') {
     router.get('/deliveries/items', async (req, res, next) => {

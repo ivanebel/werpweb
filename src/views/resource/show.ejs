@@ -290,6 +290,9 @@
                 <a href="/purchases/new?supplier_id=<%= row.id %>" class="btn btn-secondary w-full justify-start">
                   <%- include('/partials/icon', { name: 'banknotes', className: 'h-4 w-4' }) %> New purchase invoice
                 </a>
+                <a href="/finance/taxes/supplier-perceptions?supplier_id=<%= row.id %>" class="btn btn-secondary w-full justify-start">
+                  <%- include('/partials/icon', { name: 'receipt', className: 'h-4 w-4' }) %> <%= t('Perception defaults') %>
+                </a>
               </div>
             </div>
           <% } %>
