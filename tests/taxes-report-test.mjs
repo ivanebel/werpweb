@@ -21,13 +21,14 @@ let vatLevyId = null;
 let posLocationId = null;
 let posSaleId = null;
 let originalIncludePos = null;
-const billNumbers = [`TST-TAX-${suffix}-A`, `TST-TAX-${suffix}-B`];
+const billNumbers = [`TST-TAX-${suffix}-A`, `TST-TAX-${suffix}-B`, `TST-TAX-${suffix}-NF`];
+let nonFiscalInvoiceId = null;
 const posTicketNumber = `TST-POS-${suffix}`;
 
 const cleanup = async () => {
   if (posSaleId) await db.query('DELETE FROM pos_sales WHERE id = ?', [posSaleId]);
   if (posLocationId) await db.query('DELETE FROM pos_locations WHERE id = ?', [posLocationId]);
-  await db.query('DELETE FROM purchase_invoices WHERE bill_no IN (?, ?)', billNumbers);
+  await db.query('DELETE FROM purchase_invoices WHERE bill_no IN (?, ?, ?)', billNumbers);
   if (vatLevyId) await db.query('DELETE FROM tax_levies WHERE id = ?', [vatLevyId]);
   if (levyId) await db.query('DELETE FROM tax_levies WHERE id = ?', [levyId]);
   if (supplierId) await db.query('DELETE FROM suppliers WHERE id = ?', [supplierId]);
@@ -102,6 +103,30 @@ const cleanup = async () => {
     [billNumbers[1], supplierId, range.from],
   );
 
+  // A non-fiscal document must be excluded from VAT, perceptions and levies
+  // until it is converted into a fiscal document.
+  const nonFiscalInvoice = await db.query(
+    `INSERT INTO purchase_invoices
+       (bill_no, supplier_id, invoice_date, status, document_type_code,
+        subtotal, discount_total, tax_total, levy_total, total)
+     VALUES (?, ?, ?, 'received', 999, 1000, 0, 210, 50, 1260)`,
+    [billNumbers[2], supplierId, range.from],
+  );
+  nonFiscalInvoiceId = nonFiscalInvoice.insertId;
+  await db.query(
+    `INSERT INTO purchase_invoice_levies
+       (invoice_id, levy_id, code, name, tax_type, jurisdiction_id, jurisdiction_code,
+        jurisdiction_name, percentage, base_amount, amount, certificate_number, sort_order)
+     VALUES (?, ?, ?, 'Percepción IIBB no fiscal', 'iibb', ?, NULL, NULL, 5, 1000, 50, NULL, 0)`,
+    [nonFiscalInvoiceId, levyId, `T9${suffix.slice(-4)}`, jurisdictionId],
+  );
+  await db.query(
+    `INSERT INTO purchase_invoice_perceptions
+       (invoice_id, jurisdiction_id, amount, reference, certificate_number)
+     VALUES (?, ?, 50, 'NON-FISCAL-TEST', NULL)`,
+    [nonFiscalInvoiceId, jurisdictionId],
+  );
+
   // A POS sale with a 21% line must be included in VAT and IIBB when enabled.
   const setting = await db.one('SELECT include_pos_sales FROM tax_settings WHERE id = 1');
   originalIncludePos = setting ? Number(setting.include_pos_sales) : null;
@@ -131,6 +156,24 @@ const cleanup = async () => {
 
   const report = await taxes.buildTaxReport(range.from, range.to);
   const iibbRow = report.iibb.rows.find((row) => row.jurisdiction_id === jurisdictionId);
+
+  assert.equal(
+    report.purchases.invoices.some((row) => Number(row.id) === nonFiscalInvoiceId),
+    false,
+    'non-fiscal purchase documents must not appear as taxable purchases',
+  );
+  assert.equal(
+    report.levies.rows.some((row) => Number(row.invoice_id) === nonFiscalInvoiceId),
+    false,
+    'non-fiscal purchase levies must be excluded from the tax report',
+  );
+  assert.equal(
+    report.perceptions.rows.some((row) => Number(row.invoice_id) === nonFiscalInvoiceId),
+    false,
+    'non-fiscal purchase perceptions must be excluded from the tax report',
+  );
+  assert.equal(report.purchases.nonFiscal.count >= 1, true);
+  assert.equal(report.alerts.some((alert) => alert.code === 'non_fiscal_purchases'), true);
 
   assert.ok(iibbRow, 'jurisdiction row should exist');
   assert.equal(iibbRow.levies, 1446916.36);

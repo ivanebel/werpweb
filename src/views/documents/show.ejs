@@ -41,6 +41,9 @@
             <% if (isInvoice && row.document_type_name) { %>
               <span class="badge bg-brand-50 text-brand-700 ring-brand-600/20 dark:bg-brand-500/15 dark:text-brand-400"><%= row.document_type_name %></span>
             <% } %>
+            <% if (isInvoice && isNonFiscal) { %>
+              <span class="badge bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-500/15 dark:text-warning-400"><%= t('Not included in the tax report') %></span>
+            <% } %>
             <% if (caePending) { %>
               <span class="badge bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-500/15 dark:text-warning-400"><%= t('CAE pending') %></span>
             <% } %>

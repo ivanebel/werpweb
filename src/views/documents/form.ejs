@@ -103,6 +103,9 @@
                 </select>
                 <% if (errors.document_type_code) { %><p class="form-error"><%= errors.document_type_code %></p><% } %>
                 <p class="form-help"><%= t('Only document types marked active are available. The code is the ARCA code.') %></p>
+                <p class="mt-1 hidden text-xs text-warning-600 dark:text-warning-400" data-non-fiscal-note>
+                  <%= t('This non-fiscal document is not included in the tax report. Convert it into a fiscal document when possible.') %>
+                </p>
               </div>
             <% } %>
             <div class="md:col-span-2">

@@ -229,6 +229,14 @@ function dashboardAlerts(report, req, range, canManageTaxes) {
         href: '/purchases?status=draft',
         action: t('Review purchase invoices'),
       });
+    } else if (alert.code === 'non_fiscal_purchases') {
+      alerts.push({
+        tone: 'info',
+        title: t('Non-fiscal purchase documents excluded'),
+        message: t('{count} purchase documents of type “Non-fiscal document” are excluded from VAT, IIBB and perceptions until they are converted into fiscal documents.', { count: alert.count }),
+        href: '/purchases',
+        action: t('Review purchase invoices'),
+      });
     } else if (alert.code === 'pos_sales_excluded') {
       alerts.push({
         tone: 'info',
@@ -484,6 +492,8 @@ router.post('/perceptions', async (req, res, next) => {
 
     if (!invoice || !taxes.includedStatus('purchase', invoice.status)) {
       errors.invoice_id = invoiceStatusError(req.t);
+    } else if (taxes.isNonFiscalDocumentType(invoice.document_type_code)) {
+      errors.invoice_id = req.t('Non-fiscal purchase documents cannot be included in the tax report.');
     }
     if (!jurisdiction) errors.jurisdiction_id = req.t('Select an active jurisdiction.');
     if (!Number.isFinite(amount) || amount <= 0) errors.amount = req.t('Enter an amount greater than zero.');

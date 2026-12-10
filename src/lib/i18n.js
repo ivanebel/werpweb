@@ -4322,6 +4322,14 @@ const ES = {
   'Draft purchase invoices': 'Facturas de compra en borrador',
   '{count} purchase invoices in this period are still drafts. Their VAT, perceptions and levies are not included in the report.':
     '{count} facturas de compra del período siguen en borrador. Su IVA, percepciones y tributos no se incluyen en el reporte.',
+  'Non-fiscal purchase documents excluded': 'Documentos de compra no fiscales excluidos',
+  '{count} purchase documents of type “Non-fiscal document” are excluded from VAT, IIBB and perceptions until they are converted into fiscal documents.':
+    '{count} documentos de compra de tipo “Documento no fiscal” se excluyen del IVA, Ingresos Brutos y percepciones hasta que se conviertan en documentos fiscales.',
+  'Non-fiscal purchase documents cannot be included in the tax report.':
+    'Los documentos de compra no fiscales no se pueden incluir en el reporte impositivo.',
+  'This non-fiscal document is not included in the tax report. Convert it into a fiscal document when possible.':
+    'Este documento no fiscal no se incluye en el reporte impositivo. Convertiselo en un documento fiscal cuando sea posible.',
+  'Not included in the tax report': 'No incluido en el reporte impositivo',
   'Review purchase invoices': 'Revisar facturas de compra',
   'Classified as IIBB from its name. Review the levy definition.':
     'Se clasificó como IIBB por su nombre. Revisá la definición de la percepción.',

@@ -19,6 +19,11 @@ assert.deepEqual(taxes.normalizeRange('2026-11-01', '2026-10-01'), {
 });
 assert.deepEqual(taxes.normalizeRange('bad', 'bad'), taxes.monthRange(undefined, 0));
 
+assert.equal(taxes.isNonFiscalDocumentType(999), true);
+assert.equal(taxes.isNonFiscalDocumentType('999'), true);
+assert.equal(taxes.isNonFiscalDocumentType(1), false);
+assert.equal(taxes.isNonFiscalDocumentType(null), false);
+
 assert.equal(taxes.documentSign('FACTURA A'), 1);
 assert.equal(taxes.documentSign('NOTA DE DEBITO A'), 1);
 assert.equal(taxes.documentSign('NOTA DE CREDITO A'), -1);

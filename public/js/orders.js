@@ -425,6 +425,12 @@
     return selected?.dataset.family || '';
   }
 
+  function updateNonFiscalNotice() {
+    const note = document.querySelector('[data-non-fiscal-note]');
+    if (!note) return;
+    note.classList.toggle('hidden', !fiscalTypeSelect || fiscalTypeSelect.value !== '999');
+  }
+
   function filterAssociationOptions(select, dataAttribute) {
     if (!select) return;
     const partyId = partySelect?.value || '';
@@ -745,7 +751,10 @@
   }
 
   if (fiscalTypeSelect) {
-    fiscalTypeSelect.addEventListener('change', updateInvoiceAssociations);
+    fiscalTypeSelect.addEventListener('change', () => {
+      updateInvoiceAssociations();
+      updateNonFiscalNotice();
+    });
   }
 
   if (invoiceNumberInput) {
@@ -947,5 +956,6 @@
   updateAllCustomerCodes();
   updateWarehouseOptions();
   updateInvoiceAssociations();
+  updateNonFiscalNotice();
   recalcAll();
 })();

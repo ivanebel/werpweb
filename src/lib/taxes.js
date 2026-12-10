@@ -5,6 +5,9 @@ const { todayISO } = require('./helpers');
 
 const SALES_STATUSES = ['sent', 'paid', 'overdue'];
 const PURCHASE_STATUSES = ['received', 'paid', 'overdue'];
+// Non-fiscal purchase documents do not support VAT credits or tax perceptions
+// until they are converted into a fiscal document.
+const NON_FISCAL_DOCUMENT_CODES = [999];
 const WITHHOLDING_TYPE_OPTIONS = [
   { value: 'none', label: 'Unclassified' },
   { value: 'iibb', label: 'IIBB (Ingresos Brutos)' },
@@ -124,6 +127,11 @@ function classifyPurchaseLevy(row, jurisdictions) {
 
 function includedStatus(kind, status) {
   return (kind === 'sales' ? SALES_STATUSES : PURCHASE_STATUSES).includes(String(status));
+}
+
+function isNonFiscalDocumentType(code) {
+  const value = Number.parseInt(code, 10);
+  return Number.isInteger(value) && NON_FISCAL_DOCUMENT_CODES.includes(value);
 }
 
 function invoiceTax(invoice, items) {
@@ -380,6 +388,7 @@ async function loadPurchaseInvoices(from, to) {
        LEFT JOIN fiscal_document_types fdt ON fdt.code = i.document_type_code
       WHERE i.invoice_date BETWEEN ? AND ?
         AND i.status IN (${PURCHASE_STATUSES.map(() => '?').join(',')})
+        AND COALESCE(i.document_type_code, 0) <> 999
       ORDER BY i.invoice_date, i.id`,
     [from, to, ...PURCHASE_STATUSES],
   );
@@ -412,6 +421,7 @@ async function loadPerceptions(from, to) {
        LEFT JOIN fiscal_document_types fdt ON fdt.code = i.document_type_code
       WHERE i.invoice_date BETWEEN ? AND ?
         AND i.status IN (${PURCHASE_STATUSES.map(() => '?').join(',')})
+        AND COALESCE(i.document_type_code, 0) <> 999
       ORDER BY i.invoice_date, i.id, j.name`,
     [from, to, ...PURCHASE_STATUSES],
   );
@@ -436,6 +446,7 @@ async function loadPurchaseLevies(from, to) {
        LEFT JOIN fiscal_document_types fdt ON fdt.code = i.document_type_code
       WHERE i.invoice_date BETWEEN ? AND ?
         AND i.status IN (${PURCHASE_STATUSES.map(() => '?').join(',')})
+        AND COALESCE(i.document_type_code, 0) <> 999
       ORDER BY i.invoice_date, i.id, l.sort_order, l.id`,
     [from, to, ...PURCHASE_STATUSES],
   );
@@ -448,10 +459,24 @@ async function loadDraftPurchaseSummary(from, to) {
             COALESCE(SUM(levy_total), 0) AS levies
        FROM purchase_invoices
       WHERE invoice_date BETWEEN ? AND ?
-        AND status = 'draft'`,
+        AND status = 'draft'
+        AND COALESCE(document_type_code, 0) <> 999`,
     [from, to],
   );
   return rows[0] || { count: 0, total: 0, levies: 0 };
+}
+
+async function loadNonFiscalPurchaseSummary(from, to) {
+  const rows = await query(
+    `SELECT COUNT(*) AS count,
+            COALESCE(SUM(total), 0) AS total
+       FROM purchase_invoices
+      WHERE invoice_date BETWEEN ? AND ?
+        AND status IN (${PURCHASE_STATUSES.map(() => '?').join(',')})
+        AND document_type_code = 999`,
+    [from, to, ...PURCHASE_STATUSES],
+  );
+  return rows[0] || { count: 0, total: 0 };
 }
 
 async function loadWithholdings(from, to) {
@@ -477,7 +502,7 @@ async function loadWithholdings(from, to) {
 async function buildTaxReport(from, to) {
   const range = normalizeRange(from, to);
   const fiscalYear = normalizeFiscalYear(String(range.from).slice(0, 4));
-  const [settings, jurisdictions, salesInvoices, posSaleRows, purchaseInvoices, purchaseLevies, perceptions, withholdings, annualCoefficients, draftPurchases] = await Promise.all([
+  const [settings, jurisdictions, salesInvoices, posSaleRows, purchaseInvoices, purchaseLevies, perceptions, withholdings, annualCoefficients, draftPurchases, nonFiscalPurchases] = await Promise.all([
     loadTaxSettings(),
     loadJurisdictions(),
     loadSalesInvoices(range.from, range.to),
@@ -488,6 +513,7 @@ async function buildTaxReport(from, to) {
     loadWithholdings(range.from, range.to),
     loadJurisdictionCoefficients(fiscalYear),
     loadDraftPurchaseSummary(range.from, range.to),
+    loadNonFiscalPurchaseSummary(range.from, range.to),
   ]);
 
   const [salesItems, posSaleItems, purchaseItems] = await Promise.all([
@@ -720,6 +746,13 @@ async function buildTaxReport(from, to) {
       levies: Number(draftPurchases.levies) || 0,
     });
   }
+  if (Number(nonFiscalPurchases.count) > 0) {
+    alerts.push({
+      code: 'non_fiscal_purchases',
+      tone: 'info',
+      count: Number(nonFiscalPurchases.count),
+    });
+  }
 
   return {
     range,
@@ -755,6 +788,10 @@ async function buildTaxReport(from, to) {
         count: Number(draftPurchases.count) || 0,
         total: Number(draftPurchases.total) || 0,
         levies: Number(draftPurchases.levies) || 0,
+      },
+      nonFiscal: {
+        count: Number(nonFiscalPurchases.count) || 0,
+        total: Number(nonFiscalPurchases.total) || 0,
       },
     },
     levies: {
@@ -865,6 +902,7 @@ module.exports = {
   resolveJurisdiction,
   classifyPurchaseLevy,
   includedStatus,
+  isNonFiscalDocumentType,
   invoiceTax,
   buildVatByRate,
   buildIibbRows,
