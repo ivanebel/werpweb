@@ -450,7 +450,7 @@ async function renderPerceptions(req, res, options = {}) {
     range: selectedRange,
     purchaseInvoices,
     jurisdictions,
-    values: values || { invoice_id: '', jurisdiction_id: '', amount: '', reference: '', notes: '' },
+    values: values || { invoice_id: '', jurisdiction_id: '', amount: '', reference: '', certificate_number: '', notes: '' },
     errors,
     money: (value) => formatMoney(value, currency, req.locale),
   });
@@ -472,6 +472,7 @@ router.post('/perceptions', async (req, res, next) => {
       jurisdiction_id: String(req.body.jurisdiction_id || ''),
       amount: String(req.body.amount || ''),
       reference: String(req.body.reference || '').trim(),
+      certificate_number: String(req.body.certificate_number || '').trim(),
       notes: String(req.body.notes || '').trim(),
     };
     const errors = {};
@@ -487,6 +488,9 @@ router.post('/perceptions', async (req, res, next) => {
     if (!jurisdiction) errors.jurisdiction_id = req.t('Select an active jurisdiction.');
     if (!Number.isFinite(amount) || amount <= 0) errors.amount = req.t('Enter an amount greater than zero.');
     if (values.reference.length > 120) errors.reference = req.t('Reference must be 120 characters or fewer.');
+    if (values.certificate_number.length > 60) {
+      errors.certificate_number = req.t('Certificate number must be 60 characters or fewer.');
+    }
     if (values.notes.length > 255) errors.notes = req.t('Notes must be 255 characters or fewer.');
 
     if (Object.keys(errors).length) {
@@ -495,13 +499,14 @@ router.post('/perceptions', async (req, res, next) => {
 
     await query(
       `INSERT INTO purchase_invoice_perceptions
-         (invoice_id, jurisdiction_id, amount, reference, notes, created_by)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+         (invoice_id, jurisdiction_id, amount, reference, certificate_number, notes, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
         invoiceId,
         jurisdictionId,
         taxes.round2(amount),
         values.reference || null,
+        values.certificate_number || null,
         values.notes || null,
         req.session.user.id,
       ],

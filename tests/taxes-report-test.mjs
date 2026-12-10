@@ -82,15 +82,15 @@ const cleanup = async () => {
   await db.query(
     `INSERT INTO purchase_invoice_levies
        (invoice_id, levy_id, code, name, tax_type, jurisdiction_id, jurisdiction_code,
-        jurisdiction_name, percentage, base_amount, amount, sort_order)
-     VALUES (?, ?, ?, 'Percepción IIBB Test', 'other', NULL, NULL, NULL, 3, 48230545.33, 1446916.36, 0)`,
+        jurisdiction_name, percentage, base_amount, amount, certificate_number, sort_order)
+     VALUES (?, ?, ?, 'Percepción IIBB Test', 'other', NULL, NULL, NULL, 3, 48230545.33, 1446916.36, 'CERT-IIBB-TEST', 0)`,
     [invoice.insertId, levyId, `T9${suffix.slice(-4)}`],
   );
   await db.query(
     `INSERT INTO purchase_invoice_levies
        (invoice_id, levy_id, code, name, tax_type, jurisdiction_id, jurisdiction_code,
-        jurisdiction_name, percentage, base_amount, amount, sort_order)
-     VALUES (?, ?, ?, 'PercepciA3n IVA Test', 'vat', NULL, NULL, NULL, 1, 10000, 100, 1)`,
+        jurisdiction_name, percentage, base_amount, amount, certificate_number, sort_order)
+     VALUES (?, ?, ?, 'PercepciA3n IVA Test', 'vat', NULL, NULL, NULL, 1, 10000, 100, 'CERT-VAT-TEST', 1)`,
     [invoice.insertId, vatLevyId, `TV${suffix.slice(-4)}`],
   );
 
@@ -139,6 +139,14 @@ const cleanup = async () => {
   assert.equal(report.levies.rows.some((row) => row.classification_inferred), true);
   assert.equal(report.levies.vat >= 100, true);
   assert.equal(report.vat.purchaseLevies >= 100, true);
+  assert.ok(
+    report.levies.rows.some((row) => row.certificate_number === 'CERT-IIBB-TEST'),
+    'purchase levy certificates should be available in the tax report',
+  );
+  assert.ok(
+    report.levies.rows.some((row) => row.certificate_number === 'CERT-VAT-TEST'),
+    'VAT perception certificates should be available in the tax report',
+  );
   assert.equal(
     report.vat.net,
     taxes.round2(report.vat.output - report.vat.input - report.vat.purchaseLevies - report.vat.withholdings),

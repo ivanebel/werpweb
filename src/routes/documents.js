@@ -154,6 +154,7 @@ function levyBaseFor(totals) {
 function parseLevySelections(body) {
   const ids = arr(body.levy_id);
   const percentages = arr(body.levy_percentage);
+  const certificateNumbers = arr(body.levy_certificate_number);
   const rows = [];
   const seen = new Set();
   for (let i = 0; i < ids.length; i++) {
@@ -164,11 +165,15 @@ function parseLevySelections(body) {
     }
     seen.add(levyId);
     const raw = percentages[i];
+    const certificate = certificateNumbers[i];
     rows.push({
       levy_id: levyId,
       percentage: raw === undefined || raw === null || String(raw).trim() === ''
         ? null
         : toNumber(raw, 0),
+      certificate_number: certificate === undefined || certificate === null
+        ? ''
+        : String(certificate).trim().slice(0, 60),
     });
   }
   return { rows, error: null };
@@ -221,7 +226,8 @@ async function loadSupplierLevyDefaults(supplierId) {
 async function loadPurchaseInvoiceLevies(invoiceId) {
   return query(
     `SELECT id, invoice_id, levy_id, code, name, tax_type, jurisdiction_id,
-            jurisdiction_code, jurisdiction_name, percentage, base_amount, amount, sort_order
+            jurisdiction_code, jurisdiction_name, percentage, base_amount, amount,
+            certificate_number, sort_order
        FROM purchase_invoice_levies
       WHERE invoice_id = ?
       ORDER BY sort_order, id`,
@@ -426,6 +432,7 @@ async function loadInvoiceFormOptions(config, { existing = null, posted = null }
           percentage: row.percentage === null
             ? Number(levy && levy.default_percentage) || 0
             : row.percentage,
+          certificate_number: row.certificate_number || '',
           code: levy ? levy.code : '',
           name: levy ? levy.name : '',
         };
@@ -434,6 +441,7 @@ async function loadInvoiceFormOptions(config, { existing = null, posted = null }
       levies = saved.map((row) => ({
         levy_id: Number(row.levy_id),
         percentage: Number(row.percentage) || 0,
+        certificate_number: row.certificate_number || '',
         code: row.code,
         name: row.name,
       }));
@@ -1625,13 +1633,14 @@ function makeDocumentRouter(config) {
             await conn.query(
               `INSERT INTO purchase_invoice_levies
                  (invoice_id, levy_id, code, name, tax_type, jurisdiction_id,
-                  jurisdiction_code, jurisdiction_name, percentage, base_amount, amount, sort_order)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                  jurisdiction_code, jurisdiction_name, percentage, base_amount, amount,
+                  certificate_number, sort_order)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
               [
                 id, levy.levy_id, levy.code, levy.name, levy.tax_type || 'other',
                 levy.jurisdiction_id || null, levy.jurisdiction_code || null,
                 levy.jurisdiction_name || null, levy.percentage, levy.base_amount,
-                levy.amount, levy.sort_order,
+                levy.amount, levy.certificate_number || null, levy.sort_order,
               ],
             );
           }
@@ -2122,13 +2131,14 @@ function makeDocumentRouter(config) {
             await conn.query(
               `INSERT INTO purchase_invoice_levies
                  (invoice_id, levy_id, code, name, tax_type, jurisdiction_id,
-                  jurisdiction_code, jurisdiction_name, percentage, base_amount, amount, sort_order)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                  jurisdiction_code, jurisdiction_name, percentage, base_amount, amount,
+                  certificate_number, sort_order)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
               [
                 existing.id, levy.levy_id, levy.code, levy.name, levy.tax_type || 'other',
                 levy.jurisdiction_id || null, levy.jurisdiction_code || null,
                 levy.jurisdiction_name || null, levy.percentage, levy.base_amount,
-                levy.amount, levy.sort_order,
+                levy.amount, levy.certificate_number || null, levy.sort_order,
               ],
             );
           }

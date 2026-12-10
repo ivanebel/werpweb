@@ -5,6 +5,7 @@
   const currentPercentage = adjustment && adjustment.percentage !== undefined && adjustment.percentage !== null
     ? adjustment.percentage
     : '';
+  const currentCertificate = adjustment && adjustment.certificate_number ? adjustment.certificate_number : '';
 %>
 <div class="mt-3 hidden rounded-xl border border-brand-100 bg-brand-50/50 p-3 dark:border-brand-500/20 dark:bg-brand-500/5" data-adjustment-classification>
   <p class="text-xs font-semibold uppercase tracking-wide text-gray-400"><%= t('Withholding classification') %></p>
@@ -49,6 +50,11 @@
     <div class="sm:col-span-3">
       <label class="form-label"><%= t('Rate (%)') %></label>
       <input type="number" step="0.0001" min="0" max="100" name="adjustment_percentage[]" value="<%= currentPercentage %>" class="form-input text-right" data-adjustment-percentage>
+    </div>
+    <div class="sm:col-span-6">
+      <label class="form-label"><%= t('Certificate number') %></label>
+      <input type="text" name="adjustment_certificate_number[]" value="<%= currentCertificate %>" maxlength="60" class="form-input" placeholder="<%= t('Withholding certificate number') %>" data-adjustment-certificate>
+      <p class="form-help"><%= t('Keep the certificate number to support the VAT credit and any later verification.') %></p>
     </div>
   </div>
   <div class="mt-2 flex flex-wrap items-center justify-between gap-2">

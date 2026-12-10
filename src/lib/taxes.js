@@ -401,7 +401,7 @@ async function loadPosSales(from, to) {
 
 async function loadPerceptions(from, to) {
   return query(
-    `SELECT p.id, p.invoice_id, p.amount, p.reference, p.notes,
+    `SELECT p.id, p.invoice_id, p.amount, p.reference, p.certificate_number, p.notes,
             j.id AS jurisdiction_id, j.code AS jurisdiction_code, j.name AS jurisdiction_name,
             i.bill_no AS number, i.invoice_date AS date,
             fdt.name AS document_type_name, s.company_name AS party_name
@@ -421,6 +421,7 @@ async function loadPurchaseLevies(from, to) {
   return query(
     `SELECT l.id, l.invoice_id, l.levy_id, l.code, l.name, l.tax_type, l.jurisdiction_id,
             l.jurisdiction_code, l.jurisdiction_name, l.percentage, l.base_amount, l.amount,
+            l.certificate_number,
             tl.tax_type AS definition_tax_type,
             tl.jurisdiction_id AS definition_jurisdiction_id,
             cj.code AS definition_jurisdiction_code,
@@ -455,8 +456,8 @@ async function loadDraftPurchaseSummary(from, to) {
 
 async function loadWithholdings(from, to) {
   return query(
-    `SELECT pa.id, pa.payment_id, pa.amount, pa.percentage, pa.reference, pa.notes, pa.tax_type,
-            pa.jurisdiction_id, pa.tax_levy_id,
+    `SELECT pa.id, pa.payment_id, pa.amount, pa.percentage, pa.reference, pa.certificate_number,
+            pa.notes, pa.tax_type, pa.jurisdiction_id, pa.tax_levy_id,
             j.code AS jurisdiction_code, j.name AS jurisdiction_name,
             tl.code AS tax_levy_code, tl.name AS tax_levy_name,
             p.payment_no AS number, p.payment_date AS date, c.company_name AS party_name

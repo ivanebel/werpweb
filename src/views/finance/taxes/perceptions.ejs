@@ -82,7 +82,7 @@
           <input type="hidden" name="from" value="<%= range.from %>">
           <input type="hidden" name="to" value="<%= range.to %>">
           <div class="grid grid-cols-1 gap-4 md:grid-cols-12">
-            <div class="md:col-span-5">
+            <div class="md:col-span-4">
               <label for="perception-invoice" class="form-label"><%= t('Purchase invoice') %> <span class="text-error-500">*</span></label>
               <select id="perception-invoice" name="invoice_id" class="form-select <%= errors.invoice_id ? 'form-input-error' : '' %>" required>
                 <option value=""><%= t('Select a purchase invoice') %></option>
@@ -110,12 +110,17 @@
               <input id="perception-amount" name="amount" type="number" min="0.01" step="0.01" value="<%= values.amount %>" class="form-input text-right <%= errors.amount ? 'form-input-error' : '' %>" required>
               <% if (errors.amount) { %><p class="form-error"><%= errors.amount %></p><% } %>
             </div>
-            <div class="md:col-span-2">
+            <div class="md:col-span-3">
+              <label for="perception-certificate" class="form-label"><%= t('Certificate number') %></label>
+              <input id="perception-certificate" name="certificate_number" type="text" maxlength="60" value="<%= values.certificate_number %>" class="form-input font-mono <%= errors.certificate_number ? 'form-input-error' : '' %>" placeholder="<%= t('Optional') %>">
+              <% if (errors.certificate_number) { %><p class="form-error"><%= errors.certificate_number %></p><% } %>
+            </div>
+            <div class="md:col-span-4">
               <label for="perception-reference" class="form-label"><%= t('Reference') %></label>
               <input id="perception-reference" name="reference" type="text" maxlength="120" value="<%= values.reference %>" class="form-input <%= errors.reference ? 'form-input-error' : '' %>" placeholder="<%= t('Optional') %>">
               <% if (errors.reference) { %><p class="form-error"><%= errors.reference %></p><% } %>
             </div>
-            <div class="md:col-span-10">
+            <div class="md:col-span-6">
               <label for="perception-notes" class="form-label"><%= t('Notes') %></label>
               <input id="perception-notes" name="notes" type="text" maxlength="255" value="<%= values.notes %>" class="form-input <%= errors.notes ? 'form-input-error' : '' %>" placeholder="<%= t('Optional details') %>">
               <% if (errors.notes) { %><p class="form-error"><%= errors.notes %></p><% } %>
@@ -182,6 +187,7 @@
                 <th class="table-th"><%= t('Invoice') %></th>
                 <th class="table-th"><%= t('Supplier') %></th>
                 <th class="table-th"><%= t('Jurisdiction') %></th>
+                <th class="table-th"><%= t('Certificate number') %></th>
                 <th class="table-th text-right"><%= t('Amount') %></th>
                 <th class="table-th"><%= t('Reference') %></th>
                 <th class="table-th text-right"><%= t('Actions') %></th>
@@ -197,6 +203,13 @@
                   </td>
                   <td class="table-td"><%= row.party_name %></td>
                   <td class="table-td"><%= row.jurisdiction_name %><% if (row.jurisdiction_code) { %> <span class="font-mono text-xs text-gray-400"><%= row.jurisdiction_code %></span><% } %></td>
+                  <td class="table-td">
+                    <% if (row.certificate_number) { %>
+                      <span class="font-mono text-xs text-gray-600 dark:text-gray-300"><%= row.certificate_number %></span>
+                    <% } else { %>
+                      <span class="badge bg-warning-50 text-warning-700 dark:bg-warning-500/15 dark:text-warning-400"><%= t('Missing') %></span>
+                    <% } %>
+                  </td>
                   <td class="table-td text-right font-semibold"><%= money(row.signed_amount) %></td>
                   <td class="table-td text-gray-500 dark:text-gray-400"><%= row.reference || '—' %><% if (row.notes) { %><span class="mt-0.5 block text-xs text-gray-400"><%= row.notes %></span><% } %></td>
                   <td class="table-td text-right">
@@ -212,7 +225,7 @@
                 </tr>
               <% }) %>
               <% if (!report.perceptions.rows.length) { %>
-                <tr><td colspan="7" class="px-6 py-10 text-center text-sm text-gray-400"><%= t('No perceptions recorded in this period.') %></td></tr>
+                <tr><td colspan="8" class="px-6 py-10 text-center text-sm text-gray-400"><%= t('No perceptions recorded in this period.') %></td></tr>
               <% } %>
             </tbody>
           </table>

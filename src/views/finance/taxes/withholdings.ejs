@@ -123,7 +123,7 @@
           <span class="rounded-full bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300"><%= h.pluralize(report.withholdings.count, 'record', 'records', locale) %></span>
         </div>
         <div class="table-wrap max-h-[600px] overflow-y-auto">
-          <table class="table-base min-w-[1400px]">
+          <table class="table-base min-w-[1550px]">
             <thead>
               <tr>
                 <th class="table-th"><%= t('Date') %></th>
@@ -131,6 +131,7 @@
                 <th class="table-th"><%= t('Customer') %></th>
                 <th class="table-th"><%= t('Concept') %></th>
                 <th class="table-th"><%= t('Reference') %></th>
+                <th class="table-th"><%= t('Certificate number') %></th>
                 <th class="table-th text-right"><%= t('Amount') %></th>
                 <th class="table-th"><%= t('Classification') %></th>
                 <th class="table-th"><%= t('Change classification') %></th>
@@ -150,8 +151,15 @@
                     <% } %>
                   </td>
                   <td class="table-td text-gray-500 dark:text-gray-400">
-                    <%= row.reference || '—' %>
+                    <%= row.reference || '-' %>
                     <% if (row.notes) { %><span class="mt-0.5 block text-xs text-gray-400"><%= row.notes %></span><% } %>
+                  </td>
+                  <td class="table-td">
+                    <% if (row.certificate_number) { %>
+                      <span class="font-mono text-xs text-gray-600 dark:text-gray-300"><%= row.certificate_number %></span>
+                    <% } else { %>
+                      <span class="badge bg-warning-50 text-warning-700 dark:bg-warning-500/15 dark:text-warning-400"><%= t('Missing') %></span>
+                    <% } %>
                   </td>
                   <td class="table-td text-right font-semibold"><%= money(row.amount) %></td>
                   <td class="table-td">
@@ -189,7 +197,7 @@
                 </tr>
               <% }) %>
               <% if (!report.withholdings.rows.length) { %>
-                <tr><td colspan="8" class="px-6 py-10 text-center text-sm text-gray-400"><%= t('No withholding adjustments on customer payments in this period.') %></td></tr>
+                <tr><td colspan="9" class="px-6 py-10 text-center text-sm text-gray-400"><%= t('No withholding adjustments on customer payments in this period.') %></td></tr>
               <% } %>
             </tbody>
           </table>

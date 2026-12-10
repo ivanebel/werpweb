@@ -218,6 +218,7 @@
                     <th class="table-th"><%= t('Type') %></th>
                     <th class="table-th"><%= t('Classification') %></th>
                     <th class="table-th"><%= t('Reference') %></th>
+                    <th class="table-th"><%= t('Certificate number') %></th>
                     <th class="table-th"><%= t('Notes') %></th>
                     <th class="table-th text-right"><%= t('Amount') %></th>
                   </tr>
@@ -240,12 +241,13 @@
                         <% } %>
                       </td>
                       <td class="table-td text-gray-500 dark:text-gray-400"><%= adjustment.reference || '-' %></td>
+                      <td class="table-td"><% if (adjustment.certificate_number) { %><span class="font-mono text-xs text-gray-600 dark:text-gray-300"><%= adjustment.certificate_number %></span><% } else if (adjustment.kind === 'withholding') { %><span class="badge bg-warning-50 text-warning-700 dark:bg-warning-500/15 dark:text-warning-400"><%= t('Missing') %></span><% } else { %><span class="text-gray-400">-</span><% } %></td>
                       <td class="table-td text-gray-500 dark:text-gray-400"><%= adjustment.notes || '-' %></td>
                       <td class="table-td text-right font-medium <%= adjustment.kind === 'debit_note' ? 'text-error-600 dark:text-error-400' : '' %>"><%= money(adjustment.amount) %></td>
                     </tr>
                   <% }) %>
                   <% if (!payment.adjustments.length) { %>
-                    <tr><td colspan="5" class="px-6 py-10 text-center text-sm text-gray-400"><%= t('No credit notes, debit notes or withholdings were applied.') %></td></tr>
+                    <tr><td colspan="6" class="px-6 py-10 text-center text-sm text-gray-400"><%= t('No credit notes, debit notes or withholdings were applied.') %></td></tr>
                   <% } %>
                 </tbody>
               </table>

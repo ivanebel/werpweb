@@ -536,6 +536,7 @@
               <div>
                 <h2 class="card-title"><%= t('Levies and perceptions') %></h2>
                 <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('Add the supplier levies that apply to this purchase invoice. They are calculated on the gross amount without VAT.') %></p>
+                <p class="mt-1 text-xs text-gray-400"><%= t('Keep the perception certificate number for VAT credit support.') %></p>
                 <p id="supplier-levies-note" class="mt-2 hidden text-xs text-gray-500 dark:text-gray-400" role="status" aria-live="polite"></p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
@@ -548,13 +549,14 @@
               </div>
             </div>
             <div class="table-wrap">
-              <table class="table-base min-w-[760px]">
+              <table class="table-base min-w-[980px]">
                 <thead>
                   <tr>
                     <th class="table-th min-w-[280px]"><%= t('Levy') %></th>
                     <th class="table-th w-32 text-right"><%= t('Percentage') %></th>
                     <th class="table-th w-32 text-right"><%= t('Base') %></th>
                     <th class="table-th w-32 text-right"><%= t('Amount') %></th>
+                    <th class="table-th min-w-[180px]"><%= t('Certificate number') %></th>
                     <th class="table-th w-12"></th>
                   </tr>
                 </thead>
@@ -576,6 +578,9 @@
                       </td>
                       <td class="table-td text-right pt-3 text-gray-600 dark:text-gray-300" data-levy-base>—</td>
                       <td class="table-td text-right pt-3 font-medium text-gray-800 dark:text-gray-200" data-levy-amount>—</td>
+                      <td class="table-td">
+                        <input name="levy_certificate_number[]" type="text" maxlength="60" value="<%= levy.certificate_number || '' %>" class="form-input" placeholder="<%= t('Optional') %>">
+                      </td>
                       <td class="table-td pt-1 text-right">
                         <button type="button" data-remove-levy class="btn-icon text-error-500 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-500/10" title="<%= t('Remove levy') %>">
                           <%- include('/partials/icon', { name: 'trash', className: 'h-4 w-4' }) %>
@@ -608,6 +613,7 @@
               <td class="table-td"><input name="levy_percentage[]" data-levy-percentage type="number" min="0" max="100" step="0.0001" value="" class="form-input text-right"></td>
               <td class="table-td text-right pt-3 text-gray-600 dark:text-gray-300" data-levy-base>—</td>
               <td class="table-td text-right pt-3 font-medium text-gray-800 dark:text-gray-200" data-levy-amount>—</td>
+              <td class="table-td"><input name="levy_certificate_number[]" type="text" maxlength="60" class="form-input" placeholder="<%= t('Optional') %>"></td>
               <td class="table-td pt-1 text-right">
                 <button type="button" data-remove-levy class="btn-icon text-error-500 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-500/10" title="<%= t('Remove levy') %>">
                   <%- include('/partials/icon', { name: 'trash', className: 'h-4 w-4' }) %>

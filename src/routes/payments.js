@@ -288,6 +288,7 @@ function parseAdjustmentRows(body) {
   const kinds = asArray(body.adjustment_kind);
   const amounts = asArray(body.adjustment_amount);
   const references = asArray(body.adjustment_reference);
+  const certificateNumbers = asArray(body.adjustment_certificate_number);
   const notes = asArray(body.adjustment_notes);
   const taxLevyIds = asArray(body.adjustment_tax_levy_id);
   const taxTypes = asArray(body.adjustment_tax_type);
@@ -297,6 +298,7 @@ function parseAdjustmentRows(body) {
     kinds.length,
     amounts.length,
     references.length,
+    certificateNumbers.length,
     notes.length,
     taxLevyIds.length,
     taxTypes.length,
@@ -309,6 +311,7 @@ function parseAdjustmentRows(body) {
       kind: String(kinds[i] || 'credit_note'),
       amount: amounts[i] === undefined ? '' : amounts[i],
       reference: references[i] === undefined ? '' : references[i],
+      certificate_number: certificateNumbers[i] === undefined ? '' : certificateNumbers[i],
       notes: notes[i] === undefined ? '' : notes[i],
       tax_levy_id: taxLevyIds[i] === undefined ? '' : taxLevyIds[i],
       tax_type: taxTypes[i] === undefined ? '' : taxTypes[i],
@@ -367,8 +370,9 @@ function validateAdjustments(rows, cfg, t, { conceptsById = new Map(), jurisdict
   for (const row of rows) {
     const amount = round2(toNumber(row.amount, 0));
     const reference = textValue(row.reference, 120);
+    const certificateNumber = textValue(row.certificate_number, 60);
     const notes = textValue(row.notes, 255);
-    if (amount === 0 && !reference && !notes) continue;
+    if (amount === 0 && !reference && !certificateNumber && !notes) continue;
     if (amount <= 0) {
       errors.push(t('Enter an amount greater than zero for every adjustment line.'));
       continue;
@@ -383,6 +387,7 @@ function validateAdjustments(rows, cfg, t, { conceptsById = new Map(), jurisdict
         kind: row.kind,
         amount,
         reference,
+        certificate_number: certificateNumber,
         notes,
         tax_levy_id: null,
         tax_type: 'none',
@@ -432,6 +437,7 @@ function validateAdjustments(rows, cfg, t, { conceptsById = new Map(), jurisdict
       kind: row.kind,
       amount,
       reference,
+      certificate_number: certificateNumber,
       notes,
       tax_levy_id: concept ? Number(concept.id) : null,
       tax_type: taxType,
@@ -617,6 +623,7 @@ async function renderForm(req, res, state, status = 200) {
         tax_type: row.tax_type,
         jurisdiction_id: row.jurisdiction_id ? String(row.jurisdiction_id) : '',
         reference: '',
+        certificate_number: '',
         notes: '',
       }));
       suggestedWithholdings = true;
@@ -982,8 +989,8 @@ router.post('/', async (req, res, next) => {
         await conn.query(
           `INSERT INTO payment_adjustments
              (payment_id, kind, tax_type, jurisdiction_id, tax_levy_id,
-              amount, percentage, reference, notes, sort_order)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              amount, percentage, reference, certificate_number, notes, sort_order)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             id,
             line.kind,
@@ -993,6 +1000,7 @@ router.post('/', async (req, res, next) => {
             line.amount,
             line.percentage || 0,
             line.reference,
+            line.certificate_number || null,
             line.notes,
             i,
           ],

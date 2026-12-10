@@ -225,7 +225,10 @@
               <% if (doc.kind === 'purchase_invoice' && levies && levies.length) { %>
                 <% levies.forEach((levy) => { %>
                   <div class="flex justify-between gap-3">
-                    <span class="text-gray-500 dark:text-gray-400"><%= levy.code %> · <%= levy.name %> (<%= h.formatNumber(levy.percentage, 2) %>%)<% if (levy.jurisdiction_name) { %> · <%= levy.jurisdiction_name %><% } %></span>
+                    <span class="text-gray-500 dark:text-gray-400">
+                      <%= levy.code %> · <%= levy.name %> (<%= h.formatNumber(levy.percentage, 2) %>%)<% if (levy.jurisdiction_name) { %> · <%= levy.jurisdiction_name %><% } %>
+                      <% if (levy.certificate_number) { %><span class="mt-0.5 block text-[11px] text-gray-400"><%= t('Certificate number') %>: <span class="font-mono"><%= levy.certificate_number %></span></span><% } %>
+                    </span>
                     <span class="font-medium text-gray-700 dark:text-gray-300"><%= money(levy.amount) %></span>
                   </div>
                 <% }) %>

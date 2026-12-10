@@ -152,7 +152,7 @@ try {
   {
     const res = await post('/finance/taxes/levies', {
       code: `QA${stamp.slice(-3)}B`.slice(0, 20),
-      name: `QA IIBB perception B ${stamp}`,
+      name: `QA prepaid perception B ${stamp}`,
       levy_type: 'levy',
       tax_type: 'other',
       jurisdiction_id: '',
@@ -161,7 +161,7 @@ try {
       status: 'active',
       notes: '',
     });
-    const row = await one('SELECT * FROM tax_levies WHERE name = ?', [`QA IIBB perception B ${stamp}`]);
+    const row = await one('SELECT * FROM tax_levies WHERE name = ?', [`QA prepaid perception B ${stamp}`]);
     levyB = row ? row.id : 0;
     ok('second levy created', res.status === 302 && row && Number(row.default_percentage) === 3, `${res.status}`);
   }

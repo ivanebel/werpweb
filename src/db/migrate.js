@@ -614,6 +614,9 @@ async function upgradeSchema(conn, dbName) {
   );
   await addColumn(conn, dbName, 'payment_adjustments', 'tax_levy_id', 'INT UNSIGNED NULL AFTER jurisdiction_id');
   await addColumn(conn, dbName, 'payment_adjustments', 'percentage', 'DECIMAL(7,4) NOT NULL DEFAULT 0 AFTER amount');
+  await addColumn(conn, dbName, 'payment_adjustments', 'certificate_number', 'VARCHAR(60) NULL AFTER reference');
+  await addColumn(conn, dbName, 'purchase_invoice_levies', 'certificate_number', 'VARCHAR(60) NULL AFTER amount');
+  await addColumn(conn, dbName, 'purchase_invoice_perceptions', 'certificate_number', 'VARCHAR(60) NULL AFTER reference');
   await addIndex(conn, dbName, 'payment_adjustments', 'idx_payment_adjustments_tax_levy', 'KEY `idx_payment_adjustments_tax_levy` (`tax_levy_id`)');
   await addConstraint(
     conn,
