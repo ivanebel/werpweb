@@ -168,6 +168,23 @@
   </main>
   <%- include('/layouts/footer') %>
 
+<% if (resource.key === 'employees') { %>
+<script>
+(function () {
+  const workerType = document.getElementById('field-worker_type');
+  const contractEnd = document.getElementById('field-contract_end_date');
+  if (!workerType || !contractEnd) return;
+  const wrapper = contractEnd.closest('div');
+  const sync = () => {
+    const isContractor = workerType.value === 'contractor';
+    if (wrapper) wrapper.classList.toggle('hidden', !isContractor);
+  };
+  workerType.addEventListener('change', sync);
+  sync();
+})();
+</script>
+<% } %>
+
 <% if (resource.key === 'products') { %>
 <script>
 (function () {

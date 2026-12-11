@@ -154,6 +154,19 @@ async function upgradeSchema(conn, dbName) {
   await addColumn(conn, dbName, 'customers', 'agent_customer_id', 'VARCHAR(64) NULL AFTER customer_no');
   await addIndex(conn, dbName, 'customers', 'uq_customers_agent', 'UNIQUE KEY `uq_customers_agent` (`agent_customer_id`)');
 
+  // ------------------------------------------------------------- employees
+  await addColumn(conn, dbName, 'employees', 'dni', 'VARCHAR(20) NULL AFTER last_name');
+  await addColumn(conn, dbName, 'employees', 'cuil', 'VARCHAR(20) NULL AFTER dni');
+  await addColumn(conn, dbName, 'employees', 'birth_date', 'DATE NULL AFTER cuil');
+  await addColumn(conn, dbName, 'employees', 'worker_type', "ENUM('employee','contractor') NOT NULL DEFAULT 'employee' AFTER employment_type");
+  await addColumn(conn, dbName, 'employees', 'contract_end_date', 'DATE NULL AFTER end_date');
+  await addColumn(conn, dbName, 'employees', 'emergency_contact_name', 'VARCHAR(150) NULL AFTER address');
+  await addColumn(conn, dbName, 'employees', 'emergency_contact_phone', 'VARCHAR(40) NULL AFTER emergency_contact_name');
+  await addColumn(conn, dbName, 'employees', 'emergency_contact_relationship', 'VARCHAR(80) NULL AFTER emergency_contact_phone');
+  await addIndex(conn, dbName, 'employees', 'uq_employees_dni', 'UNIQUE KEY `uq_employees_dni` (`dni`)');
+  await addIndex(conn, dbName, 'employees', 'uq_employees_cuil', 'UNIQUE KEY `uq_employees_cuil` (`cuil`)');
+  await addIndex(conn, dbName, 'employees', 'idx_employees_worker_type', 'KEY `idx_employees_worker_type` (`worker_type`)');
+
   const [customerVatColumns] = await conn.query(
     `SELECT COLUMN_TYPE AS column_type
        FROM information_schema.COLUMNS

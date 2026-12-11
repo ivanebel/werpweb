@@ -21,6 +21,9 @@ const STATUS = {
   received: { label: 'Received', tone: 'success' },
   cancelled: { label: 'Cancelled', tone: 'error' },
   exhausted: { label: 'Exhausted', tone: 'warning' },
+  // employees
+  employee: { label: 'Employee', tone: 'info' },
+  contractor: { label: 'Contractor', tone: 'warning' },
   // attendance
   on_time: { label: 'On time', tone: 'success' },
   late: { label: 'Late', tone: 'error' },

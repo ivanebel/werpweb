@@ -32,6 +32,41 @@ async function validateClockId(data, req, existingId = 0) {
   return duplicate ? { clock_id: req.t('This Clock ID is already used by another employee.') } : {};
 }
 
+function normalizeIdentityNumber(value) {
+  const digits = String(value || '').replace(/[^0-9]/g, '');
+  return digits || null;
+}
+
+async function validateEmployee(data, req, existingId = 0) {
+  const errors = { ...(await validateClockId(data, req, existingId)) };
+  data.dni = normalizeIdentityNumber(data.dni);
+  data.cuil = normalizeIdentityNumber(data.cuil);
+
+  if (data.dni) {
+    const duplicate = await one(
+      'SELECT id FROM employees WHERE dni = ? AND id <> ? LIMIT 1',
+      [data.dni, existingId],
+    );
+    if (duplicate) errors.dni = req.t('This DNI is already used by another employee.');
+  }
+  if (data.cuil) {
+    const duplicate = await one(
+      'SELECT id FROM employees WHERE cuil = ? AND id <> ? LIMIT 1',
+      [data.cuil, existingId],
+    );
+    if (duplicate) errors.cuil = req.t('This CUIL is already used by another employee.');
+  }
+  if (data.birth_date && data.birth_date > todayISO()) {
+    errors.birth_date = req.t('Birth date cannot be in the future.');
+  }
+  if (data.worker_type !== 'contractor') {
+    data.contract_end_date = null;
+  } else if (data.contract_end_date && data.hire_date && data.contract_end_date < data.hire_date) {
+    errors.contract_end_date = req.t('Contract end date cannot be before the hire date.');
+  }
+  return errors;
+}
+
 const fields = [
   { name: 'employee_no', label: 'Employee no.', type: 'text', section: 'Employee', help: 'Leave blank to generate automatically.', maxLength: 30 },
   { name: 'clock_id', label: 'Clock ID', type: 'text', section: 'Employee', help: 'Identifier used by the time clock. Attendance imports match employees by this value.', maxLength: 40 },
@@ -42,11 +77,21 @@ const fields = [
   ] },
   { name: 'first_name', label: 'First name', type: 'text', required: true, section: 'Employee' },
   { name: 'last_name', label: 'Last name', type: 'text', required: true, section: 'Employee' },
-  { name: 'email', label: 'Email', type: 'email', section: 'Contact' },
-  { name: 'phone', label: 'Phone', type: 'tel', section: 'Contact' },
-  { name: 'address', label: 'Address', type: 'text', full: true, section: 'Contact' },
+  { name: 'dni', label: 'DNI', type: 'text', section: 'Personal information', help: 'National identity document. Numbers only.', maxLength: 20 },
+  { name: 'cuil', label: 'CUIL', type: 'text', section: 'Personal information', help: 'Labour identification number. Numbers only.', maxLength: 20 },
+  { name: 'birth_date', label: 'Birth date', type: 'date', section: 'Personal information' },
+  { name: 'email', label: 'Email', type: 'email', section: 'Contact', maxLength: 190 },
+  { name: 'phone', label: 'Phone', type: 'tel', section: 'Contact', maxLength: 40 },
+  { name: 'address', label: 'Address', type: 'text', full: true, section: 'Contact', maxLength: 255 },
+  { name: 'emergency_contact_name', label: 'Emergency contact', type: 'text', section: 'Emergency contact', maxLength: 150 },
+  { name: 'emergency_contact_phone', label: 'Emergency contact phone', type: 'tel', section: 'Emergency contact', maxLength: 40 },
+  { name: 'emergency_contact_relationship', label: 'Relationship', type: 'text', section: 'Emergency contact', maxLength: 80 },
   { name: 'job_title', label: 'Job title', type: 'text', section: 'Employment' },
   { name: 'department', label: 'Department', type: 'text', section: 'Employment' },
+  { name: 'worker_type', label: 'Worker type', type: 'select', default: 'employee', required: true, section: 'Employment', help: 'Employees and contractors use different payroll and receipt formats.', options: [
+    { value: 'employee', label: 'Employee' },
+    { value: 'contractor', label: 'Contractor' },
+  ] },
   { name: 'employment_type', label: 'Employment type', type: 'select', default: 'full_time', section: 'Employment', options: [
     { value: 'full_time', label: 'Full time' },
     { value: 'part_time', label: 'Part time' },
@@ -55,6 +100,7 @@ const fields = [
   ] },
   { name: 'hire_date', label: 'Hire date', type: 'date', section: 'Employment' },
   { name: 'end_date', label: 'End date', type: 'date', section: 'Employment' },
+  { name: 'contract_end_date', label: 'Contract end date', type: 'date', section: 'Employment', help: 'Optional. Applies to contractors only.' },
   { name: 'salary', label: 'Annual salary', type: 'decimal', min: 0, default: 0, section: 'Compensation' },
   { name: 'notes', label: 'Notes', type: 'textarea', full: true, section: 'Notes' },
 ];
@@ -68,19 +114,27 @@ const resourceRouter = makeResourceRouter({
   numberField: 'employee_no',
   number: { prefix: 'EMP', year: false, pad: 4 },
   titleField: 'full_name',
-  searchFields: ['t.employee_no', 't.clock_id', 't.first_name', 't.last_name', 't.email', 't.job_title', 't.department'],
-  filters: [{ name: 'status', label: 'Status', options: [
-    { value: 'active', label: 'Active' },
-    { value: 'on_leave', label: 'On leave' },
-    { value: 'inactive', label: 'Inactive' },
-  ] }],
+  searchFields: ['t.employee_no', 't.clock_id', 't.dni', 't.cuil', 't.first_name', 't.last_name', 't.email', 't.job_title', 't.department'],
+  filters: [
+    { name: 'status', label: 'Status', options: [
+      { value: 'active', label: 'Active' },
+      { value: 'on_leave', label: 'On leave' },
+      { value: 'inactive', label: 'Inactive' },
+    ] },
+    { name: 'worker_type', label: 'Worker type', options: [
+      { value: 'employee', label: 'Employee' },
+      { value: 'contractor', label: 'Contractor' },
+    ] },
+  ],
   orderBy: 't.last_name ASC, t.first_name ASC',
   select: "t.*, CONCAT(t.first_name, ' ', t.last_name) AS full_name",
   fields,
-  beforeCreate: (data, req) => validateClockId(data, req),
-  beforeUpdate: (data, req, existing) => validateClockId(data, req, existing.id),
+  beforeCreate: (data, req) => validateEmployee(data, req),
+  beforeUpdate: (data, req, existing) => validateEmployee(data, req, existing.id),
   columns: [
     { key: 'full_name', label: 'Employee', type: 'primary', sub: 'employee_no' },
+    { key: 'dni', label: 'DNI' },
+    { key: 'worker_type', label: 'Worker type', type: 'status' },
     { key: 'clock_id', label: 'Clock ID' },
     { key: 'job_title', label: 'Job title' },
     { key: 'department', label: 'Department' },
