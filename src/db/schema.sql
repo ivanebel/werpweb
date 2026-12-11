@@ -170,6 +170,40 @@ CREATE TABLE IF NOT EXISTS employees (
   KEY idx_employees_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS contractor_payrolls (
+  id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  payroll_no   VARCHAR(30) NOT NULL,
+  payroll_date DATE NOT NULL,
+  notes        VARCHAR(500) NULL,
+  total_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+  created_by   INT UNSIGNED NULL,
+  created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_contractor_payrolls_no (payroll_no),
+  KEY idx_contractor_payrolls_date (payroll_date),
+  CONSTRAINT fk_contractor_payrolls_user FOREIGN KEY (created_by)
+    REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS contractor_payroll_items (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  payroll_id  INT UNSIGNED NOT NULL,
+  employee_id INT UNSIGNED NOT NULL,
+  amount      DECIMAL(14,2) NOT NULL DEFAULT 0,
+  concept     VARCHAR(255) NOT NULL,
+  sort_order  INT NOT NULL DEFAULT 0,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_contractor_payroll_items_employee (payroll_id, employee_id),
+  KEY idx_contractor_payroll_items_payroll (payroll_id),
+  KEY idx_contractor_payroll_items_employee (employee_id),
+  CONSTRAINT fk_contractor_payroll_items_payroll FOREIGN KEY (payroll_id)
+    REFERENCES contractor_payrolls (id) ON DELETE CASCADE,
+  CONSTRAINT fk_contractor_payroll_items_employee FOREIGN KEY (employee_id)
+    REFERENCES employees (id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS shifts (
   id                       INT UNSIGNED NOT NULL AUTO_INCREMENT,
   name                     VARCHAR(120) NOT NULL,

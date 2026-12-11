@@ -1,0 +1,110 @@
+<%- include('/layouts/head') %>
+<%- include('/layouts/sidebar') %>
+<div class="flex min-h-screen flex-col lg:pl-[290px]">
+  <%- include('/layouts/header') %>
+  <main class="flex-1 p-4 md:p-6">
+    <div class="mx-auto max-w-[1200px]">
+      <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="page-title"><%= payroll.payroll_no %></h1>
+            <span class="badge bg-brand-50 text-brand-700 ring-brand-600/20 dark:bg-brand-500/15 dark:text-brand-400"><%= t('Contractor settlement') %></span>
+          </div>
+          <p class="page-subtitle"><%= h.formatDate(payroll.payroll_date) %> · <%= h.pluralize(items.length, 'contractor', 'contractors', locale) %></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <a href="/payroll/contractors" class="btn btn-secondary btn-sm">
+            <%- include('/partials/icon', { name: 'arrow-left', className: 'h-4 w-4' }) %>
+            <%= t('Back to contractor payroll') %>
+          </a>
+          <a href="/payroll/contractors/<%= payroll.id %>/edit" class="btn btn-secondary btn-sm"><%= t('Edit') %></a>
+          <a href="/payroll/contractors/<%= payroll.id %>/print" class="btn btn-primary btn-sm">
+            <%- include('/partials/icon', { name: 'printer', className: 'h-4 w-4' }) %>
+            <%= t('Print receipts') %>
+          </a>
+        </div>
+      </div>
+
+      <div class="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div class="card p-5">
+          <p class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Payment date') %></p>
+          <p class="mt-2 text-lg font-semibold text-gray-900 dark:text-white"><%= h.formatDate(payroll.payroll_date) %></p>
+        </div>
+        <div class="card p-5">
+          <p class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Contractors') %></p>
+          <p class="mt-2 text-2xl font-bold text-gray-900 dark:text-white"><%= h.formatNumber(items.length, 0) %></p>
+        </div>
+        <div class="card p-5">
+          <p class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Total') %></p>
+          <p class="mt-2 text-2xl font-bold text-gray-900 dark:text-white"><%= money(payroll.total_amount) %></p>
+        </div>
+      </div>
+
+      <% if (payroll.notes) { %>
+        <div class="card mb-5 p-5">
+          <p class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Observation') %></p>
+          <p class="mt-2 whitespace-pre-line text-sm text-gray-700 dark:text-gray-300"><%= payroll.notes %></p>
+        </div>
+      <% } %>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title"><%= t('Contractors included') %></h2>
+            <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('Each line is printed as an individual receipt.') %></p>
+          </div>
+          <% if (payroll.created_by_name) { %>
+            <span class="text-xs text-gray-400"><%= t('Created by {name}', { name: payroll.created_by_name }) %></span>
+          <% } %>
+        </div>
+        <div class="table-wrap">
+          <table class="table-base min-w-[850px]">
+            <thead>
+              <tr>
+                <th class="table-th"><%= t('Contractor') %></th>
+                <th class="table-th"><%= t('DNI / CUIL') %></th>
+                <th class="table-th"><%= t('Concept') %></th>
+                <th class="table-th text-right"><%= t('Amount') %></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% items.forEach((item) => { %>
+                <tr class="table-row">
+                  <td class="table-td">
+                    <p class="font-medium text-gray-900 dark:text-white/90"><%= item.last_name %>, <%= item.first_name %></p>
+                    <p class="mt-0.5 font-mono text-xs text-gray-400"><%= item.employee_no %></p>
+                  </td>
+                  <td class="table-td text-gray-500 dark:text-gray-400">
+                    <span class="block"><%= item.dni || '—' %></span>
+                    <span class="block font-mono text-xs"><%= item.cuil || '' %></span>
+                  </td>
+                  <td class="table-td"><%= item.concept %></td>
+                  <td class="table-td text-right font-semibold"><%= money(item.amount) %></td>
+                </tr>
+              <% }) %>
+              <% if (!items.length) { %>
+                <tr><td colspan="4" class="px-6 py-12 text-center text-sm text-gray-400"><%= t('No contractors included in this settlement.') %></td></tr>
+              <% } %>
+            </tbody>
+            <% if (items.length) { %>
+              <tfoot>
+                <tr class="border-t-2 border-gray-200 bg-gray-50 font-semibold dark:border-gray-700 dark:bg-gray-800/60">
+                  <td colspan="3" class="px-5 py-3 text-sm"><%= t('Total') %></td>
+                  <td class="px-3 py-3 text-right text-sm"><%= money(payroll.total_amount) %></td>
+                </tr>
+              </tfoot>
+            <% } %>
+          </table>
+        </div>
+      </div>
+
+      <div class="mt-5 flex justify-end">
+        <form method="POST" action="/payroll/contractors/<%= payroll.id %>/delete" data-confirm="<%= t('Delete contractor settlement {number}?', { number: payroll.payroll_no }) %>">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button type="submit" class="btn btn-danger btn-sm"><%= t('Delete settlement') %></button>
+        </form>
+      </div>
+    </div>
+  </main>
+  <%- include('/layouts/footer') %>
+</div>

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="<%= locale %>">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= t('Contractor settlement') %> <%= payroll.payroll_no %></title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css?v=<%= assetVersion %>">
+  <style>
+    @page { size: A4 portrait; margin: 6mm; }
+    body { background: #fff; color: #111827; }
+    .print-toolbar { position: sticky; top: 0; z-index: 10; }
+    .receipts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4mm;
+    }
+    .receipt {
+      display: flex;
+      flex-direction: column;
+      min-height: 62mm;
+      padding: 3.5mm;
+      border: 1px dashed #9ca3af;
+      break-inside: avoid;
+      page-break-inside: avoid;
+      font-size: 9.5px;
+      line-height: 1.35;
+    }
+    .receipt-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 4mm;
+      padding-bottom: 1.5mm;
+      border-bottom: 1px solid #d1d5db;
+    }
+    .company-name { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+    .receipt-title { margin-top: 0.5mm; font-size: 8.5px; text-transform: uppercase; letter-spacing: 0.08em; color: #6b7280; }
+    .receipt-number { text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 8.5px; color: #4b5563; white-space: nowrap; }
+    .receipt-body { padding-top: 2mm; flex: 1; }
+    .receipt-body p { margin: 0 0 1.2mm; }
+    .receipt-body .label { color: #6b7280; }
+    .amount { font-size: 12px; font-weight: 700; }
+    .concept { min-height: 8mm; white-space: pre-line; }
+    .receipt-signature { margin-top: 3mm; text-align: center; }
+    .signature-line { margin: 0 10mm 1mm; border-top: 1px solid #111827; }
+    .signature-label { font-size: 8px; text-transform: uppercase; letter-spacing: 0.06em; color: #6b7280; }
+    .receipt-footer { margin-top: 1mm; font-size: 7.5px; color: #9ca3af; text-align: right; }
+    @media print {
+      .no-print { display: none !important; }
+      body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body class="bg-gray-100 font-outfit text-gray-800" data-locale="<%= locale %>">
+  <div class="no-print sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 bg-white px-6 py-3">
+    <a href="/payroll/contractors/<%= payroll.id %>" class="btn btn-secondary btn-sm"><%= t('Back to settlement') %></a>
+    <div class="flex flex-wrap items-center gap-3">
+      <span class="text-sm text-gray-500"><%= payroll.payroll_no %> · <%= h.formatDate(payroll.payroll_date) %> · <%= h.pluralize(items.length, 'receipt', 'receipts', locale) %></span>
+      <button type="button" onclick="window.print()" class="btn btn-primary btn-sm"><%= t('Print / Save PDF') %></button>
+    </div>
+  </div>
+
+  <div class="print-sheet mx-auto my-6 max-w-[900px] bg-white p-6 shadow-theme-lg print:my-0 print:max-w-none print:p-0 print:shadow-none">
+    <div class="receipts-grid">
+      <% items.forEach((item, index) => { %>
+        <section class="receipt">
+          <div class="receipt-head">
+            <div>
+              <p class="company-name"><%= settings.company_name %></p>
+              <p class="receipt-title"><%= t('Contractor payment receipt') %></p>
+            </div>
+            <div class="receipt-number">
+              <p><%= payroll.payroll_no %> / <%= index + 1 %></p>
+              <p><%= item.employee_no %></p>
+            </div>
+          </div>
+          <div class="receipt-body">
+            <p><span class="label"><%= t('Date') %>:</span> <strong><%= h.formatDate(payroll.payroll_date) %></strong></p>
+            <p><span class="label"><%= t('Received from') %>:</span> <%= settings.company_name %></p>
+            <p><span class="label"><%= t('Amount') %>:</span> <span class="amount"><%= money(item.amount) %></span></p>
+            <p><span class="label"><%= t('Concept') %>:</span></p>
+            <p class="concept"><%= item.concept %></p>
+            <p>
+              <strong><%= item.last_name %>, <%= item.first_name %></strong>
+              <% if (item.dni) { %><span class="label"> · DNI <%= item.dni %></span><% } %>
+              <% if (item.cuil) { %><span class="label"> · CUIL <%= item.cuil %></span><% } %>
+            </p>
+          </div>
+          <div class="receipt-signature">
+            <div class="signature-line"></div>
+            <p class="signature-label"><%= t('Signature and full name') %></p>
+          </div>
+          <p class="receipt-footer"><%= t('Contractor payment receipt') %></p>
+        </section>
+      <% }) %>
+    </div>
+  </div>
+</body>
+</html>
