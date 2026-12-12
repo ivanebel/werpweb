@@ -1316,6 +1316,49 @@ const ES = {
   'Complete this production order? Material stock will be consumed and finished goods added.':
     '¿Completar esta orden de producción? Se consumirá el stock de materiales y se agregarán productos terminados.',
   'Change this production order status?': '¿Cambiar el estado de esta orden de producción?',
+  'Production progress': 'Progreso de producción',
+  'Official progress from valid scale records, matched by product and lot.':
+    'Progreso oficial según los registros válidos de balanza, vinculados por producto y lote.',
+  'Stage 2': 'Etapa 2',
+  'Stage 1': 'Etapa 1',
+  'Line open': 'Línea abierta',
+  'No scale records': 'Sin registros de balanza',
+  'boxes': 'cajas',
+  'Produced from scale: {value} kg': 'Producido según balanza: {value} kg',
+  '{labels} valid labels · {boxes} complete boxes of {pack}':
+    '{labels} etiquetas válidas · {boxes} cajas completas de {pack}',
+  'Closed on {date}': 'Cerrada el {date}',
+  'Close line': 'Cerrar línea',
+  'Reopen line': 'Reabrir línea',
+  'Close this production line with the current progress? Stock will not be adjusted; scale records already posted the output.':
+    '¿Cerrar esta línea de producción con el progreso actual? No se ajustará el stock; los registros de balanza ya imputaron la producción.',
+  'No production lines have been defined for this order.':
+    'No se definieron líneas de producción para esta orden.',
+  'Unit products count complete boxes; products sold by weight count kilograms. Out-of-range and duplicate labels are excluded.':
+    'Los productos por unidad cuentan cajas completas; los productos por peso cuentan kilogramos. Se excluyen etiquetas fuera de rango y duplicadas.',
+  'Material input estimate': 'Estimación de ingreso de materiales',
+  'Stage 1 estimate based on material and film consumption recorded on the production floor. It is not the official output.':
+    'Estimación de Etapa 1 basada en el consumo de materiales y film registrado en el piso de producción. No es la producción oficial.',
+  'Average input progress': 'Progreso promedio de ingreso',
+  'Use this estimate to decide whether more material should be introduced. Official progress is measured in Stage 2.':
+    'Usá esta estimación para decidir si conviene introducir más material. El progreso oficial se mide en la Etapa 2.',
+  'Input progress': 'Progreso de ingreso',
+  'Partial completion': 'Cierre parcial',
+  'Full completion': 'Cierre completo',
+  'Production lines can only be closed while the order is released or in progress.':
+    'Las líneas de producción solo se pueden cerrar cuando la orden está liberada o en proceso.',
+  'Production line not found.': 'No se encontró la línea de producción.',
+  'This production line is already closed.': 'Esta línea de producción ya está cerrada.',
+  'Production order closed with the planned quantities.': 'Orden de producción cerrada con las cantidades planificadas.',
+  'Production order closed partially with the produced quantities.':
+    'Orden de producción cerrada parcialmente con las cantidades producidas.',
+  'Production line closed. The order remains open for the other lines.':
+    'Línea de producción cerrada. La orden sigue abierta para las demás líneas.',
+  'Cancelled production orders cannot be reopened.': 'Las órdenes de producción canceladas no se pueden reabrir.',
+  'This production line is already open.': 'Esta línea de producción ya está abierta.',
+  'Production line reopened.': 'Línea de producción reabierta.',
+  'This order has scale production records. Close each production line from the progress panel instead.':
+    'Esta orden tiene registros de balanza. Cerrá cada línea de producción desde el panel de progreso.',
   'Delete {number}? This cannot be undone.': '¿Eliminar {number}? Esta acción no se puede deshacer.',
   'Only planned production orders can be edited.': 'Solo se pueden editar órdenes de producción planificadas.',
   'Only planned or cancelled production orders can be deleted.': 'Solo se pueden eliminar órdenes de producción planificadas o canceladas.',

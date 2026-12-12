@@ -8,6 +8,7 @@ const { snapshotMaterials, completeProductionOrder } = require('../lib/productio
 const materials = require('../lib/materials');
 const productionFloor = require('../lib/productionFloor');
 const productionStock = require('../lib/productionStock');
+const productionProgress = require('../lib/productionProgress');
 const { requireRole } = require('../middleware/web');
 const config = require('../config');
 const { runScaleSync } = require('../lib/scaleSync');
@@ -1311,6 +1312,17 @@ router.get('/production-orders', async (req, res, next) => {
         LIMIT ? OFFSET ?`,
       [...params, perPage, (pag.page - 1) * perPage],
     );
+    const progressMap = await productionProgress.loadOrderProgress(rows.map((row) => row.id));
+    for (const row of rows) {
+      row.progress = progressMap.get(Number(row.id)) || {
+        lines: [],
+        percent: 0,
+        has_scale_data: false,
+        open_lines: 0,
+        closed_lines: 0,
+        total_lines: 0,
+      };
+    }
     const counts = await one(
       `SELECT SUM(status = 'planned') AS planned, SUM(status = 'released') AS released,
               SUM(status = 'in_progress') AS in_progress, SUM(status = 'completed') AS completed
@@ -1482,6 +1494,30 @@ router.get('/production-orders/:id(\\d+)', async (req, res, next) => {
         && Number(allocation.stock_qty) < Number(allocation.quantity_required)
       ));
 
+    const progressMap = await productionProgress.loadOrderProgress([order.id]);
+    const orderProgress = progressMap.get(Number(order.id)) || {
+      order_id: Number(order.id),
+      lines: [],
+      percent: 0,
+      has_scale_data: false,
+      open_lines: 0,
+      closed_lines: 0,
+      total_lines: 0,
+    };
+    const progressByLine = new Map(orderProgress.lines.map((line) => [Number(line.line_id), line]));
+    for (const requirement of requirements) {
+      const required = Math.max(0, Number(requirement.quantity_required) || 0);
+      const consumed = Math.max(0, Number(requirement.quantity_consumed) || 0);
+      requirement.consumed_percent = required > 0
+        ? Math.min(100, (consumed / required) * 100)
+        : 0;
+    }
+    const stageOneRequirements = requirements.filter((requirement) => Number(requirement.quantity_required) > 0);
+    const stageOnePercent = stageOneRequirements.length
+      ? stageOneRequirements.reduce((sum, requirement) => sum + Number(requirement.consumed_percent || 0), 0)
+        / stageOneRequirements.length
+      : 0;
+
     const actions = [];
     if (['released', 'in_progress'].includes(order.status)) {
       actions.push({ href: `/manufacturing/floor?order_id=${order.id}`, label: req.t('Open production floor'), tone: 'primary' });
@@ -1493,7 +1529,7 @@ router.get('/production-orders/:id(\\d+)', async (req, res, next) => {
     if (order.status === 'released') {
       actions.push({ action: 'status', value: 'in_progress', label: req.t('Start production'), tone: 'primary' });
     }
-    if (order.status === 'in_progress') {
+    if (order.status === 'in_progress' && !orderProgress.has_scale_data) {
       actions.push({ action: 'status', value: 'completed', label: req.t('Complete & consume stock'), tone: 'success', confirm: true });
     }
     if (['planned', 'released', 'in_progress'].includes(order.status)) {
@@ -1518,6 +1554,9 @@ router.get('/production-orders/:id(\\d+)', async (req, res, next) => {
       salesOrders,
       shortage,
       actions,
+      orderProgress,
+      progressByLine,
+      stageOnePercent,
     });
   } catch (err) {
     next(err);
@@ -2042,6 +2081,12 @@ router.post('/production-orders/:id(\\d+)/status', async (req, res, next) => {
     }
 
     if (target === 'completed') {
+      const progressMap = await productionProgress.loadOrderProgress([order.id]);
+      const orderProgress = progressMap.get(Number(order.id));
+      if (orderProgress && (orderProgress.has_scale_data || orderProgress.closed_lines > 0)) {
+        req.flash('error', req.t('This order has scale production records. Close each production line from the progress panel instead.'));
+        return res.redirect(`/manufacturing/production-orders/${order.id}`);
+      }
       const result = await completeProductionOrder(order.id, req.session.user.id);
       req.flash('success', 'Production completed. {lines} products produced and materials consumed.', {
         lines: result.lines,
@@ -2058,6 +2103,118 @@ router.post('/production-orders/:id(\\d+)/status', async (req, res, next) => {
       req.flash('error', err.message);
       return res.redirect(`/manufacturing/production-orders/${req.params.id}`);
     }
+    next(err);
+  }
+});
+
+router.post('/production-orders/:id(\\d+)/lines/:lineId(\\d+)/close', async (req, res, next) => {
+  try {
+    const order = await loadProductionOrder(req.params.id);
+    if (!order) {
+      return next(Object.assign(new Error(req.t('{item} not found.', { item: req.t('Production order') })), { status: 404 }));
+    }
+    if (!['released', 'in_progress'].includes(order.status)) {
+      req.flash('error', req.t('Production lines can only be closed while the order is released or in progress.'));
+      return res.redirect(`/manufacturing/production-orders/${order.id}`);
+    }
+    const line = await one(
+      `SELECT l.*, p.sold_by_weight, p.units_per_pack
+         FROM production_order_lines l
+         JOIN products p ON p.id = l.product_id
+        WHERE l.id = ? AND l.production_order_id = ? LIMIT 1`,
+      [req.params.lineId, order.id],
+    );
+    if (!line) {
+      return next(Object.assign(new Error(req.t('Production line not found.')), { status: 404 }));
+    }
+    if (line.status === 'closed') {
+      req.flash('error', req.t('This production line is already closed.'));
+      return res.redirect(`/manufacturing/production-orders/${order.id}`);
+    }
+
+    const progressMap = await productionProgress.loadOrderProgress([order.id]);
+    const orderProgress = progressMap.get(Number(order.id));
+    const lineProgress = orderProgress && orderProgress.lines.find((row) => Number(row.line_id) === Number(line.id));
+    const produced = lineProgress ? Number(lineProgress.produced) : 0;
+    const unit = lineProgress ? lineProgress.unit : (Number(line.sold_by_weight) === 1 ? 'kg' : 'boxes');
+
+    await query(
+      `UPDATE production_order_lines
+          SET status = 'closed', closed_at = NOW(), closed_quantity = ?, closed_unit = ?
+        WHERE id = ?`,
+      [produced, unit, line.id],
+    );
+
+    const open = await one(
+      "SELECT COUNT(*) AS total FROM production_order_lines WHERE production_order_id = ? AND status = 'open'",
+      [order.id],
+    );
+    if (Number(open.total) === 0) {
+      const full = (orderProgress ? orderProgress.lines : []).every((row) => {
+        const quantity = Number(row.line_id) === Number(line.id)
+          ? produced
+          : Number(row.closed_quantity ?? row.produced ?? 0);
+        return quantity >= Number(row.planned || 0) - 0.005;
+      });
+      await query(
+        `UPDATE production_orders
+            SET status = 'completed', completed_at = NOW(), completion_type = ?
+          WHERE id = ?`,
+        [full ? 'full' : 'partial', order.id],
+      );
+      req.flash('success', full
+        ? req.t('Production order closed with the planned quantities.')
+        : req.t('Production order closed partially with the produced quantities.'));
+    } else {
+      if (order.status === 'released') {
+        await query("UPDATE production_orders SET status = 'in_progress' WHERE id = ?", [order.id]);
+      }
+      req.flash('success', req.t('Production line closed. The order remains open for the other lines.'));
+    }
+    return res.redirect(`/manufacturing/production-orders/${order.id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/production-orders/:id(\\d+)/lines/:lineId(\\d+)/reopen', async (req, res, next) => {
+  try {
+    const order = await loadProductionOrder(req.params.id);
+    if (!order) {
+      return next(Object.assign(new Error(req.t('{item} not found.', { item: req.t('Production order') })), { status: 404 }));
+    }
+    if (order.status === 'cancelled') {
+      req.flash('error', req.t('Cancelled production orders cannot be reopened.'));
+      return res.redirect(`/manufacturing/production-orders/${order.id}`);
+    }
+    const line = await one(
+      'SELECT id, status FROM production_order_lines WHERE id = ? AND production_order_id = ? LIMIT 1',
+      [req.params.lineId, order.id],
+    );
+    if (!line) {
+      return next(Object.assign(new Error(req.t('Production line not found.')), { status: 404 }));
+    }
+    if (line.status !== 'closed') {
+      req.flash('error', req.t('This production line is already open.'));
+      return res.redirect(`/manufacturing/production-orders/${order.id}`);
+    }
+    await withTransaction(async (conn) => {
+      await conn.query(
+        `UPDATE production_order_lines
+            SET status = 'open', closed_at = NULL, closed_quantity = NULL, closed_unit = NULL
+          WHERE id = ?`,
+        [line.id],
+      );
+      if (order.status === 'completed') {
+        await conn.query(
+          "UPDATE production_orders SET status = 'in_progress', completed_at = NULL, completion_type = NULL WHERE id = ?",
+          [order.id],
+        );
+      }
+    });
+    req.flash('success', req.t('Production line reopened.'));
+    return res.redirect(`/manufacturing/production-orders/${order.id}`);
+  } catch (err) {
     next(err);
   }
 });

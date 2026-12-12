@@ -19,6 +19,11 @@
           <div class="flex flex-wrap items-center gap-2">
             <h1 class="page-title"><%= order.production_no %></h1>
             <%- statusBadge(order.status) %>
+            <% if (order.completion_type === 'partial') { %>
+              <span class="badge bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-500/15 dark:text-warning-400"><%= t('Partial completion') %></span>
+            <% } else if (order.completion_type === 'full') { %>
+              <span class="badge bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-500/15 dark:text-success-400"><%= t('Full completion') %></span>
+            <% } %>
           </div>
           <p class="page-subtitle">
             <%= lines.length %> <%= t('BOM lines') %>
@@ -94,6 +99,92 @@
           <% if (order.status === 'cancelled') { %>
             <span class="shrink-0 rounded-full bg-error-50 px-3 py-1.5 text-xs font-medium text-error-700 dark:bg-error-500/15 dark:text-error-400">Order cancelled</span>
           <% } %>
+        </div>
+      </div>
+
+      <div class="card mb-5">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title"><%= t('Production progress') %></h2>
+            <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('Official progress from valid scale records, matched by product and lot.') %></p>
+          </div>
+          <span class="rounded-full bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300"><%= t('Stage 2') %></span>
+        </div>
+        <div class="space-y-4 p-5">
+          <% if (orderProgress.lines.length) { %>
+            <% orderProgress.lines.forEach((line) => { %>
+              <div class="rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <p class="font-semibold text-gray-900 dark:text-white"><%= line.product_name %></p>
+                      <span class="font-mono text-xs text-gray-400"><%= line.sku %></span>
+                      <% if (line.closed) { %><span class="badge bg-success-50 text-success-700 dark:bg-success-500/15 dark:text-success-400"><%= t('Closed') %></span><% } else { %><span class="badge bg-blue-light-50 text-blue-light-700 dark:bg-blue-light-500/15 dark:text-blue-light-300"><%= t('Line open') %></span><% } %>
+                      <% if ((line.unit === 'kg' ? line.produced_weight : line.produced_labels) <= 0) { %><span class="badge bg-warning-50 text-warning-700 dark:bg-warning-500/15 dark:text-warning-400"><%= t('No scale records') %></span><% } %>
+                    </div>
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400"><%= t('Lot') %>: <span class="font-mono"><%= line.lot_number || '—' %></span></p>
+                  </div>
+                  <div class="text-right">
+                    <p class="text-lg font-bold text-gray-900 dark:text-white">
+                      <%= h.formatQty(line.produced) %> / <%= h.formatQty(line.planned) %>
+                      <span class="text-sm font-medium text-gray-500 dark:text-gray-400"><%= line.unit === 'kg' ? 'kg' : t('boxes') %></span>
+                    </p>
+                    <p class="text-xs font-semibold <%= line.percent >= 100 ? 'text-success-600 dark:text-success-400' : 'text-brand-600 dark:text-brand-400' %>"><%= h.formatNumber(line.percent, 1) %>%</p>
+                  </div>
+                </div>
+                <div class="mt-3 h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                  <div class="h-full rounded-full <%= line.closed ? 'bg-success-500' : 'bg-brand-500' %>" style="width: <%= line.bar_percent %>%"></div>
+                </div>
+                <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <p class="text-xs text-gray-500 dark:text-gray-400">
+                    <% if (line.unit === 'kg') { %>
+                      <%= t('Produced from scale: {value} kg', { value: h.formatQty(line.produced_weight) }) %>
+                    <% } else { %>
+                      <%= t('{labels} valid labels · {boxes} complete boxes of {pack}', { labels: h.formatNumber(line.produced_labels, 0), boxes: h.formatNumber(line.produced, 0), pack: line.units_per_pack }) %>
+                    <% } %>
+                    <% if (line.closed && line.closed_at) { %> · <%= t('Closed on {date}', { date: h.formatDateTime(line.closed_at) }) %><% } %>
+                  </p>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <% if (['released', 'in_progress'].includes(order.status) && !line.closed) { %>
+                      <form method="POST" action="/manufacturing/production-orders/<%= order.id %>/lines/<%= line.line_id %>/close" data-confirm="<%= t('Close this production line with the current progress? Stock will not be adjusted; scale records already posted the output.') %>">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <button type="submit" class="btn btn-secondary btn-sm"><%= t('Close line') %></button>
+                      </form>
+                    <% } %>
+                    <% if (line.closed && order.status !== 'cancelled') { %>
+                      <form method="POST" action="/manufacturing/production-orders/<%= order.id %>/lines/<%= line.line_id %>/reopen">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <button type="submit" class="btn btn-ghost btn-sm"><%= t('Reopen line') %></button>
+                      </form>
+                    <% } %>
+                  </div>
+                </div>
+              </div>
+            <% }) %>
+          <% } else { %>
+            <p class="text-sm text-gray-400"><%= t('No production lines have been defined for this order.') %></p>
+          <% } %>
+          <p class="text-xs text-gray-400"><%= t('Unit products count complete boxes; products sold by weight count kilograms. Out-of-range and duplicate labels are excluded.') %></p>
+        </div>
+      </div>
+
+      <div class="card mb-5">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title"><%= t('Material input estimate') %></h2>
+            <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('Stage 1 estimate based on material and film consumption recorded on the production floor. It is not the official output.') %></p>
+          </div>
+          <span class="rounded-full bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300"><%= t('Stage 1') %></span>
+        </div>
+        <div class="p-5">
+          <div class="flex items-center justify-between gap-4">
+            <p class="text-sm font-medium text-gray-700 dark:text-gray-300"><%= t('Average input progress') %></p>
+            <p class="text-sm font-semibold text-gray-900 dark:text-white"><%= h.formatNumber(stageOnePercent, 1) %>%</p>
+          </div>
+          <div class="mt-2 h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+            <div class="h-full rounded-full bg-warning-500" style="width: <%= Math.min(100, Math.max(0, stageOnePercent)) %>%"></div>
+          </div>
+          <p class="mt-2 text-xs text-gray-400"><%= t('Use this estimate to decide whether more material should be introduced. Official progress is measured in Stage 2.') %></p>
         </div>
       </div>
 
@@ -175,6 +266,8 @@
                     <th class="table-th"><%= t('Material / class') %></th>
                     <th class="table-th text-right"><%= t('Required') %></th>
                     <th class="table-th text-right"><%= t('Allocated') %></th>
+                    <th class="table-th text-right"><%= t('Consumed') %></th>
+                    <th class="table-th"><%= t('Input progress') %></th>
                     <th class="table-th text-right"><%= t('Shortage') %></th>
                     <th class="table-th"><%= t('Unit') %></th>
                     <th class="table-th text-right"><%= t('BOM lines') %></th>
@@ -195,6 +288,15 @@
                       </td>
                       <td class="table-td text-right font-medium"><%= h.formatQty(requirement.quantity_required) %></td>
                       <td class="table-td text-right"><%= h.formatQty(requirement.quantity_allocated) %></td>
+                      <td class="table-td text-right"><%= h.formatQty(requirement.quantity_consumed) %></td>
+                      <td class="table-td">
+                        <div class="flex items-center gap-2">
+                          <div class="h-1.5 w-16 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                            <div class="h-full rounded-full bg-warning-500" style="width: <%= Math.min(100, Math.max(0, requirement.consumed_percent)) %>%"></div>
+                          </div>
+                          <span class="text-xs text-gray-500 dark:text-gray-400"><%= h.formatNumber(requirement.consumed_percent, 0) %>%</span>
+                        </div>
+                      </td>
                       <td class="table-td text-right font-semibold <%= short ? 'text-warning-600 dark:text-warning-400' : 'text-gray-400' %>"><%= h.formatQty(requirement.shortage_qty) %></td>
                       <td class="table-td"><%= requirement.unit %></td>
                       <td class="table-td text-right"><%= requirement.source_count %></td>
@@ -208,7 +310,7 @@
                     </tr>
                   <% }) %>
                   <% if (!requirements.length) { %>
-                    <tr><td colspan="7" class="px-6 py-12 text-center text-sm text-gray-400"><%= t('No material requirements snapped for this order.') %></td></tr>
+                    <tr><td colspan="9" class="px-6 py-12 text-center text-sm text-gray-400"><%= t('No material requirements snapped for this order.') %></td></tr>
                   <% } %>
                 </tbody>
               </table>

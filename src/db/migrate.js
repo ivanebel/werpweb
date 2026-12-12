@@ -293,6 +293,11 @@ async function upgradeSchema(conn, dbName) {
   await makeNullable(conn, dbName, 'production_orders', 'product_id', 'INT UNSIGNED NULL');
   await makeNullable(conn, dbName, 'production_orders', 'quantity', 'DECIMAL(14,3) NULL');
   await addColumn(conn, dbName, 'production_order_materials', 'source_count', 'INT UNSIGNED NOT NULL DEFAULT 1 AFTER quantity_consumed');
+  await addColumn(conn, dbName, 'production_orders', 'completion_type', "ENUM('full','partial') NULL AFTER completed_at");
+  await addColumn(conn, dbName, 'production_order_lines', 'status', "ENUM('open','closed') NOT NULL DEFAULT 'open' AFTER notes");
+  await addColumn(conn, dbName, 'production_order_lines', 'closed_at', 'DATETIME NULL AFTER status');
+  await addColumn(conn, dbName, 'production_order_lines', 'closed_quantity', 'DECIMAL(14,3) NULL AFTER closed_at');
+  await addColumn(conn, dbName, 'production_order_lines', 'closed_unit', "ENUM('kg','boxes') NULL AFTER closed_quantity");
   await conn.query(
     `INSERT INTO production_order_lines
        (production_order_id, bom_id, product_id, quantity, lot_number, expiry_date, notes, sort_order)
@@ -840,6 +845,7 @@ async function upgradeSchema(conn, dbName) {
   await addIndex(conn, dbName, 'scale_records', 'idx_scale_records_legacy_product', 'KEY `idx_scale_records_legacy_product` (`legacy_product_id`)');
   await addIndex(conn, dbName, 'scale_records', 'idx_scale_records_duplicate', 'KEY `idx_scale_records_duplicate` (`duplicate_label`, `weighed_at`)');
   await addIndex(conn, dbName, 'scale_records', 'idx_scale_records_stock', 'KEY `idx_scale_records_stock` (`stock_posted_at`, `weighed_at`)');
+  await addIndex(conn, dbName, 'scale_records', 'idx_scale_records_product_lot', 'KEY `idx_scale_records_product_lot` (`product_id`, `lot_number`)');
   await conn.query('INSERT IGNORE INTO scale_sync_state (id) VALUES (1)');
 
   // ------------------------------------------------------------------- POS

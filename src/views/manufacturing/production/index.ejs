@@ -96,6 +96,7 @@
                 <th class="table-th">Start</th>
                 <th class="table-th">Due</th>
                 <th class="table-th">Status</th>
+                <th class="table-th"><%= t('Progress') %></th>
                 <th class="table-th text-right">Actions</th>
               </tr>
             </thead>
@@ -132,6 +133,27 @@
                   <td class="table-td text-gray-500 dark:text-gray-400"><%= h.formatDate(row.start_date) %></td>
                   <td class="table-td <%= row.due_date && row.status !== 'completed' && row.status !== 'cancelled' && String(row.due_date).slice(0, 10) < new Date().toISOString().slice(0, 10) ? 'text-error-600 dark:text-error-400 font-medium' : 'text-gray-500 dark:text-gray-400' %>"><%= h.formatDate(row.due_date) %></td>
                   <td class="table-td"><%- statusBadge(row.status) %></td>
+                  <td class="table-td">
+                    <% if (row.progress && row.progress.lines.length) { %>
+                      <div class="space-y-1.5">
+                        <% row.progress.lines.forEach((line) => { %>
+                          <div title="<%= line.product_name %>">
+                            <div class="flex items-center gap-2">
+                              <span class="w-16 truncate font-mono text-[10px] text-gray-400"><%= line.sku %></span>
+                              <div class="h-1.5 w-20 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                                <div class="h-full rounded-full <%= line.closed ? 'bg-success-500' : 'bg-brand-500' %>" style="width: <%= line.bar_percent %>%"></div>
+                              </div>
+                              <span class="text-xs font-medium"><%= h.formatNumber(line.percent, 0) %>%</span>
+                              <% if (line.closed) { %><span class="text-[10px] font-semibold uppercase tracking-wide text-success-600 dark:text-success-400"><%= t('Closed') %></span><% } %>
+                            </div>
+                            <p class="ml-[72px] text-[10px] text-gray-400"><%= h.formatQty(line.produced) %> / <%= h.formatQty(line.planned) %> <%= line.unit === 'kg' ? 'kg' : t('boxes') %></p>
+                          </div>
+                        <% }) %>
+                      </div>
+                    <% } else { %>
+                      <span class="text-gray-400">—</span>
+                    <% } %>
+                  </td>
                   <td class="table-td">
                     <div class="flex items-center justify-end gap-1">
                       <a href="/manufacturing/production-orders/<%= row.id %>" class="btn-icon" title="View">
