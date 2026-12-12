@@ -1,0 +1,208 @@
+<%- include('/layouts/head') %>
+<%- include('/layouts/sidebar') %>
+<%
+  const periodLabel = (year, month) => {
+    try {
+      return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' })
+        .format(new Date(Date.UTC(Number(year), Number(month) - 1, 1)));
+    } catch (error) {
+      return `${month}/${year}`;
+    }
+  };
+%>
+<div class="flex min-h-screen flex-col lg:pl-[290px]">
+  <%- include('/layouts/header') %>
+  <main class="flex-1 p-4 md:p-6">
+    <div class="mx-auto max-w-[1300px]">
+      <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="page-title"><%= receipt.receipt_no || `${t('Employee payroll receipt')} #${receipt.id}` %></h1>
+            <span class="badge bg-brand-50 text-brand-700 ring-brand-600/20 dark:bg-brand-500/15 dark:text-brand-400"><%= t(typeLabel) %></span>
+            <%- statusBadge(status) %>
+          </div>
+          <p class="page-subtitle"><%= receipt.last_name %>, <%= receipt.first_name %> · <%= periodLabel(receipt.period_year, receipt.period_month) %></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <a href="/payroll/employees" class="btn btn-secondary btn-sm">
+            <%- include('/partials/icon', { name: 'arrow-left', className: 'h-4 w-4' }) %>
+            <%= t('Back to employee payroll') %>
+          </a>
+          <a href="/payroll/employees/<%= receipt.id %>/edit" class="btn btn-secondary btn-sm"><%= t('Edit') %></a>
+          <form method="POST" action="/payroll/employees/<%= receipt.id %>/delete" data-confirm="<%= t('Delete this payroll receipt?') %>">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="btn btn-danger btn-sm"><%= t('Delete') %></button>
+          </form>
+        </div>
+      </div>
+
+      <div class="mb-5 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+        <div class="card p-4">
+          <p class="text-[11px] font-medium uppercase tracking-wide text-gray-400"><%= t('Gross') %></p>
+          <p class="mt-1 text-lg font-bold text-gray-900 dark:text-white"><%= money(receipt.gross_amount) %></p>
+        </div>
+        <div class="card p-4">
+          <p class="text-[11px] font-medium uppercase tracking-wide text-gray-400"><%= t('Deductions') %></p>
+          <p class="mt-1 text-lg font-bold text-error-600 dark:text-error-400"><%= money(receipt.deductions_amount) %></p>
+        </div>
+        <div class="card p-4">
+          <p class="text-[11px] font-medium uppercase tracking-wide text-gray-400"><%= t('Extras') %></p>
+          <p class="mt-1 text-lg font-bold text-gray-900 dark:text-white"><%= money(receipt.extras_amount) %></p>
+        </div>
+        <div class="card p-4">
+          <p class="text-[11px] font-medium uppercase tracking-wide text-gray-400"><%= t('Net to pay') %></p>
+          <p class="mt-1 text-lg font-bold text-gray-900 dark:text-white"><%= money(receipt.net_amount) %></p>
+        </div>
+        <div class="card p-4">
+          <p class="text-[11px] font-medium uppercase tracking-wide text-gray-400"><%= t('Paid') %></p>
+          <p class="mt-1 text-lg font-bold text-success-600 dark:text-success-400"><%= money(paid) %></p>
+        </div>
+        <div class="card p-4">
+          <p class="text-[11px] font-medium uppercase tracking-wide text-gray-400"><%= t('Balance') %></p>
+          <p class="mt-1 text-lg font-bold <%= balance > 0.005 ? 'text-warning-600 dark:text-warning-400' : 'text-success-600 dark:text-success-400' %>"><%= money(balance) %></p>
+        </div>
+      </div>
+
+      <div class="mb-5 grid grid-cols-1 gap-5 xl:grid-cols-3">
+        <div class="card xl:col-span-2">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title"><%= t('Receipt information') %></h2>
+              <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('Official receipt totals loaded for payment tracking.') %></p>
+            </div>
+          </div>
+          <dl class="grid grid-cols-1 gap-x-8 gap-y-5 p-5 sm:grid-cols-2 md:p-6">
+            <div>
+              <dt class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Employee') %></dt>
+              <dd class="mt-1 text-sm text-gray-800 dark:text-gray-200"><%= receipt.last_name %>, <%= receipt.first_name %> <span class="font-mono text-xs text-gray-400"><%= receipt.employee_no %></span></dd>
+            </div>
+            <div>
+              <dt class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Receipt type') %></dt>
+              <dd class="mt-1 text-sm text-gray-800 dark:text-gray-200"><%= t(typeLabel) %></dd>
+            </div>
+            <div>
+              <dt class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Period') %></dt>
+              <dd class="mt-1 text-sm text-gray-800 dark:text-gray-200"><%= periodLabel(receipt.period_year, receipt.period_month) %></dd>
+            </div>
+            <div>
+              <dt class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Receipt date') %></dt>
+              <dd class="mt-1 text-sm text-gray-800 dark:text-gray-200"><%= h.formatDate(receipt.receipt_date) %></dd>
+            </div>
+            <div>
+              <dt class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Payment due date') %></dt>
+              <dd class="mt-1 text-sm <%= receipt.due_date ? 'text-gray-800 dark:text-gray-200' : 'text-gray-400' %>"><%= receipt.due_date ? h.formatDate(receipt.due_date) : '—' %></dd>
+            </div>
+            <div>
+              <dt class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Receipt number') %></dt>
+              <dd class="mt-1 font-mono text-sm text-gray-800 dark:text-gray-200"><%= receipt.receipt_no || '—' %></dd>
+            </div>
+            <div class="sm:col-span-2">
+              <dt class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Observation') %></dt>
+              <dd class="mt-1 whitespace-pre-line text-sm text-gray-800 dark:text-gray-200"><%= receipt.notes || '—' %></dd>
+            </div>
+          </dl>
+        </div>
+
+        <% if (balance > 0.005) { %>
+          <div class="card p-5 md:p-6">
+            <h2 class="card-title"><%= t('Register payment') %></h2>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400"><%= t('The salary can be paid in one or more installments.') %></p>
+            <form method="POST" action="/payroll/employees/<%= receipt.id %>/payments" class="mt-4 space-y-4">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <div>
+                <label for="payment-date" class="form-label"><%= t('Payment date') %> <span class="text-error-500">*</span></label>
+                <input id="payment-date" name="payment_date" type="date" value="<%= todayDate %>" class="form-input" required>
+              </div>
+              <div>
+                <label for="payment-amount" class="form-label"><%= t('Amount') %> <span class="text-error-500">*</span></label>
+                <input id="payment-amount" name="amount" type="number" min="0.01" step="0.01" max="<%= balance %>" value="<%= balance %>" class="form-input text-right" required>
+                <p class="form-help"><%= t('Outstanding balance: {amount}', { amount: money(balance) }) %></p>
+              </div>
+              <div>
+                <label for="payment-method" class="form-label"><%= t('Payment method') %></label>
+                <select id="payment-method" name="method" class="form-select">
+                  <% paymentMethods.forEach((method) => { %>
+                    <option value="<%= method.value %>"><%= method.label %></option>
+                  <% }) %>
+                </select>
+              </div>
+              <div>
+                <label for="payment-reference" class="form-label"><%= t('Reference') %></label>
+                <input id="payment-reference" name="reference" type="text" maxlength="120" class="form-input" placeholder="<%= t('Transfer or check reference') %>">
+              </div>
+              <div>
+                <label for="payment-notes" class="form-label"><%= t('Notes') %></label>
+                <input id="payment-notes" name="notes" type="text" maxlength="255" class="form-input" placeholder="<%= t('Optional details') %>">
+              </div>
+              <button type="submit" class="btn btn-primary w-full"><%= t('Register payment') %></button>
+            </form>
+          </div>
+        <% } else { %>
+          <div class="card flex flex-col items-center justify-center p-5 text-center md:p-6">
+            <span class="flex h-12 w-12 items-center justify-center rounded-full bg-success-50 text-success-600 dark:bg-success-500/15 dark:text-success-400">
+              <%- include('/partials/icon', { name: 'check-circle', className: 'h-6 w-6' }) %>
+            </span>
+            <h2 class="mt-3 card-title"><%= t('Receipt paid in full') %></h2>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400"><%= t('All registered payments cover the net amount of this receipt.') %></p>
+          </div>
+        <% } %>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title"><%= t('Registered payments') %></h2>
+            <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('Partial payments are allowed and are added to the total paid.') %></p>
+          </div>
+          <span class="rounded-full bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300"><%= h.pluralize(payments.length, 'payment', 'payments', locale) %></span>
+        </div>
+        <div class="table-wrap">
+          <table class="table-base min-w-[850px]">
+            <thead>
+              <tr>
+                <th class="table-th"><%= t('Date') %></th>
+                <th class="table-th"><%= t('Method') %></th>
+                <th class="table-th"><%= t('Reference') %></th>
+                <th class="table-th"><%= t('Notes') %></th>
+                <th class="table-th text-right"><%= t('Amount') %></th>
+                <th class="table-th text-right"><%= t('Actions') %></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% payments.forEach((payment) => { %>
+                <tr class="table-row">
+                  <td class="table-td whitespace-nowrap"><%= h.formatDate(payment.payment_date) %></td>
+                  <td class="table-td"><%= t(methodLabels[payment.method] || payment.method) %></td>
+                  <td class="table-td text-gray-500 dark:text-gray-400"><%= payment.reference || '—' %></td>
+                  <td class="table-td text-gray-500 dark:text-gray-400"><%= payment.notes || '—' %></td>
+                  <td class="table-td text-right font-semibold"><%= money(payment.amount) %></td>
+                  <td class="table-td text-right">
+                    <form method="POST" action="/payroll/employees/<%= receipt.id %>/payments/<%= payment.id %>/delete" data-confirm="<%= t('Delete this payroll payment?') %>">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <button type="submit" class="btn-icon text-error-500 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-500/10" title="<%= t('Delete') %>">
+                        <%- include('/partials/icon', { name: 'trash', className: 'h-4 w-4' }) %>
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+              <% }) %>
+              <% if (!payments.length) { %>
+                <tr><td colspan="6" class="px-6 py-12 text-center text-sm text-gray-400"><%= t('No payments registered yet.') %></td></tr>
+              <% } %>
+            </tbody>
+            <% if (payments.length) { %>
+              <tfoot>
+                <tr class="border-t-2 border-gray-200 bg-gray-50 font-semibold dark:border-gray-700 dark:bg-gray-800/60">
+                  <td colspan="4" class="px-5 py-3 text-sm"><%= t('Total paid') %></td>
+                  <td class="px-3 py-3 text-right text-sm"><%= money(paid) %></td>
+                  <td class="px-3 py-3 text-right text-sm <%= balance > 0.005 ? 'text-warning-600 dark:text-warning-400' : 'text-success-600 dark:text-success-400' %>"><%= t('Balance') %>: <%= money(balance) %></td>
+                </tr>
+              </tfoot>
+            <% } %>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+  <%- include('/layouts/footer') %>
+</div>

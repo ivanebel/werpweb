@@ -1,0 +1,175 @@
+<%- include('/layouts/head') %>
+<%- include('/layouts/sidebar') %>
+<div class="flex min-h-screen flex-col lg:pl-[290px]">
+  <%- include('/layouts/header') %>
+  <main class="flex-1 p-4 md:p-6">
+    <div class="mx-auto max-w-[1100px]">
+      <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+        <div>
+          <h1 class="page-title"><%= mode === 'edit' ? t('Edit employee payroll receipt') : t('New employee payroll receipt') %></h1>
+          <p class="page-subtitle"><%= t('Load the totals from the official receipt sent by the accountant.') %></p>
+        </div>
+        <a href="/payroll/employees" class="btn btn-secondary btn-sm"><%= t('Back to employee payroll') %></a>
+      </div>
+
+      <% if (Object.keys(errors || {}).length) { %>
+        <div class="mb-5 rounded-xl border border-error-200 bg-error-50 p-4 dark:border-error-500/30 dark:bg-error-500/10">
+          <p class="text-sm font-semibold text-error-700 dark:text-error-400"><%= t('Please fix the following:') %></p>
+          <ul class="mt-1 list-inside list-disc text-sm text-error-600 dark:text-error-400">
+            <% Object.values(errors).forEach((message) => { %><li><%= message %></li><% }) %>
+          </ul>
+        </div>
+      <% } %>
+
+      <form method="POST" action="<%= action %>" id="employee-payroll-form" data-currency="<%= settings.currency || 'USD' %>">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+        <div class="card mb-5">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title"><%= t('Receipt details') %></h2>
+              <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('Enter the period, the receipt date and the accountant reference.') %></p>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 gap-5 p-5 md:grid-cols-6 md:p-6">
+            <div class="md:col-span-4">
+              <label for="employee-payroll-employee" class="form-label"><%= t('Employee') %> <span class="text-error-500">*</span></label>
+              <select id="employee-payroll-employee" name="employee_id" class="form-select <%= errors.employee_id ? 'form-input-error' : '' %>" required>
+                <option value=""><%= t('Select an employee') %></option>
+                <% employees.forEach((employee) => { %>
+                  <option value="<%= employee.id %>" <%= String(form.employee_id || '') === String(employee.id) ? 'selected' : '' %>><%= employee.last_name %>, <%= employee.first_name %> (<%= employee.employee_no %>)</option>
+                <% }) %>
+              </select>
+              <% if (errors.employee_id) { %><p class="form-error"><%= errors.employee_id %></p><% } %>
+              <% if (!employees.length) { %><p class="form-help text-warning-600 dark:text-warning-400"><%= t('No employees with worker type Employee found.') %></p><% } %>
+            </div>
+            <div class="md:col-span-2">
+              <label for="employee-payroll-type" class="form-label"><%= t('Receipt type') %></label>
+              <select id="employee-payroll-type" name="receipt_type" class="form-select">
+                <% receiptTypes.forEach((type) => { %>
+                  <option value="<%= type.value %>" <%= String(form.receipt_type || 'salary') === type.value ? 'selected' : '' %>><%= type.label %></option>
+                <% }) %>
+              </select>
+            </div>
+            <div class="md:col-span-2">
+              <label for="employee-payroll-year" class="form-label"><%= t('Period year') %> <span class="text-error-500">*</span></label>
+              <input id="employee-payroll-year" name="period_year" type="number" min="2000" max="2100" value="<%= form.period_year || '' %>" class="form-input <%= errors.period_year ? 'form-input-error' : '' %>" required>
+              <% if (errors.period_year) { %><p class="form-error"><%= errors.period_year %></p><% } %>
+            </div>
+            <div class="md:col-span-2">
+              <label for="employee-payroll-month" class="form-label"><%= t('Period month') %> <span class="text-error-500">*</span></label>
+              <select id="employee-payroll-month" name="period_month" class="form-select <%= errors.period_month ? 'form-input-error' : '' %>" required>
+                <% months.forEach((month) => { %>
+                  <option value="<%= month.value %>" <%= String(form.period_month || '') === String(month.value) ? 'selected' : '' %>><%= month.label %></option>
+                <% }) %>
+              </select>
+              <% if (errors.period_month) { %><p class="form-error"><%= errors.period_month %></p><% } %>
+            </div>
+            <div class="md:col-span-2">
+              <label for="employee-payroll-no" class="form-label"><%= t('Receipt number') %></label>
+              <input id="employee-payroll-no" name="receipt_no" type="text" maxlength="60" value="<%= form.receipt_no || '' %>" class="form-input" placeholder="<%= t('Optional') %>">
+            </div>
+            <div class="md:col-span-2">
+              <label for="employee-payroll-date" class="form-label"><%= t('Receipt date') %> <span class="text-error-500">*</span></label>
+              <input id="employee-payroll-date" name="receipt_date" type="date" value="<%= form.receipt_date || '' %>" class="form-input <%= errors.receipt_date ? 'form-input-error' : '' %>" required>
+              <% if (errors.receipt_date) { %><p class="form-error"><%= errors.receipt_date %></p><% } %>
+            </div>
+            <div class="md:col-span-2">
+              <label for="employee-payroll-due" class="form-label"><%= t('Payment due date') %></label>
+              <input id="employee-payroll-due" name="due_date" type="date" value="<%= form.due_date || '' %>" class="form-input <%= errors.due_date ? 'form-input-error' : '' %>" data-due-date>
+              <p class="form-help"><%= t('Official payments are usually made between the 1st and 10th of the following month.') %></p>
+              <% if (errors.due_date) { %><p class="form-error"><%= errors.due_date %></p><% } %>
+            </div>
+            <div class="md:col-span-6">
+              <label for="employee-payroll-notes" class="form-label"><%= t('Observation') %></label>
+              <input id="employee-payroll-notes" name="notes" type="text" maxlength="500" value="<%= form.notes || '' %>" class="form-input" placeholder="<%= t('Optional note for this receipt') %>">
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title"><%= t('Amounts') %></h2>
+              <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('Enter the totals from the official receipt. The net amount is calculated automatically.') %></p>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 gap-5 p-5 md:grid-cols-4 md:p-6">
+            <div>
+              <label for="employee-payroll-gross" class="form-label"><%= t('Gross salary') %></label>
+              <input id="employee-payroll-gross" name="gross_amount" type="number" min="0" step="0.01" value="<%= form.gross_amount ?? '' %>" class="form-input text-right <%= errors.gross_amount ? 'form-input-error' : '' %>" data-payroll-gross>
+              <p class="form-help"><%= t('Total before deductions.') %></p>
+              <% if (errors.gross_amount) { %><p class="form-error"><%= errors.gross_amount %></p><% } %>
+            </div>
+            <div>
+              <label for="employee-payroll-deductions" class="form-label"><%= t('Deductions and contributions') %></label>
+              <input id="employee-payroll-deductions" name="deductions_amount" type="number" min="0" step="0.01" value="<%= form.deductions_amount ?? '' %>" class="form-input text-right <%= errors.deductions_amount ? 'form-input-error' : '' %>" data-payroll-deductions>
+              <p class="form-help"><%= t('Total deductions and employee contributions.') %></p>
+              <% if (errors.deductions_amount) { %><p class="form-error"><%= errors.deductions_amount %></p><% } %>
+            </div>
+            <div>
+              <label for="employee-payroll-extras" class="form-label"><%= t('Non-remunerative extras') %></label>
+              <input id="employee-payroll-extras" name="extras_amount" type="number" min="0" step="0.01" value="<%= form.extras_amount ?? '' %>" class="form-input text-right" data-payroll-extras>
+              <p class="form-help"><%= t('Fixed amounts agreed by the collective agreement.') %></p>
+            </div>
+            <div>
+              <p class="form-label"><%= t('Net to pay') %></p>
+              <div class="rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-right text-2xl font-bold text-brand-700 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-300" data-payroll-net><%= money(0) %></div>
+              <p class="form-help"><%= t('Gross plus extras minus deductions.') %></p>
+              <% if (errors.net_amount) { %><p class="form-error"><%= errors.net_amount %></p><% } %>
+            </div>
+          </div>
+
+          <div class="flex flex-col-reverse justify-end gap-3 border-t border-gray-100 px-5 py-4 dark:border-gray-800 sm:flex-row md:px-6">
+            <a href="/payroll/employees" class="btn btn-secondary"><%= t('Cancel') %></a>
+            <button type="submit" class="btn btn-primary" <%= employees.length ? '' : 'disabled' %>>
+              <%- include('/partials/icon', { name: 'check', className: 'h-4 w-4' }) %>
+              <%= mode === 'edit' ? t('Save changes') : t('Create receipt') %>
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </main>
+  <%- include('/layouts/footer') %>
+</div>
+<script>
+  (function () {
+    const form = document.getElementById('employee-payroll-form');
+    if (!form) return;
+    const currency = form.getAttribute('data-currency') || 'USD';
+    const locale = document.body.dataset.locale || document.documentElement.lang || 'en-US';
+    const money = (value) => {
+      try {
+        return new Intl.NumberFormat(locale, { style: 'currency', currency, minimumFractionDigits: 2 }).format(Number(value) || 0);
+      } catch (error) {
+        return `${currency} ${Number(value || 0).toFixed(2)}`;
+      }
+    };
+    const gross = form.querySelector('[data-payroll-gross]');
+    const deductions = form.querySelector('[data-payroll-deductions]');
+    const extras = form.querySelector('[data-payroll-extras]');
+    const net = form.querySelector('[data-payroll-net]');
+    const updateNet = () => {
+      const value = Number(gross?.value || 0) + Number(extras?.value || 0) - Number(deductions?.value || 0);
+      if (net) net.textContent = money(value);
+    };
+    [gross, deductions, extras].forEach((input) => input?.addEventListener('input', updateNet));
+    updateNet();
+
+    const dueDate = form.querySelector('[data-due-date]');
+    const year = document.getElementById('employee-payroll-year');
+    const month = document.getElementById('employee-payroll-month');
+    const autoDueDate = () => {
+      if (!dueDate || dueDate.dataset.manual === '1') return;
+      const y = Number(year?.value || 0);
+      const m = Number(month?.value || 0);
+      if (!y || !m) return;
+      const next = new Date(Date.UTC(y, m, 10));
+      dueDate.value = next.toISOString().slice(0, 10);
+    };
+    dueDate?.addEventListener('input', () => { dueDate.dataset.manual = '1'; });
+    [year, month].forEach((input) => input?.addEventListener('change', autoDueDate));
+    if (dueDate && !dueDate.value) autoDueDate();
+  })();
+</script>

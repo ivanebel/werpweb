@@ -1,0 +1,148 @@
+<%- include('/layouts/head') %>
+<%- include('/layouts/sidebar') %>
+<%
+  const periodLabel = (year, month) => {
+    try {
+      return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' })
+        .format(new Date(Date.UTC(Number(year), Number(month) - 1, 1)));
+    } catch (error) {
+      return `${month}/${year}`;
+    }
+  };
+%>
+<div class="flex min-h-screen flex-col lg:pl-[290px]">
+  <%- include('/layouts/header') %>
+  <main class="flex-1 p-4 md:p-6">
+    <div class="mx-auto max-w-[1600px]">
+      <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+        <div>
+          <h1 class="page-title"><%= t('Employee payroll') %></h1>
+          <p class="page-subtitle"><%= t('Load the payroll receipts sent by the accountant and track their payments.') %></p>
+        </div>
+        <a href="/payroll/employees/new" class="btn btn-primary btn-sm">
+          <%- include('/partials/icon', { name: 'plus', className: 'h-4 w-4' }) %>
+          <%= t('New payroll receipt') %>
+        </a>
+      </div>
+
+      <div class="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div class="card p-5">
+          <p class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Net payroll') %></p>
+          <p class="mt-2 text-2xl font-bold text-gray-900 dark:text-white"><%= money(totals.net) %></p>
+          <p class="mt-1 text-xs text-gray-400"><%= t('In the selected period') %></p>
+        </div>
+        <div class="card p-5">
+          <p class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Paid') %></p>
+          <p class="mt-2 text-2xl font-bold text-success-600 dark:text-success-400"><%= money(totals.paid) %></p>
+          <p class="mt-1 text-xs text-gray-400"><%= t('Registered payments') %></p>
+        </div>
+        <div class="card p-5">
+          <p class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Outstanding') %></p>
+          <p class="mt-2 text-2xl font-bold <%= totals.balance > 0.005 ? 'text-warning-600 dark:text-warning-400' : 'text-gray-900 dark:text-white' %>"><%= money(totals.balance) %></p>
+          <p class="mt-1 text-xs text-gray-400"><%= t('Pending balance') %></p>
+        </div>
+      </div>
+
+      <div class="card mb-5 p-4 md:p-5">
+        <form method="GET" action="/payroll/employees" class="flex flex-wrap items-end gap-3">
+          <div class="w-28">
+            <label for="payroll-year" class="form-label"><%= t('Year') %></label>
+            <input id="payroll-year" type="number" name="year" min="2000" max="2100" value="<%= filters.year %>" class="form-input">
+          </div>
+          <div class="w-full sm:w-64">
+            <label for="payroll-employee" class="form-label"><%= t('Employee') %></label>
+            <select id="payroll-employee" name="employee_id" class="form-select">
+              <option value=""><%= t('All employees') %></option>
+              <% employees.forEach((employee) => { %>
+                <option value="<%= employee.id %>" <%= String(filters.employeeId || '') === String(employee.id) ? 'selected' : '' %>><%= employee.last_name %>, <%= employee.first_name %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div class="w-full sm:w-52">
+            <label for="payroll-type" class="form-label"><%= t('Receipt type') %></label>
+            <select id="payroll-type" name="type" class="form-select">
+              <option value=""><%= t('All types') %></option>
+              <% receiptTypes.forEach((type) => { %>
+                <option value="<%= type.value %>" <%= filters.type === type.value ? 'selected' : '' %>><%= type.label %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div class="w-full sm:w-52">
+            <label for="payroll-status" class="form-label"><%= t('Status') %></label>
+            <select id="payroll-status" name="status" class="form-select">
+              <option value=""><%= t('All statuses') %></option>
+              <option value="pending" <%= filters.status === 'pending' ? 'selected' : '' %>><%= t('Pending') %></option>
+              <option value="partial" <%= filters.status === 'partial' ? 'selected' : '' %>><%= t('Partially paid') %></option>
+              <option value="paid" <%= filters.status === 'paid' ? 'selected' : '' %>><%= t('Paid') %></option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-secondary"><%= t('Apply') %></button>
+          <a href="/payroll/employees" class="btn btn-ghost"><%= t('Reset') %></a>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="table-wrap">
+          <table class="table-base min-w-[1550px]">
+            <thead>
+              <tr>
+                <th class="table-th"><%= t('Period') %></th>
+                <th class="table-th"><%= t('Employee') %></th>
+                <th class="table-th"><%= t('Receipt type') %></th>
+                <th class="table-th"><%= t('Receipt date') %></th>
+                <th class="table-th text-right"><%= t('Gross') %></th>
+                <th class="table-th text-right"><%= t('Deductions') %></th>
+                <th class="table-th text-right"><%= t('Extras') %></th>
+                <th class="table-th text-right"><%= t('Net') %></th>
+                <th class="table-th text-right"><%= t('Paid') %></th>
+                <th class="table-th text-right"><%= t('Balance') %></th>
+                <th class="table-th"><%= t('Status') %></th>
+                <th class="table-th text-right"><%= t('Actions') %></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% rows.forEach((row) => { %>
+                <tr class="table-row">
+                  <td class="table-td whitespace-nowrap font-medium"><%= periodLabel(row.period_year, row.period_month) %></td>
+                  <td class="table-td">
+                    <a href="/payroll/employees/<%= row.id %>" class="font-medium text-gray-900 hover:text-brand-600 dark:text-white/90 dark:hover:text-brand-400"><%= row.last_name %>, <%= row.first_name %></a>
+                    <span class="mt-0.5 block font-mono text-xs text-gray-400"><%= row.employee_no %><% if (row.receipt_no) { %> · <%= row.receipt_no %><% } %></span>
+                  </td>
+                  <td class="table-td"><%= row.type_label %></td>
+                  <td class="table-td whitespace-nowrap text-gray-500 dark:text-gray-400"><%= h.formatDate(row.receipt_date) %></td>
+                  <td class="table-td text-right"><%= money(row.gross_amount) %></td>
+                  <td class="table-td text-right text-error-600 dark:text-error-400"><%= money(row.deductions_amount) %></td>
+                  <td class="table-td text-right"><%= money(row.extras_amount) %></td>
+                  <td class="table-td text-right font-semibold"><%= money(row.net_amount) %></td>
+                  <td class="table-td text-right text-success-600 dark:text-success-400"><%= money(row.paid_amount) %></td>
+                  <td class="table-td text-right font-semibold"><%= money(row.balance) %></td>
+                  <td class="table-td"><%- statusBadge(row.status) %></td>
+                  <td class="table-td text-right">
+                    <div class="flex flex-wrap items-center justify-end gap-1">
+                      <a href="/payroll/employees/<%= row.id %>" class="btn btn-secondary btn-sm"><%= t('View') %></a>
+                      <a href="/payroll/employees/<%= row.id %>/edit" class="btn btn-secondary btn-sm"><%= t('Edit') %></a>
+                      <form method="POST" action="/payroll/employees/<%= row.id %>/delete" data-confirm="<%= t('Delete this payroll receipt?') %>">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <button type="submit" class="btn btn-danger btn-sm"><%= t('Delete') %></button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              <% }) %>
+              <% if (!rows.length) { %>
+                <tr>
+                  <td colspan="12" class="px-6 py-16 text-center">
+                    <p class="text-sm font-medium text-gray-700 dark:text-gray-300"><%= t('No payroll receipts found') %></p>
+                    <p class="mt-1 text-sm text-gray-400"><%= t('Load the receipt sent by the accountant to start tracking its payment.') %></p>
+                    <a href="/payroll/employees/new" class="btn btn-primary btn-sm mt-4"><%= t('New payroll receipt') %></a>
+                  </td>
+                </tr>
+              <% } %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+  <%- include('/layouts/footer') %>
+</div>

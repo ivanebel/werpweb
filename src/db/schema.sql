@@ -204,6 +204,53 @@ CREATE TABLE IF NOT EXISTS contractor_payroll_items (
     REFERENCES employees (id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS employee_payroll_receipts (
+  id                INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  receipt_no        VARCHAR(60) NULL,
+  employee_id       INT UNSIGNED NOT NULL,
+  receipt_type      ENUM('salary','aguinaldo','vacation','other') NOT NULL DEFAULT 'salary',
+  period_year       SMALLINT UNSIGNED NOT NULL,
+  period_month      TINYINT UNSIGNED NOT NULL,
+  receipt_date      DATE NOT NULL,
+  due_date          DATE NULL,
+  gross_amount      DECIMAL(14,2) NOT NULL DEFAULT 0,
+  deductions_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+  extras_amount     DECIMAL(14,2) NOT NULL DEFAULT 0,
+  net_amount        DECIMAL(14,2) NOT NULL DEFAULT 0,
+  notes             VARCHAR(500) NULL,
+  created_by        INT UNSIGNED NULL,
+  created_at        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_employee_payroll_receipts_employee (employee_id),
+  KEY idx_employee_payroll_receipts_period (period_year, period_month),
+  KEY idx_employee_payroll_receipts_date (receipt_date),
+  KEY idx_employee_payroll_receipts_type (receipt_type),
+  CONSTRAINT fk_employee_payroll_receipts_employee FOREIGN KEY (employee_id)
+    REFERENCES employees (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_employee_payroll_receipts_user FOREIGN KEY (created_by)
+    REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS employee_payroll_payments (
+  id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  receipt_id   INT UNSIGNED NOT NULL,
+  payment_date DATE NOT NULL,
+  amount       DECIMAL(14,2) NOT NULL DEFAULT 0,
+  method       ENUM('cash','bank_transfer','check','other') NOT NULL DEFAULT 'bank_transfer',
+  reference    VARCHAR(120) NULL,
+  notes        VARCHAR(255) NULL,
+  created_by   INT UNSIGNED NULL,
+  created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_employee_payroll_payments_receipt (receipt_id),
+  KEY idx_employee_payroll_payments_date (payment_date),
+  CONSTRAINT fk_employee_payroll_payments_receipt FOREIGN KEY (receipt_id)
+    REFERENCES employee_payroll_receipts (id) ON DELETE CASCADE,
+  CONSTRAINT fk_employee_payroll_payments_user FOREIGN KEY (created_by)
+    REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS shifts (
   id                       INT UNSIGNED NOT NULL AUTO_INCREMENT,
   name                     VARCHAR(120) NOT NULL,

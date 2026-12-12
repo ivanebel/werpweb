@@ -36,6 +36,7 @@ const STATUS = {
   // invoices / deliveries
   sent: { label: 'Sent', tone: 'info' },
   paid: { label: 'Paid', tone: 'success' },
+  partial: { label: 'Partially paid', tone: 'info' },
   overdue: { label: 'Overdue', tone: 'error' },
   pending: { label: 'Pending', tone: 'warning' },
   shipped: { label: 'Shipped', tone: 'info' },

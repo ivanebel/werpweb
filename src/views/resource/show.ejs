@@ -314,6 +314,10 @@
                   <a href="/payroll/contractors" class="btn btn-secondary w-full justify-start">
                     <%- include('/partials/icon', { name: 'receipt', className: 'h-4 w-4' }) %> <%= t('Contractor payroll') %>
                   </a>
+                <% } else { %>
+                  <a href="/payroll/employees?employee_id=<%= row.id %>" class="btn btn-secondary w-full justify-start">
+                    <%- include('/partials/icon', { name: 'banknotes', className: 'h-4 w-4' }) %> <%= t('Employee payroll') %>
+                  </a>
                 <% } %>
               </div>
             </div>
