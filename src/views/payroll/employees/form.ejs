@@ -50,6 +50,7 @@
                   <option value="<%= type.value %>" <%= String(form.receipt_type || 'salary') === type.value ? 'selected' : '' %>><%= type.label %></option>
                 <% }) %>
               </select>
+              <p class="form-help"><%= t('You can load more than one receipt for the same employee and period, for example salary and vacation.') %></p>
             </div>
             <div class="md:col-span-2">
               <label for="employee-payroll-year" class="form-label"><%= t('Period year') %> <span class="text-error-500">*</span></label>

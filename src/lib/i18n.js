@@ -555,6 +555,7 @@ const ES = {
   'Salary': 'Sueldo',
   'Aguinaldo': 'Aguinaldo',
   'Vacation': 'Vacaciones',
+  'You can load more than one receipt for the same employee and period, for example salary and vacation.': 'Podés cargar más de un recibo para el mismo empleado y período, por ejemplo sueldo y vacaciones.',
   'Product name': 'Nombre del producto',
   'Product type': 'Tipo de producto',
   'Raw materials': 'Materias primas',

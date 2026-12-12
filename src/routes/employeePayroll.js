@@ -14,6 +14,7 @@ const MONTH_KEYS = [
 const RECEIPT_TYPES = [
   { value: 'salary', label: 'Salary' },
   { value: 'aguinaldo', label: 'Aguinaldo' },
+  { value: 'vacation', label: 'Vacation' },
   { value: 'other', label: 'Other' },
 ];
 const RECEIPT_TYPE_LABELS = {
@@ -310,7 +311,7 @@ router.post('/', async (req, res, next) => {
       });
     }
     const value = parsed.values;
-    const [result] = await query(
+    const result = await query(
       `INSERT INTO employee_payroll_receipts
          (receipt_no, employee_id, receipt_type, period_year, period_month,
           receipt_date, due_date, gross_amount, deductions_amount, extras_amount,
