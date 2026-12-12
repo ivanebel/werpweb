@@ -369,7 +369,7 @@ try {
 
   {
     const stockBefore = await stockOf(bottomId);
-    const res = await post(`/manufacturing/floor/lines/${line1Id}/input`, { order_id: orderId, input_type: 'film_bottom' });
+    const res = await post(`/manufacturing/floor/lines/${line1Id}/input`, { order_id: orderId, input_type: 'film_bottom', coil_units: '1' });
     const run = await runFor(line1Id);
     const film = await one("SELECT * FROM production_line_films WHERE run_id = ? AND side = 'bottom'", [run.id]);
     const input = await one(
@@ -385,7 +385,7 @@ try {
   {
     const stockBefore = await stockOf(bottomId);
     const res = await post(`/manufacturing/floor/lines/${line1Id}/film-return`, {
-      order_id: orderId, side: 'bottom', returned_quantity: '5',
+      order_id: orderId, side: 'bottom', returned_coils: '0.25',
     });
     const run = await runFor(line1Id);
     const film = await one("SELECT * FROM production_line_films WHERE run_id = ? AND side = 'bottom'", [run.id]);
@@ -400,7 +400,7 @@ try {
   }
 
   {
-    const res = await post(`/manufacturing/floor/lines/${line1Id}/input`, { order_id: orderId, input_type: 'film_bottom' });
+    const res = await post(`/manufacturing/floor/lines/${line1Id}/input`, { order_id: orderId, input_type: 'film_bottom', coil_units: '1' });
     const run = await runFor(line1Id);
     const film = await one("SELECT * FROM production_line_films WHERE run_id = ? AND side = 'bottom'", [run.id]);
     ok('a new coil can be loaded after a return', res.status === 302 && film && film.loaded_at);
@@ -432,8 +432,8 @@ try {
   }
 
   {
-    await post(`/manufacturing/floor/lines/${line1Id}/film-return`, { order_id: orderId, side: 'bottom', returned_quantity: '0' });
-    await post(`/manufacturing/floor/lines/${line1Id}/film-return`, { order_id: orderId, side: 'top', returned_quantity: '0' });
+    await post(`/manufacturing/floor/lines/${line1Id}/film-return`, { order_id: orderId, side: 'bottom', returned_coils: '0' });
+    await post(`/manufacturing/floor/lines/${line1Id}/film-return`, { order_id: orderId, side: 'top', returned_coils: '0' });
     const res = await post(`/manufacturing/floor/lines/${line1Id}/status`, { order_id: orderId, target: 'end' });
     const run = await runFor(line1Id);
     ok('line ends after returning its coils', res.status === 302 && run.status === 'closed');

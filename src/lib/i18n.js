@@ -5001,7 +5001,17 @@ const ES = {
   'Defaults to the weight configured on the film product.':
     'Por defecto usa el peso configurado en el producto de film.',
   'The whole coil weight is deducted from stock.': 'El peso completo de la bobina se descuenta del stock.',
+  'Loaded coils': 'Bobinas cargadas',
+  'Coils to load': 'Bobinas a cargar',
+  'Each coil deducts the weight configured on the film product.':
+    'Cada bobina descuenta el peso configurado en el producto de film.',
+  'Equivalent weight': 'Peso equivalente',
+  'The coil weight is deducted from stock in kilograms.':
+    'El peso de la bobina se descuenta del stock en kilogramos.',
   'Remove film coil': 'Quitar bobina de film',
+  'Enter the unused portion in coils that returns to stock. Use zero if the coil is empty.':
+    'Ingresá la fracción de bobina sin usar que vuelve al stock. Usá cero si la bobina está vacía.',
+  'Returned coils': 'Bobinas devueltas',
   'Enter the unused weight in kilograms that returns to stock. Use zero if the coil is empty.':
     'Ingresá el peso sin usar en kilogramos que vuelve al stock. Usá cero si la bobina está vacía.',
   'Returned quantity (kg)': 'Cantidad devuelta (kg)',

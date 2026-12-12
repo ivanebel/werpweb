@@ -222,7 +222,8 @@ async function loadRunsForOrder(orderId) {
       runIds,
     ),
     query(
-      `SELECT i.*, p.name AS product_name, p.sku, u.name AS user_name
+      `SELECT i.*, p.name AS product_name, p.sku, p.unit AS product_unit,
+              p.weight_kg AS product_weight_kg, u.name AS user_name
          FROM production_line_inputs i
          JOIN products p ON p.id = i.product_id
          LEFT JOIN users u ON u.id = i.created_by

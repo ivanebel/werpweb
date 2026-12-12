@@ -294,23 +294,27 @@
                             <p class="text-xs font-semibold uppercase tracking-wide text-gray-400"><%= t(label) %></p>
                             <p class="mt-1 text-sm font-medium text-gray-800 dark:text-gray-200"><%= film ? film.product_name : t('Not configured') %></p>
                             <% if (film) { %>
-                              <% const coilWeight = Number(film.coil_weight_kg) || Number(film.weight_kg) || Number(film.coil_quantity) || 0; %>
-                              <p class="text-xs text-gray-500 dark:text-gray-400"><%= t('Coil weight') %> <%= h.formatQty(coilWeight) %> kg · <%= film.loaded_at ? t('Loaded') : t('Not loaded') %></p>
+                              <% const unitWeight = Number(film.weight_kg) || Number(film.coil_weight_kg) || Number(film.coil_quantity) || 0; %>
+                              <% const coilWeight = Number(film.coil_weight_kg) || unitWeight; %>
+                              <% const loadedUnits = unitWeight > 0 ? coilWeight / unitWeight : 0; %>
+                              <p class="text-xs text-gray-500 dark:text-gray-400"><%= t('Coil weight') %> <%= h.formatQty(unitWeight) %> kg · <%= film.loaded_at ? t('Loaded') : t('Not loaded') %></p>
+                              <% if (film.loaded_at) { %><p class="text-xs text-gray-500 dark:text-gray-400"><%= t('Loaded coils') %>: <%= h.formatQty(loadedUnits) %> · <%= h.formatQty(coilWeight) %> kg</p><% } %>
                               <p class="text-xs text-gray-500 dark:text-gray-400"><%= t('Stock') %>: <%= h.formatQty(film.stock_qty) %> <%= film.product_unit %></p>
                               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400"><%= t('Lot') %> <span class="font-mono"><%= film.lot_number || '—' %></span></p>
                             <% } %>
                           </div>
                           <% if (film && !film.loaded_at) { %>
-                            <button type="button" class="btn btn-primary btn-sm" data-open-film="<%= line.id %>" data-side="<%= side %>" data-type="<%= type %>" data-weight="<%= (Number(film.coil_weight_kg) || Number(film.weight_kg) || Number(film.coil_quantity)) || 0 %>" <%= run.status === 'paused' ? 'disabled' : '' %>><%= t('Load coil') %></button>
+                            <button type="button" class="btn btn-primary btn-sm" data-open-film="<%= line.id %>" data-side="<%= side %>" data-type="<%= type %>" data-weight="<%= Number(film.weight_kg) || Number(film.coil_weight_kg) || Number(film.coil_quantity) || 0 %>" <%= run.status === 'paused' ? 'disabled' : '' %>><%= t('Load coil') %></button>
                           <% } else if (film && film.loaded_at) { %>
-                            <button type="button" class="btn btn-secondary btn-sm" data-open-return="<%= line.id %>" data-side="<%= side %>" data-max="<%= (Number(film.coil_weight_kg) || Number(film.weight_kg) || Number(film.coil_quantity)) || 0 %>"><%= t('Remove coil') %></button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-open-return="<%= line.id %>" data-side="<%= side %>" data-max="<%= Number(film.coil_weight_kg) || Number(film.weight_kg) || Number(film.coil_quantity) || 0 %>" data-unit-weight="<%= Number(film.weight_kg) || Number(film.coil_weight_kg) || Number(film.coil_quantity) || 0 %>"><%= t('Remove coil') %></button>
                           <% } %>
                         </div>
                         <form id="film-input-<%= line.id %>-<%= side %>" method="POST" action="<%= actionUrl %>/input" class="hidden">
                           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                           <input type="hidden" name="order_id" value="<%= order.id %>">
                           <input type="hidden" name="input_type" value="<%= type %>">
-                          <input type="hidden" name="coil_weight_kg" value="<%= (Number(film.coil_weight_kg) || Number(film.weight_kg) || Number(film.coil_quantity)) || 0 %>" data-film-weight>
+                          <input type="hidden" name="coil_units" value="1" data-film-units>
+                          <input type="hidden" name="coil_weight_kg" value="<%= Number(film.weight_kg) || Number(film.coil_weight_kg) || Number(film.coil_quantity) || 0 %>" data-film-weight>
                           <input type="hidden" name="lot_number" value="<%= film ? (film.lot_number || '') : '' %>" data-film-lot>
                           <input type="hidden" name="expiry_date" value="<%= film && film.expiry_date ? String(film.expiry_date).slice(0, 10) : '' %>" data-film-expiry>
                         </form>
@@ -318,6 +322,7 @@
                           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                           <input type="hidden" name="order_id" value="<%= order.id %>">
                           <input type="hidden" name="side" value="<%= side %>">
+                          <input type="hidden" name="returned_coils" value="0" data-return-coils>
                           <input type="hidden" name="returned_quantity" value="0" data-return-quantity>
                         </form>
                       </div>
@@ -333,7 +338,15 @@
                             <p class="font-medium text-gray-700 dark:text-gray-300"><%= typeLabels[input.input_type] || input.input_type %> · <%= input.product_name %></p>
                             <p class="text-gray-400"><%= input.user_name || '—' %> · <%= h.formatDate(input.created_at) %><% if (input.lot_number) { %> · <span class="font-mono"><%= input.lot_number %></span><% } %></p>
                           </div>
-                          <span class="shrink-0 font-mono font-semibold <%= Number(input.quantity) < 0 ? 'text-error-600 dark:text-error-400' : 'text-gray-700 dark:text-gray-300' %>"><%= Number(input.quantity) > 0 ? '+' : '' %><%= h.formatQty(input.quantity) %> <%= input.unit %></span>
+                          <% const filmInput = ['film_bottom', 'film_top', 'film_return'].includes(input.input_type); %>
+                          <% const inputWeight = Number(input.product_weight_kg) || 0; %>
+                          <span class="shrink-0 font-mono font-semibold <%= Number(input.quantity) < 0 ? 'text-error-600 dark:text-error-400' : 'text-gray-700 dark:text-gray-300' %>">
+                            <% if (filmInput && inputWeight > 0) { %>
+                              <%= Number(input.quantity) > 0 ? '+' : '' %><%= h.formatQty(Number(input.quantity) / inputWeight) %> <%= t('coil') %> · <%= h.formatQty(input.quantity) %> kg
+                            <% } else { %>
+                              <%= Number(input.quantity) > 0 ? '+' : '' %><%= h.formatQty(input.quantity) %> <%= input.unit %>
+                            <% } %>
+                          </span>
                         </div>
                       <% }) %>
                       <% if (!run.inputs.length) { %><p class="text-xs text-gray-400"><%= t('No inputs recorded yet.') %></p><% } %>
@@ -379,15 +392,16 @@
     </div>
     <p class="mt-1 text-sm text-gray-500 dark:text-gray-400" data-film-dialog-text>—</p>
     <div class="mt-4">
-      <label class="form-label"><%= t('Coil weight (kg)') %></label>
-      <input type="number" min="0.001" step="0.001" class="form-input text-right" data-film-dialog-weight>
-      <p class="form-help"><%= t('Defaults to the weight configured on the film product.') %></p>
+      <label class="form-label"><%= t('Coils to load') %></label>
+      <input type="number" min="0.001" step="0.001" class="form-input text-right" value="1" data-film-dialog-units>
+      <p class="form-help"><%= t('Each coil deducts the weight configured on the film product.') %></p>
+      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400"><%= t('Equivalent weight') %>: <span class="font-semibold" data-film-dialog-total>—</span></p>
     </div>
     <div class="mt-4 grid grid-cols-2 gap-3">
       <div><label class="form-label"><%= t('Lot number') %></label><input class="form-input font-mono text-xs" data-film-dialog-lot></div>
       <div><label class="form-label"><%= t('Expiry date') %></label><input type="date" class="form-input text-xs" data-film-dialog-expiry></div>
     </div>
-    <p class="mt-2 text-xs text-gray-400"><%= t('The whole coil weight is deducted from stock.') %></p>
+    <p class="mt-2 text-xs text-gray-400"><%= t('The coil weight is deducted from stock in kilograms.') %></p>
     <div class="mt-5 flex justify-end gap-2">
       <button type="submit" class="btn btn-secondary"><%= t('Cancel') %></button>
       <button type="button" class="btn btn-primary" data-confirm-film><%= t('Confirm coil') %></button>
@@ -401,8 +415,12 @@
       <h2 class="text-base font-semibold text-gray-900 dark:text-white"><%= t('Remove film coil') %></h2>
       <button type="submit" class="btn-icon" aria-label="<%= t('Close') %>"><%- include('/partials/icon', { name: 'x', className: 'h-4 w-4' }) %></button>
     </div>
-    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400"><%= t('Enter the unused weight in kilograms that returns to stock. Use zero if the coil is empty.') %></p>
-    <div class="mt-4"><label class="form-label"><%= t('Returned quantity (kg)') %></label><input type="number" min="0" step="0.001" class="form-input text-right" data-return-input></div>
+    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400"><%= t('Enter the unused portion in coils that returns to stock. Use zero if the coil is empty.') %></p>
+    <div class="mt-4">
+      <label class="form-label"><%= t('Returned coils') %></label>
+      <input type="number" min="0" step="0.001" class="form-input text-right" data-return-input>
+      <p class="form-help"><%= t('Equivalent weight') %>: <span class="font-semibold" data-return-weight>—</span></p>
+    </div>
     <div class="mt-5 flex justify-end gap-2">
       <button type="submit" class="btn btn-secondary"><%= t('Cancel') %></button>
       <button type="button" class="btn btn-primary" data-confirm-return><%= t('Confirm removal') %></button>
@@ -451,8 +469,15 @@
     let activeRawLine = null;
     let activeFilmLine = null;
     let activeFilmSide = null;
+    let activeFilmUnitWeight = 0;
     let activeReturnLine = null;
     let activeReturnSide = null;
+    let activeReturnUnitWeight = 0;
+    let activeReturnMaxWeight = 0;
+    const formatQty = (value) => new Intl.NumberFormat(
+      document.body.dataset.locale || document.documentElement.lang || 'en-US',
+      { maximumFractionDigits: 3 },
+    ).format(Number(value) || 0);
 
     document.querySelectorAll('[data-open-raw]').forEach((button) => {
       button.addEventListener('click', () => {
@@ -488,11 +513,20 @@
       button.addEventListener('click', () => {
         activeFilmLine = button.dataset.openFilm;
         activeFilmSide = button.dataset.side;
+        activeFilmUnitWeight = Number(button.dataset.weight) || 0;
         const form = document.getElementById('film-input-' + activeFilmLine + '-' + activeFilmSide);
+        const unitsInput = filmDialog.querySelector('[data-film-dialog-units]');
+        const totalLabel = filmDialog.querySelector('[data-film-dialog-total]');
+        const updateTotal = () => {
+          const units = Number(unitsInput.value || 0);
+          totalLabel.textContent = `${formatQty(units * activeFilmUnitWeight)} kg`;
+        };
         filmDialog.querySelector('[data-film-dialog-text]').textContent = button.dataset.side === 'bottom'
           ? '<%= t('Confirm loading one whole bottom film coil.') %>'
           : '<%= t('Confirm loading one whole top film coil.') %>';
-        filmDialog.querySelector('[data-film-dialog-weight]').value = button.dataset.weight || form.querySelector('[data-film-weight]').value || '';
+        unitsInput.value = 1;
+        unitsInput.oninput = updateTotal;
+        updateTotal();
         filmDialog.querySelector('[data-film-dialog-lot]').value = form.querySelector('[data-film-lot]').value;
         filmDialog.querySelector('[data-film-dialog-expiry]').value = form.querySelector('[data-film-expiry]').value;
         filmDialog.showModal();
@@ -500,7 +534,9 @@
     });
     document.querySelector('[data-confirm-film]')?.addEventListener('click', () => {
       const form = document.getElementById('film-input-' + activeFilmLine + '-' + activeFilmSide);
-      form.querySelector('[data-film-weight]').value = filmDialog.querySelector('[data-film-dialog-weight]').value;
+      const units = Number(filmDialog.querySelector('[data-film-dialog-units]').value || 0);
+      form.querySelector('[data-film-units]').value = units;
+      form.querySelector('[data-film-weight]').value = (units * activeFilmUnitWeight).toFixed(3);
       form.querySelector('[data-film-lot]').value = filmDialog.querySelector('[data-film-dialog-lot]').value;
       form.querySelector('[data-film-expiry]').value = filmDialog.querySelector('[data-film-dialog-expiry]').value;
       filmDialog.close();
@@ -510,16 +546,31 @@
       button.addEventListener('click', () => {
         activeReturnLine = button.dataset.openReturn;
         activeReturnSide = button.dataset.side;
-        const max = Number(button.dataset.max) || 0;
+        activeReturnMaxWeight = Number(button.dataset.max) || 0;
+        activeReturnUnitWeight = Number(button.dataset.unitWeight) || 0;
         const input = returnDialog.querySelector('[data-return-input]');
-        input.max = max;
+        const weightLabel = returnDialog.querySelector('[data-return-weight]');
+        const maxCoils = activeReturnUnitWeight > 0
+          ? activeReturnMaxWeight / activeReturnUnitWeight
+          : activeReturnMaxWeight;
+        const updateWeight = () => {
+          const coils = Number(input.value || 0);
+          const weight = activeReturnUnitWeight > 0 ? coils * activeReturnUnitWeight : coils;
+          weightLabel.textContent = `${formatQty(weight)} kg`;
+        };
+        input.max = maxCoils;
         input.value = 0;
+        input.oninput = updateWeight;
+        updateWeight();
         returnDialog.showModal();
       });
     });
     document.querySelector('[data-confirm-return]')?.addEventListener('click', () => {
       const form = document.getElementById('film-return-' + activeReturnLine + '-' + activeReturnSide);
-      form.querySelector('[data-return-quantity]').value = returnDialog.querySelector('[data-return-input]').value || 0;
+      const coils = Number(returnDialog.querySelector('[data-return-input]').value || 0);
+      const weight = activeReturnUnitWeight > 0 ? coils * activeReturnUnitWeight : coils;
+      form.querySelector('[data-return-coils]').value = coils;
+      form.querySelector('[data-return-quantity]').value = weight.toFixed(3);
       returnDialog.close();
       form.submit();
     });

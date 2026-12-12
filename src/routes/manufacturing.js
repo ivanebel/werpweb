@@ -2820,10 +2820,13 @@ router.post('/floor/lines/:lineId(\\d+)/input', async (req, res, next) => {
         req.flash('error', req.t('The selected film product is no longer available.'));
         return res.redirect(await floorRedirect(req, orderId));
       }
-      const weightKg = floorWeight(req.body.coil_weight_kg)
-        || floorWeight(product.weight_kg)
+      const unitWeight = floorWeight(product.weight_kg)
         || floorWeight(film.coil_weight_kg)
         || floorWeight(film.coil_quantity);
+      const requestedUnits = floorWeight(req.body.coil_units);
+      const weightKg = requestedUnits > 0 && unitWeight > 0
+        ? floorWeight(requestedUnits * unitWeight)
+        : (floorWeight(req.body.coil_weight_kg) || unitWeight);
       if (weightKg <= 0) {
         req.flash('error', req.t('Enter the weight of the film coil in kilograms.'));
         return res.redirect(await floorRedirect(req, orderId));
@@ -2954,10 +2957,17 @@ router.post('/floor/lines/:lineId(\\d+)/film-return', async (req, res, next) => 
       req.flash('error', req.t('The selected film product is no longer available.'));
       return res.redirect(await floorRedirect(req, orderId));
     }
-    const maxWeight = floorWeight(film.coil_weight_kg)
-      || floorWeight(product.weight_kg)
+    const unitWeight = floorWeight(product.weight_kg)
+      || floorWeight(film.coil_weight_kg)
       || floorWeight(film.coil_quantity);
-    const returned = Math.min(Math.max(toNumber(req.body.returned_quantity, 0), 0), maxWeight);
+    const maxWeight = floorWeight(film.coil_weight_kg) || unitWeight;
+    const hasCoilUnits = req.body.returned_coils !== undefined
+      && String(req.body.returned_coils).trim() !== '';
+    const returned = hasCoilUnits
+      ? (unitWeight > 0
+        ? Math.min(maxWeight, floorWeight(toNumber(req.body.returned_coils, 0) * unitWeight))
+        : Math.min(maxWeight, Math.max(toNumber(req.body.returned_coils, 0), 0)))
+      : Math.min(Math.max(toNumber(req.body.returned_quantity, 0), 0), maxWeight);
     const stockUnits = productionStock.filmStockUnits(product, returned);
     const classQuantity = filmClassQuantity(materialClass, product, returned);
     const requirement = await loadFloorRequirement(orderId, film.material_class_id);
