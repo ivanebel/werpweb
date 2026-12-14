@@ -204,6 +204,22 @@
     }, 6000);
   });
 
+  // Prevent Enter from implicitly submitting POST forms. Saving must be an
+  // explicit action on a submit button. Search/filter GET forms keep normal
+  // Enter behavior, and textareas/contenteditable keep line breaks.
+  document.addEventListener('keydown', (event) => {
+    if ((event.key !== 'Enter' && event.code !== 'NumpadEnter') || event.defaultPrevented || event.isComposing) return;
+    const target = event.target instanceof Element ? event.target : document.activeElement;
+    if (!target) return;
+    if (target.closest('textarea, a[href], summary, [data-allow-enter]') || target.isContentEditable) return;
+    const form = target.closest('form');
+    if (!form) return;
+    const method = String(form.getAttribute('method') || 'get').toLowerCase();
+    if (method !== 'post') return;
+    if (target.closest('button, input[type="submit"], input[type="button"], input[type="reset"], input[type="image"]')) return;
+    event.preventDefault();
+  }, true);
+
   // Search shortcut: "/" focuses the header search input
   document.addEventListener('keydown', (event) => {
     if (event.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
