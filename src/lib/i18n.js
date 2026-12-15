@@ -5638,6 +5638,8 @@ const ES = {
     'Elegí qué mensajes de Telegram querés recibir.',
   'Task reminders': 'Recordatorios de tareas',
   'Overdue tasks and tasks due today.': 'Tareas vencidas y tareas que vencen hoy.',
+  'New assignments, due-soon, overdue and due-today tasks.':
+    'Nuevas asignaciones, tareas por vencer, vencidas y para hoy.',
   'Daily summary': 'Resumen diario',
   'Tasks, stock, incidents, production and overdue invoices.':
     'Tareas, stock, incidentes, producción y facturas vencidas.',
@@ -5646,16 +5648,22 @@ const ES = {
   'Save preferences': 'Guardar preferencias',
   'Scheduled task reminders and operational summaries for linked users.':
     'Recordatorios de tareas y resúmenes operativos programados para usuarios vinculados.',
+  'Instant task alerts, scheduled reminders and operational summaries for linked users.':
+    'Avisos instantáneos de tareas, recordatorios programados y resúmenes operativos para usuarios vinculados.',
   'Enable Telegram notifications': 'Habilitar notificaciones por Telegram',
   'Only users who linked their Telegram account from My profile receive messages. The bot must be enabled with TELEGRAM_ENABLED and TELEGRAM_BOT_TOKEN.':
     'Solo reciben mensajes los usuarios que vincularon su cuenta de Telegram desde Mi perfil. El bot debe estar habilitado con TELEGRAM_ENABLED y TELEGRAM_BOT_TOKEN.',
   'Send time': 'Hora de envío',
   "Uses the server's local time. Tasks and the daily summary are sent once per day after this time.":
     'Usa la hora local del servidor. Las tareas y el resumen diario se envían una vez por día después de esta hora.',
+  "Uses the server's local time. Due-soon alerts, task reminders and the daily summary are sent once per day after this time. New assignment alerts are sent immediately.":
+    'Usa la hora local del servidor. Los avisos de tareas por vencer, los recordatorios de tareas y el resumen diario se envían una vez por día después de esta hora. Los avisos de nueva asignación se envían de inmediato.',
   'Weekly summary day': 'Día del resumen semanal',
   'Enabled notifications': 'Notificaciones habilitadas',
   'Overdue tasks and tasks due today. Assigned users get their own tasks; unassigned tasks go to linked administrators and managers.':
     'Tareas vencidas y para hoy. Cada usuario asignado recibe las suyas; las tareas sin responsable van a administradores y managers vinculados.',
+  'Immediate alerts for new assignments, a warning the day before a task is due, overdue tasks and tasks due today. Assigned users get their own tasks; unassigned tasks go to linked administrators and managers.':
+    'Avisos inmediatos de nuevas asignaciones, un aviso el día anterior al vencimiento, tareas vencidas y tareas para hoy. Cada usuario asignado recibe las suyas; las tareas sin responsable van a administradores y managers vinculados.',
   'Tasks, low stock, open incidents, active production and overdue invoices. Sent to linked administrators and managers.':
     'Tareas, stock bajo, incidentes abiertos, producción activa y facturas vencidas. Se envía a administradores y managers vinculados.',
   'A seven-day operational summary sent on the selected weekday to linked administrators and managers.':

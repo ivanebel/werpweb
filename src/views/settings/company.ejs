@@ -134,7 +134,7 @@
                 <div class="card-header">
                   <div>
                     <h2 class="card-title">Telegram notifications</h2>
-                    <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">Scheduled task reminders and operational summaries for linked users.</p>
+                    <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">Instant task alerts, scheduled reminders and operational summaries for linked users.</p>
                   </div>
                 </div>
                 <div class="grid grid-cols-1 gap-5 p-5 md:grid-cols-2 md:p-6">
@@ -153,7 +153,7 @@
                     <label for="telegram_notify_time" class="form-label">Send time</label>
                     <input id="telegram_notify_time" name="telegram_notify_time" type="time" value="<%= values.telegram_notify_time || '08:00' %>" class="form-input <%= errors.telegram_notify_time ? 'form-input-error' : '' %>">
                     <% if (errors.telegram_notify_time) { %><p class="form-error"><%= errors.telegram_notify_time %></p><% } %>
-                    <p class="form-help">Uses the server's local time. Tasks and the daily summary are sent once per day after this time.</p>
+                    <p class="form-help">Uses the server's local time. Due-soon alerts, task reminders and the daily summary are sent once per day after this time. New assignment alerts are sent immediately.</p>
                   </div>
                   <div>
                     <label for="telegram_weekly_day" class="form-label">Weekly summary day</label>
@@ -170,7 +170,7 @@
                         <input type="checkbox" name="telegram_task_reminders" value="1" class="form-checkbox mt-0.5" <%= String(values.telegram_task_reminders) === '1' ? 'checked' : '' %>>
                         <span>
                           <span class="block text-sm font-medium text-gray-800 dark:text-gray-200">Task reminders</span>
-                          <span class="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">Overdue tasks and tasks due today. Assigned users get their own tasks; unassigned tasks go to linked administrators and managers.</span>
+                          <span class="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">Immediate alerts for new assignments, a warning the day before a task is due, overdue tasks and tasks due today. Assigned users get their own tasks; unassigned tasks go to linked administrators and managers.</span>
                         </span>
                       </label>
                       <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 p-3 dark:border-gray-700">

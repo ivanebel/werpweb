@@ -5,6 +5,7 @@ const { query, one } = require('../db');
 const { pagination } = require('../lib/helpers');
 const { requireRole } = require('../middleware/web');
 const tasks = require('../lib/tasks');
+const telegramNotifications = require('../lib/telegram/notifications');
 
 const router = express.Router();
 const manageTasks = requireRole('admin', 'manager');
@@ -292,6 +293,14 @@ router.post('/', manageTasks, async (req, res, next) => {
       return renderForm(req, res, { status: 422, mode: 'create', row: { ...req.body, ...values }, errors });
     }
     const created = await tasks.createTask({ values, userId: req.session.user.id });
+    if (values.status === 'active' && values.assigned_to) {
+      void telegramNotifications.notifyTaskAssigned({
+        taskId: created.id,
+        actorName: req.session.user.name,
+      }).catch((error) => {
+        console.error('[telegram] task assignment hook failed:', error.message);
+      });
+    }
     req.flash('success', 'Task created.');
     res.redirect(`/tasks/${created.id}`);
   } catch (error) {
@@ -408,6 +417,18 @@ router.post('/:id', manageTasks, async (req, res, next) => {
       });
     }
     await tasks.updateTask({ id: current.id, values });
+    if (
+      values.status === 'active'
+      && values.assigned_to
+      && Number(values.assigned_to) !== Number(current.assigned_to || 0)
+    ) {
+      void telegramNotifications.notifyTaskAssigned({
+        taskId: current.id,
+        actorName: req.session.user.name,
+      }).catch((error) => {
+        console.error('[telegram] task assignment hook failed:', error.message);
+      });
+    }
     req.flash('success', 'Task updated.');
     res.redirect(`/tasks/${current.id}`);
   } catch (error) {

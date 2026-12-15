@@ -41,6 +41,7 @@
     "test:tasks": "node tests/tasks-test.mjs",
     "test:telegram-notifications": "node tests/telegram-notifications-test.mjs",
     "test:telegram-tasks-incidents": "node tests/telegram-tasks-incidents-test.mjs",
+    "test:telegram-task-events": "node tests/telegram-task-events-test.mjs",
     "test:levies": "node tests/levies-test.mjs",
     "test:statement": "node tests/account-statement-test.mjs",
     "test:weighted-lines": "node tests/weighted-lines-test.mjs",

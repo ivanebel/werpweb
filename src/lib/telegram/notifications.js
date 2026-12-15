@@ -15,6 +15,7 @@ const NOTIFICATION_KEYS = {
   daily: 'daily_summary',
   weekly: 'weekly_summary',
 };
+const DUE_SOON_STATE_PREFIX = 'task_due_soon:';
 
 let timer = null;
 let ticking = false;
@@ -219,6 +220,189 @@ async function collectTaskReminders({ recipients = null } = {}) {
     });
   }
   return messages;
+}
+
+// ------------------------------------------------------- instant task events
+
+async function loadRecipientForUser(userId) {
+  const row = await one(
+    `SELECT l.user_id, l.chat_id, l.telegram_user_id,
+            u.name, u.role,
+            COALESCE(p.task_reminders, 1) AS task_reminders
+       FROM telegram_links l
+       JOIN users u ON u.id = l.user_id
+       LEFT JOIN telegram_notification_preferences p ON p.user_id = l.user_id
+      WHERE l.user_id = ?
+        AND l.revoked_at IS NULL
+        AND u.is_active = 1
+      ORDER BY l.id DESC
+      LIMIT 1`,
+    [userId],
+  );
+  if (!row) return null;
+  return {
+    user_id: Number(row.user_id),
+    chat_id: Number(row.chat_id),
+    telegram_user_id: Number(row.telegram_user_id),
+    name: row.name,
+    role: row.role,
+    task_reminders: Number(row.task_reminders),
+  };
+}
+
+async function loadNextPendingOccurrence(taskId) {
+  return one(
+    `SELECT id, due_date
+       FROM task_occurrences
+      WHERE task_id = ?
+        AND status = 'pending'
+      ORDER BY due_date ASC, id ASC
+      LIMIT 1`,
+    [taskId],
+  );
+}
+
+function taskNotificationMarkup({ path = null, occurrenceId = null } = {}) {
+  const completeButton = occurrenceId
+    ? {
+        text: '✅ Completar',
+        callback_data: `task:complete:${Number(occurrenceId)}`,
+      }
+    : null;
+  const base = config.telegram.appPublicUrl;
+  const openButton = base && path
+    ? {
+        text: '📋 Abrir tarea',
+        url: `${base}${path}`,
+      }
+    : null;
+  if (completeButton && openButton) {
+    return { inline_keyboard: [[completeButton, openButton]] };
+  }
+  if (completeButton) return { inline_keyboard: [[completeButton]] };
+  if (openButton) return { inline_keyboard: [[openButton]] };
+  return null;
+}
+
+function renderTaskAssigned({ task, dueDate = null, actorName = null }) {
+  const parts = [
+    '📌 <b>Nueva tarea asignada</b>',
+    '',
+    `📋 <b>${format.escapeHtml(task.title)}</b>`,
+  ];
+  const due = dueDate || task.start_date;
+  if (due) parts.push(`Vence: ${format.formatDate(due)}`);
+  parts.push(`Prioridad: ${format.taskPriorityLabel(task.priority)} · Área: ${format.taskAreaLabel(task.area)}`);
+  if (actorName) parts.push(`Asignada por ${format.escapeHtml(actorName)}.`);
+  const description = String(task.description || '').trim();
+  if (description) {
+    const clipped = description.length > 500 ? `${description.slice(0, 500).trimEnd()}…` : description;
+    parts.push('', format.escapeHtml(clipped));
+  }
+  return format.trimMessage(parts.join('\n'));
+}
+
+function renderTaskDueSoon({ task }) {
+  const parts = [
+    '⏰ <b>Tarea por vencer</b>',
+    '',
+    `📋 <b>${format.escapeHtml(task.title)}</b>`,
+    `Vence: ${format.formatDate(task.due_date)} (mañana)`,
+    `Prioridad: ${format.taskPriorityLabel(task.priority)} · Área: ${format.taskAreaLabel(task.area)}`,
+  ];
+  const description = String(task.description || '').trim();
+  if (description) {
+    const clipped = description.length > 500 ? `${description.slice(0, 500).trimEnd()}…` : description;
+    parts.push('', format.escapeHtml(clipped));
+  }
+  return format.trimMessage(parts.join('\n'));
+}
+
+async function notifyTaskAssigned({ taskId, actorName = null } = {}) {
+  try {
+    if (!config.telegram.enabled || !config.telegram.token) {
+      return { sent: false, reason: 'not-configured' };
+    }
+    const settings = await getSettings();
+    if (String(settings.telegram_notifications_enabled) !== '1') {
+      return { sent: false, reason: 'disabled' };
+    }
+    if (String(settings.telegram_task_reminders) !== '1') {
+      return { sent: false, reason: 'task-reminders-disabled' };
+    }
+    const task = await one('SELECT * FROM tasks WHERE id = ? LIMIT 1', [Number(taskId)]);
+    if (!task || task.status !== 'active' || !task.assigned_to) {
+      return { sent: false, reason: 'not-assigned' };
+    }
+    const recipient = await loadRecipientForUser(task.assigned_to);
+    if (!recipient || recipient.task_reminders !== 1) {
+      return { sent: false, reason: 'no-recipient' };
+    }
+    const occurrence = await loadNextPendingOccurrence(task.id);
+    const dueDate = occurrence ? occurrence.due_date : task.start_date;
+    const text = renderTaskAssigned({ task, dueDate, actorName });
+    const replyMarkup = taskNotificationMarkup({ path: `/tasks/${Number(task.id)}` });
+    const sent = await sendNotification(recipient, text, 'notification:task_assigned', replyMarkup);
+    return sent ? { sent: true, recipient } : { sent: false, reason: 'send-failed' };
+  } catch (error) {
+    console.error('[telegram] task assignment notification failed:', error.message);
+    return { sent: false, reason: 'error' };
+  }
+}
+
+async function runTaskDueSoon({ taskId = null } = {}) {
+  if (!config.telegram.enabled || !config.telegram.token) return 0;
+  const settings = await getSettings();
+  if (String(settings.telegram_notifications_enabled) !== '1') return 0;
+  if (String(settings.telegram_task_reminders) !== '1') return 0;
+
+  const params = [];
+  let taskFilter = '';
+  if (taskId) {
+    taskFilter = 'AND o.task_id = ?';
+    params.push(Number(taskId));
+  }
+  const rows = await query(
+    `SELECT o.id, o.task_id, o.due_date, o.assigned_to,
+            t.title, t.description, t.area, t.priority,
+            l.user_id, l.chat_id, l.telegram_user_id
+       FROM task_occurrences o
+       JOIN tasks t ON t.id = o.task_id
+       JOIN users u ON u.id = o.assigned_to
+       JOIN telegram_links l ON l.user_id = o.assigned_to AND l.revoked_at IS NULL
+       LEFT JOIN telegram_notification_preferences p ON p.user_id = o.assigned_to
+      WHERE o.status = 'pending'
+        AND t.status = 'active'
+        AND o.due_date = DATE_ADD(CURDATE(), INTERVAL 1 DAY)
+        AND u.is_active = 1
+        AND COALESCE(p.task_reminders, 1) = 1
+        ${taskFilter}
+      ORDER BY FIELD(t.priority, 'high', 'medium', 'low'), t.title, o.id`,
+    params,
+  );
+
+  const today = localDateISO();
+  let sent = 0;
+  for (const row of rows) {
+    const key = `${DUE_SOON_STATE_PREFIX}${Number(row.id)}`;
+    if (await loadState(key)) continue;
+    const recipient = {
+      user_id: Number(row.user_id),
+      chat_id: Number(row.chat_id),
+      telegram_user_id: Number(row.telegram_user_id),
+    };
+    const text = renderTaskDueSoon({ task: row });
+    const replyMarkup = taskNotificationMarkup({
+      path: `/tasks/occurrences/${Number(row.id)}`,
+      occurrenceId: Number(row.id),
+    });
+    const ok = await sendNotification(recipient, text, 'notification:task_due_soon', replyMarkup);
+    if (ok) {
+      await markState(key, today);
+      sent += 1;
+    }
+  }
+  return sent;
 }
 
 // ----------------------------------------------------------------- summaries
@@ -427,9 +611,10 @@ async function collectWeeklySummary({ recipients = null } = {}) {
 
 // ------------------------------------------------------------------- sending
 
-async function sendNotification(recipient, text, command = 'notification') {
+async function sendNotification(recipient, text, command = 'notification', replyMarkup = null) {
   try {
-    await client.sendMessage(recipient.chat_id, text);
+    const options = replyMarkup ? { reply_markup: replyMarkup } : {};
+    await client.sendMessage(recipient.chat_id, text, options);
     await links.logAudit({
       direction: 'out',
       userId: recipient.user_id,
@@ -458,7 +643,7 @@ async function sendNotification(recipient, text, command = 'notification') {
 async function sendMessages(messages, command) {
   let sent = 0;
   for (const message of messages) {
-    if (await sendNotification(message, message.text, command)) sent += 1;
+    if (await sendNotification(message, message.text, command, message.replyMarkup || null)) sent += 1;
   }
   return sent;
 }
@@ -531,11 +716,14 @@ async function runScheduledNotifications({ now = new Date(), force = false } = {
   }
 
   const today = localDateISO(now);
-  const result = { tasks: 0, daily: 0, weekly: 0 };
+  const result = { tasks: 0, dueSoon: 0, daily: 0, weekly: 0 };
 
   if (String(settings.telegram_task_reminders) === '1' && await loadState(NOTIFICATION_KEYS.tasks) !== today) {
     result.tasks = await runTaskReminders();
     await markState(NOTIFICATION_KEYS.tasks, today);
+  }
+  if (String(settings.telegram_task_reminders) === '1') {
+    result.dueSoon = await runTaskDueSoon();
   }
   if (String(settings.telegram_daily_summary) === '1' && await loadState(NOTIFICATION_KEYS.daily) !== today) {
     result.daily = await runDailySummary();
@@ -558,9 +746,9 @@ async function tick() {
   ticking = true;
   try {
     const result = await runScheduledNotifications();
-    if (result.tasks || result.daily || result.weekly) {
+    if (result.tasks || result.dueSoon || result.daily || result.weekly) {
       console.log(
-        `[telegram] notifications sent: ${result.tasks} task, ${result.daily} daily, ${result.weekly} weekly`,
+        `[telegram] notifications sent: ${result.tasks} task, ${result.dueSoon} due-soon, ${result.daily} daily, ${result.weekly} weekly`,
       );
     }
   } catch (error) {
@@ -591,12 +779,16 @@ module.exports = {
   savePreferences,
   loadRecipients,
   renderTaskReminder,
+  renderTaskAssigned,
+  renderTaskDueSoon,
   renderDailySummary,
   renderWeeklySummary,
   collectTaskReminders,
   collectDailySummary,
   collectWeeklySummary,
   sendTest,
+  notifyTaskAssigned,
+  runTaskDueSoon,
   runTaskReminders,
   runDailySummary,
   runWeeklySummary,
