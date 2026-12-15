@@ -9,7 +9,7 @@ const LOCALES = [
   { code: 'es-AR', label: 'Español (Argentina)', short: 'ES' },
 ];
 
-const DEFAULT_LOCALE = 'en-US';
+const DEFAULT_LOCALE = 'es-AR';
 const LOCALE_COOKIE = 'werp.locale';
 
 const ES = {
