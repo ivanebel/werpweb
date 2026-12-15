@@ -48,7 +48,7 @@ function getUpdates(offset, timeoutSeconds, signal) {
     {
       offset,
       timeout: Math.max(0, Math.min(50, Number(timeoutSeconds) || 25)),
-      allowed_updates: ['message'],
+      allowed_updates: ['message', 'callback_query'],
     },
     { signal, timeoutMs: (Number(timeoutSeconds) || 25) * 1000 + 15000 },
   );
@@ -64,9 +64,29 @@ function sendMessage(chatId, text, options = {}) {
   });
 }
 
+function editMessageText(chatId, messageId, text, options = {}) {
+  return call('editMessageText', {
+    chat_id: chatId,
+    message_id: messageId,
+    text: String(text || '').slice(0, 4096),
+    parse_mode: 'HTML',
+    disable_web_page_preview: true,
+    ...options,
+  });
+}
+
+function answerCallbackQuery(callbackQueryId, options = {}) {
+  return call('answerCallbackQuery', {
+    callback_query_id: callbackQueryId,
+    ...options,
+  });
+}
+
 module.exports = {
   call,
   getMe,
   getUpdates,
   sendMessage,
+  editMessageText,
+  answerCallbackQuery,
 };

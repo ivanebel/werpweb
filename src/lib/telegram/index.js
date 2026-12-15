@@ -47,7 +47,97 @@ function rateLimited(telegramUserId) {
   return false;
 }
 
+function auditUserId(user) {
+  if (!user) return null;
+  return Number(user.user_id || user.id) || null;
+}
+
+async function processCallbackQuery(callbackQuery) {
+  if (!callbackQuery || !callbackQuery.id || !callbackQuery.from || !callbackQuery.message) return;
+  const message = callbackQuery.message;
+  if (!message.chat || message.chat.type !== 'private') return;
+  const telegramUserId = Number(callbackQuery.from.id);
+  if (rateLimited(telegramUserId)) {
+    try {
+      await client.answerCallbackQuery(callbackQuery.id, {
+        text: 'Demasiadas consultas seguidas. Esperá un minuto e intentá de nuevo.',
+        show_alert: true,
+      });
+    } catch {
+      // Ignore rate-limit delivery errors.
+    }
+    await links.logAudit({
+      userId: null,
+      telegramUserId,
+      chatId: message.chat.id,
+      command: `callback:${callbackQuery.data}`,
+      success: false,
+      response: 'Rate limited',
+    });
+    return;
+  }
+
+  let result = null;
+  try {
+    result = await commands.handleCallbackQuery(callbackQuery);
+    if (!result) return;
+    const answerOptions = {};
+    if (result.answerText) answerOptions.text = result.answerText;
+    if (result.answerAlert) answerOptions.show_alert = true;
+    await client.answerCallbackQuery(callbackQuery.id, answerOptions);
+    if (result.editMessage && message.message_id) {
+      await client.editMessageText(
+        message.chat.id,
+        message.message_id,
+        result.editMessage.text,
+        { reply_markup: result.editMessage.replyMarkup },
+      );
+    }
+    if (result.sendMessage && result.sendMessage.text) {
+      await client.sendMessage(
+        message.chat.id,
+        result.sendMessage.text,
+        result.sendMessage.replyMarkup ? { reply_markup: result.sendMessage.replyMarkup } : {},
+      );
+    }
+    await links.logAudit({
+      userId: auditUserId(result.user),
+      telegramUserId,
+      chatId: message.chat.id,
+      command: `callback:${callbackQuery.data}`,
+      success: true,
+      response:
+        result.answerText
+        || (result.sendMessage && result.sendMessage.text)
+        || (result.editMessage && result.editMessage.text)
+        || '',
+    });
+  } catch (error) {
+    console.error('[telegram] callback failed:', error.message);
+    try {
+      await client.answerCallbackQuery(callbackQuery.id, {
+        text: 'No pude procesar la acción. Intentá de nuevo en unos segundos.',
+        show_alert: true,
+      });
+    } catch (answerError) {
+      console.error('[telegram] could not answer callback:', answerError.message);
+    }
+    await links.logAudit({
+      userId: auditUserId(result && result.user),
+      telegramUserId,
+      chatId: message.chat.id,
+      command: `callback:${callbackQuery.data}`,
+      success: false,
+      response: error.message,
+    });
+  }
+}
+
 async function processUpdate(update) {
+  if (update && update.callback_query) {
+    await processCallbackQuery(update.callback_query);
+    return;
+  }
   const message = update.message;
   if (!message || !message.chat || !message.from) return;
   if (message.chat.type !== 'private') return;
@@ -76,9 +166,13 @@ async function processUpdate(update) {
   try {
     result = await commands.handleMessage(message, message.chat);
     if (!result || !result.text) return;
-    await client.sendMessage(message.chat.id, result.text);
+    await client.sendMessage(
+      message.chat.id,
+      result.text,
+      result.replyMarkup ? { reply_markup: result.replyMarkup } : {},
+    );
     await links.logAudit({
-      userId: result.user ? result.user.id : null,
+      userId: auditUserId(result.user),
       telegramUserId,
       chatId: message.chat.id,
       command: text,
@@ -96,7 +190,7 @@ async function processUpdate(update) {
       console.error('[telegram] could not send error message:', sendError.message);
     }
     await links.logAudit({
-      userId: result && result.user ? result.user.id : null,
+      userId: auditUserId(result && result.user),
       telegramUserId,
       chatId: message.chat.id,
       command: text,
@@ -172,5 +266,6 @@ module.exports = {
   startTelegramBot,
   stopTelegramBot,
   processUpdate,
+  processCallbackQuery,
   rateLimited,
 };

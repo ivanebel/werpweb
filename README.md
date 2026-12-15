@@ -174,7 +174,7 @@ Open an order, invoice, payment or delivery and choose **Email** to compose a me
 
 ## Telegram bot
 
-The Telegram bot is an internal, read-only way to check production from a phone. It uses long polling, so the ERP does not need a public webhook or an open inbound port.
+The Telegram bot is an internal way to query production, stock, tasks and incidents from a phone, and to complete assigned tasks with inline buttons. It uses long polling, so the ERP does not need a public webhook or an open inbound port.
 
 1. Create a bot with Telegram **@BotFather** and copy its token.
 2. Set these variables in `.env`:
@@ -192,10 +192,14 @@ The Telegram bot is an internal, read-only way to check production from a phone.
    - `/faltantes` — active orders with material shortages
    - `/stock 32` - stock for SKU-00032 (you can omit the `SKU-` prefix and leading zeros)
    - `/price 32` - product brand, name, gross/net cost and gross/net sale price for SKU-00032
+   - `/tareas` - the linked user's pending tasks (`hoy`, `vencidas`, `semana`, `todas`, `sin-asignar` filters are supported)
+   - `/incidentes` - active incidents (`mios`, `urgentes`, `sin-asignar`, `todos` filters are supported)
+   - `/incidente INC-2026-0001` - incident detail
    - `/desvincular` - remove the Telegram link
+   - Inline buttons open task confirmations, complete assigned tasks (with confirmation), open incident details and link to the ERP.
 7. The order link opens the read-only production page. Users must be signed in to the ERP in their browser.
 
-Only linked, active ERP users can query. Every command is written to `telegram_audit_log`. The bot never changes data. Price queries include the product cost price, so only link users who are allowed to see it.
+Only linked, active ERP users can query. Every command and inline button action is written to `telegram_audit_log`. Users can complete their own pending tasks (administrators and managers can also complete other tasks); the action records the ERP user as `completed_by`. Price queries include the product cost price, so only link users who are allowed to see it.
 
 ### Telegram notifications
 
@@ -232,9 +236,10 @@ npm run test:prices
 npm run test:taxes
 npm run test:telegram
 npm run test:telegram-notifications
+npm run test:telegram-tasks-incidents
 ```
 
-`npm run test:materials` checks the material-class allocation and costing helpers without a database. `npm run test:manufacturing` uses the configured development database: it creates its own products, class, BOM and production orders, verifies reservation and completion behaviour, and removes everything it created. `npm run test:scale-stock` also uses the development database: it creates temporary products and scale records to verify stock posting, duplicate labels, out-of-range skips and import backfill protection, then removes them. `npm run test:taxes-report` creates a temporary supplier, jurisdiction, levy and purchase invoices to verify IIBB levy classification and the draft-invoice warning, then removes them. `npm run test:incidents-unit` checks the incident status rules and date parsing without a database. `npm run test:incidents` creates temporary users and an incident to verify the lifecycle, timeline, assignment and status transitions, then removes them. `npm run test:attendance-portal-unit` checks distances, next-action detection and geofence classification without a database. `npm run test:attendance-portal` creates a temporary employee, site, shift and punches to verify QR punches, duplicate protection and clock-import merging, then removes them. `npm run test:pos-stock` creates temporary products and POS sales to verify optional stock deductions, zero-stock movements, credit notes and reversals, then removes them. `npm run test:tasks` checks recurrence and month-end clamping without a database and then creates temporary tasks to verify occurrence materialization, duplicate protection, completion, reopening, schedule edits, deactivation and deletion. `npm run test:telegram-notifications` checks notification formatting and scheduling helpers without a database, then creates temporary users, links, preferences and tasks to verify recipient selection, role fallbacks and summary collection.
+`npm run test:materials` checks the material-class allocation and costing helpers without a database. `npm run test:manufacturing` uses the configured development database: it creates its own products, class, BOM and production orders, verifies reservation and completion behaviour, and removes everything it created. `npm run test:scale-stock` also uses the development database: it creates temporary products and scale records to verify stock posting, duplicate labels, out-of-range skips and import backfill protection, then removes them. `npm run test:taxes-report` creates a temporary supplier, jurisdiction, levy and purchase invoices to verify IIBB levy classification and the draft-invoice warning, then removes them. `npm run test:incidents-unit` checks the incident status rules and date parsing without a database. `npm run test:incidents` creates temporary users and an incident to verify the lifecycle, timeline, assignment and status transitions, then removes them. `npm run test:attendance-portal-unit` checks distances, next-action detection and geofence classification without a database. `npm run test:attendance-portal` creates a temporary employee, site, shift and punches to verify QR punches, duplicate protection and clock-import merging, then removes them. `npm run test:pos-stock` creates temporary products and POS sales to verify optional stock deductions, zero-stock movements, credit notes and reversals, then removes them. `npm run test:tasks` checks recurrence and month-end clamping without a database and then creates temporary tasks to verify occurrence materialization, duplicate protection, completion, reopening, schedule edits, deactivation and deletion. `npm run test:telegram-notifications` checks notification formatting and scheduling helpers without a database, then creates temporary users, links, preferences and tasks to verify recipient selection, role fallbacks and summary collection. `npm run test:telegram-tasks-incidents` creates temporary users, links, tasks and incidents to verify Telegram task/incident queries, inline keyboard payloads, task completion callbacks and permissions, then removes everything it created.
 
 ---
 

@@ -5334,6 +5334,8 @@ const ES = {
   // ------------------------------------------------------------------ telegram
   'Telegram': 'Telegram',
   'Read-only production queries from Telegram.': 'Consultas de producción de solo lectura desde Telegram.',
+  'Production, stock, task and incident queries from Telegram.':
+    'Consultas de producción, stock, tareas e incidentes desde Telegram.',
   'Linked': 'Vinculado',
   'Not linked': 'Sin vincular',
   'Telegram is not configured on this server. Ask an administrator to set TELEGRAM_ENABLED and TELEGRAM_BOT_TOKEN.':
@@ -5342,10 +5344,14 @@ const ES = {
   'Linked {date}': 'Vinculado {date}',
   'Send /produccion, /orden PRD-2026-0006 or /faltantes to the bot.':
     'Enviá /produccion, /orden PRD-2026-0006 o /faltantes al bot.',
+  'Send /produccion, /tareas or /incidentes to the bot.':
+    'Enviá /produccion, /tareas o /incidentes al bot.',
   'Unlink this Telegram account?': '¿Desvincular esta cuenta de Telegram?',
   'Unlink Telegram': 'Desvincular Telegram',
   'Link your Telegram account to query production orders. The bot is read-only and uses your ERP permissions.':
     'Vinculá tu cuenta de Telegram para consultar órdenes de producción. El bot es de solo lectura y usa los permisos de tu usuario del ERP.',
+  'Link your Telegram account to query production, stock, tasks and incidents. It uses your ERP permissions and task completion is logged.':
+    'Vinculá tu cuenta de Telegram para consultar producción, stock, tareas e incidentes. Usa los permisos de tu usuario del ERP y las tareas completadas quedan registradas.',
   'Generate linking code': 'Generar código de vinculación',
   'Your linking code': 'Tu código de vinculación',
   'Send /vincular {code} to {bot}.': 'Enviá /vincular {code} a {bot}.',

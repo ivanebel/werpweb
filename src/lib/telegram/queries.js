@@ -197,6 +197,225 @@ async function getProductStock(reference) {
   return getProductBySku(reference);
 }
 
+// ---------------------------------------------------------------------- tasks
+
+const ACTIVE_TASK_FILTERS = new Set(['mias', 'hoy', 'vencidas', 'semana', 'todas', 'sin-asignar']);
+const TASK_FILTER_ALIASES = {
+  mias: 'mias',
+  mis: 'mias',
+  propias: 'mias',
+  propia: 'mias',
+  hoy: 'hoy',
+  'para hoy': 'hoy',
+  vencidas: 'vencidas',
+  vencida: 'vencidas',
+  atrasadas: 'vencidas',
+  atrasada: 'vencidas',
+  semana: 'semana',
+  'esta semana': 'semana',
+  '7 dias': 'semana',
+  proximas: 'semana',
+  todas: 'todas',
+  todos: 'todas',
+  'sin asignar': 'sin-asignar',
+  'sin-asignar': 'sin-asignar',
+  sinasignar: 'sin-asignar',
+  sinresponsable: 'sin-asignar',
+};
+
+function normalizeFilterWord(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+function filterFromArgs(args, aliases, fallback) {
+  const normalized = normalizeFilterWord(args);
+  if (!normalized) return fallback;
+  if (aliases[normalized]) return aliases[normalized];
+  const first = normalized.split(' ')[0];
+  return aliases[first] || fallback;
+}
+
+function taskFilterFromArgs(args) {
+  return filterFromArgs(args, TASK_FILTER_ALIASES, 'mias');
+}
+
+async function listTaskOccurrences({ userId = null, filter = 'mias', limit = 8 } = {}) {
+  const selected = ACTIVE_TASK_FILTERS.has(filter) ? filter : 'mias';
+  const where = ["o.status = 'pending'"];
+  const params = [];
+  if (selected === 'mias' || selected === 'hoy' || selected === 'vencidas' || selected === 'semana') {
+    where.push('o.assigned_to = ?');
+    params.push(Number(userId) || 0);
+  }
+  if (selected === 'hoy') where.push('o.due_date = CURDATE()');
+  if (selected === 'vencidas') where.push('o.due_date < CURDATE()');
+  if (selected === 'semana') {
+    where.push('o.due_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 7 DAY)');
+  }
+  if (selected === 'sin-asignar') {
+    where.push('o.assigned_to IS NULL AND o.assigned_employee_id IS NULL');
+  }
+  const whereSql = where.join(' AND ');
+  const safeLimit = Math.max(1, Math.min(50, Number(limit) || 8));
+  const rows = await query(
+    `SELECT o.id, o.task_id, o.due_date, o.status, o.assigned_to, o.assigned_employee_id,
+            t.title, t.description, t.area, t.priority, t.recurrence_unit,
+            u.name AS assigned_name,
+            e.first_name AS assigned_employee_first, e.last_name AS assigned_employee_last
+       FROM task_occurrences o
+       JOIN tasks t ON t.id = o.task_id
+       LEFT JOIN users u ON u.id = o.assigned_to
+       LEFT JOIN employees e ON e.id = o.assigned_employee_id
+      WHERE ${whereSql}
+      ORDER BY o.due_date ASC, FIELD(t.priority, 'high', 'medium', 'low'), t.title, o.id
+      LIMIT ?`,
+    [...params, safeLimit],
+  );
+  const totalRow = await one(
+    `SELECT COUNT(*) AS count
+       FROM task_occurrences o
+       JOIN tasks t ON t.id = o.task_id
+      WHERE ${whereSql}`,
+    params,
+  );
+  return {
+    tasks: rows,
+    total: Number(totalRow && totalRow.count) || 0,
+    shown: rows.length,
+    filter: selected,
+    limit: safeLimit,
+  };
+}
+
+async function findTaskOccurrence(id) {
+  const numeric = Number(id);
+  if (!Number.isInteger(numeric) || numeric <= 0) return null;
+  return one(
+    `SELECT o.id, o.task_id, o.due_date, o.status, o.assigned_to, o.assigned_employee_id,
+            o.completed_at, o.completed_by, o.completion_notes,
+            t.title, t.description, t.area, t.priority, t.recurrence_unit,
+            u.name AS assigned_name,
+            e.first_name AS assigned_employee_first, e.last_name AS assigned_employee_last,
+            cu.name AS completed_by_name
+       FROM task_occurrences o
+       JOIN tasks t ON t.id = o.task_id
+       LEFT JOIN users u ON u.id = o.assigned_to
+       LEFT JOIN employees e ON e.id = o.assigned_employee_id
+       LEFT JOIN users cu ON cu.id = o.completed_by
+      WHERE o.id = ?
+      LIMIT 1`,
+    [numeric],
+  );
+}
+
+// ------------------------------------------------------------------ incidents
+
+const INCIDENT_ACTIVE_STATUSES = ['open', 'in_progress', 'waiting'];
+const ACTIVE_INCIDENT_FILTERS = new Set(['activos', 'mios', 'urgentes', 'sin-asignar', 'todos']);
+const INCIDENT_FILTER_ALIASES = {
+  activos: 'activos',
+  activo: 'activos',
+  abiertos: 'activos',
+  abierto: 'activos',
+  mios: 'mios',
+  mis: 'mios',
+  propios: 'mios',
+  propias: 'mios',
+  urgentes: 'urgentes',
+  urgente: 'urgentes',
+  criticos: 'urgentes',
+  graves: 'urgentes',
+  'sin asignar': 'sin-asignar',
+  'sin-asignar': 'sin-asignar',
+  sinasignar: 'sin-asignar',
+  todos: 'todos',
+  todas: 'todos',
+};
+
+function incidentFilterFromArgs(args) {
+  return filterFromArgs(args, INCIDENT_FILTER_ALIASES, 'activos');
+}
+
+async function listIncidents({ userId = null, filter = 'activos', limit = 8 } = {}) {
+  const selected = ACTIVE_INCIDENT_FILTERS.has(filter) ? filter : 'activos';
+  const where = [];
+  const params = [];
+  if (selected === 'activos' || selected === 'mios' || selected === 'urgentes' || selected === 'sin-asignar') {
+    where.push(`i.status IN (${INCIDENT_ACTIVE_STATUSES.map(() => '?').join(',')})`);
+    params.push(...INCIDENT_ACTIVE_STATUSES);
+  }
+  if (selected === 'mios') {
+    where.push('i.assigned_to = ?');
+    params.push(Number(userId) || 0);
+  }
+  if (selected === 'urgentes') {
+    where.push("i.severity IN ('high', 'critical')");
+  }
+  if (selected === 'sin-asignar') {
+    where.push('i.assigned_to IS NULL');
+  }
+  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const order = selected === 'todos'
+    ? `ORDER BY FIELD(i.status, 'open', 'in_progress', 'waiting', 'resolved', 'closed', 'cancelled'),
+                FIELD(i.severity, 'critical', 'high', 'medium', 'low'),
+                i.last_activity_at DESC, i.id DESC`
+    : `ORDER BY FIELD(i.severity, 'critical', 'high', 'medium', 'low'),
+                i.last_activity_at DESC, i.id DESC`;
+  const safeLimit = Math.max(1, Math.min(50, Number(limit) || 8));
+  const rows = await query(
+    `SELECT i.id, i.incident_no, i.title, i.area, i.severity, i.status,
+            i.reported_at, i.due_at, i.last_activity_at, i.assigned_to, i.reported_by,
+            rb.name AS reported_by_name, ab.name AS assigned_to_name
+       FROM incidents i
+       LEFT JOIN users rb ON rb.id = i.reported_by
+       LEFT JOIN users ab ON ab.id = i.assigned_to
+       ${whereSql}
+       ${order}
+      LIMIT ?`,
+    [...params, safeLimit],
+  );
+  const totalRow = await one(
+    `SELECT COUNT(*) AS count FROM incidents i ${whereSql}`,
+    params,
+  );
+  return {
+    incidents: rows,
+    total: Number(totalRow && totalRow.count) || 0,
+    shown: rows.length,
+    filter: selected,
+    limit: safeLimit,
+  };
+}
+
+async function findIncident(reference) {
+  const raw = String(reference || '').trim().replace(/^#/, '');
+  if (!raw) return null;
+  const numeric = /^\d+$/.test(raw) ? Number(raw) : 0;
+  return one(
+    `SELECT i.*,
+            rb.name AS reported_by_name,
+            ab.name AS assigned_to_name,
+            m.name AS machine_name,
+            pl.code AS production_line_code, pl.name AS production_line_name,
+            pos.code AS pos_location_code, pos.name AS pos_location_name
+       FROM incidents i
+       LEFT JOIN users rb ON rb.id = i.reported_by
+       LEFT JOIN users ab ON ab.id = i.assigned_to
+       LEFT JOIN machines m ON m.id = i.machine_id
+       LEFT JOIN production_lines pl ON pl.id = i.production_line_id
+       LEFT JOIN pos_locations pos ON pos.id = i.pos_location_id
+      WHERE UPPER(i.incident_no) = UPPER(?)
+         OR i.id = ?
+      LIMIT 1`,
+    [raw, numeric],
+  );
+}
+
 module.exports = {
   ACTIVE_STATUSES,
   ALL_STATUSES,
@@ -209,4 +428,11 @@ module.exports = {
   skuCandidates,
   getProductBySku,
   getProductStock,
+  normalizeFilterWord,
+  taskFilterFromArgs,
+  listTaskOccurrences,
+  findTaskOccurrence,
+  incidentFilterFromArgs,
+  listIncidents,
+  findIncident,
 };

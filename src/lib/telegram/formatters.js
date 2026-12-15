@@ -10,6 +10,68 @@ const STATUS_LABELS = {
   cancelled: 'Cancelada',
 };
 
+const TASK_PRIORITY_LABELS = {
+  low: 'Baja',
+  medium: 'Media',
+  high: 'Alta',
+};
+
+const TASK_AREA_LABELS = {
+  production: 'Producción',
+  pos: 'POS',
+  warehouse: 'Depósito',
+  quality: 'Calidad',
+  maintenance: 'Mantenimiento',
+  systems: 'Sistemas',
+  safety: 'Seguridad',
+  administration: 'Administración',
+  other: 'Otras',
+};
+
+const TASK_FILTER_LABELS = {
+  mias: 'Mis tareas pendientes',
+  hoy: 'Mis tareas para hoy',
+  vencidas: 'Mis tareas vencidas',
+  semana: 'Mis tareas de los próximos 7 días',
+  todas: 'Todas las tareas pendientes',
+  'sin-asignar': 'Tareas sin responsable',
+};
+
+const INCIDENT_STATUS_LABELS = {
+  open: 'Abierto',
+  in_progress: 'En proceso',
+  waiting: 'En espera',
+  resolved: 'Resuelto',
+  closed: 'Cerrado',
+  cancelled: 'Cancelado',
+};
+
+const INCIDENT_SEVERITY_LABELS = {
+  low: 'Baja',
+  medium: 'Media',
+  high: 'Alta',
+  critical: 'Crítica',
+};
+
+const INCIDENT_AREA_LABELS = {
+  production: 'Producción',
+  pos: 'POS',
+  warehouse: 'Depósito',
+  quality: 'Calidad',
+  maintenance: 'Mantenimiento',
+  systems: 'Sistemas',
+  safety: 'Seguridad',
+  other: 'Otras',
+};
+
+const INCIDENT_FILTER_LABELS = {
+  activos: 'Incidentes activos',
+  mios: 'Mis incidentes activos',
+  urgentes: 'Incidentes urgentes',
+  'sin-asignar': 'Incidentes sin responsable',
+  todos: 'Todos los incidentes',
+};
+
 const STATUS_FILTERS = {
   planificadas: ['planned'],
   planificada: ['planned'],
@@ -51,6 +113,11 @@ function formatDate(value) {
   return `${match[3]}/${match[2]}/${match[1]}`;
 }
 
+function localDateISO(date = new Date()) {
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 function statusLabel(status) {
   return STATUS_LABELS[status] || escapeHtml(status || '');
 }
@@ -75,8 +142,9 @@ function helpMessage() {
   const bot = config.telegram.username ? `@${config.telegram.username}` : null;
   const botPhrase = bot ? ` a ${escapeHtml(bot)}` : ' al bot de Telegram de la empresa';
   return [
-    '<b>Consultas de producción</b>',
+    '<b>Consultas y acciones del ERP</b>',
     '',
+    '<b>Producción</b>',
     '/produccion — órdenes activas',
     '/produccion planificadas',
     '/produccion liberadas',
@@ -84,8 +152,21 @@ function helpMessage() {
     '/produccion todas',
     '/orden PRD-2026-0006 — detalle de una orden',
     '/faltantes — órdenes con faltantes de materiales',
+    '',
+    '<b>Stock y precios</b>',
     '/stock 32 — stock de un producto (SKU-00032)',
     '/price 32 — precios de un producto (SKU-00032)',
+    '',
+    '<b>Tareas</b>',
+    '/tareas — mis tareas pendientes',
+    '/tareas hoy · vencidas · semana · todas · sin-asignar',
+    '',
+    '<b>Incidentes</b>',
+    '/incidentes — incidentes activos',
+    '/incidentes mios · urgentes · sin-asignar · todos',
+    '/incidente INC-2026-0001 — detalle de un incidente',
+    '',
+    '<b>Cuenta</b>',
     '/vincular CODIGO — vincular tu cuenta del ERP',
     '/desvincular — quitar el vínculo actual',
     '',
@@ -111,7 +192,7 @@ function linkedMessage(user) {
   return [
     `<b>Cuenta vinculada</b> como ${escapeHtml(user.name)} (${escapeHtml(user.role)}).`,
     '',
-    'Ya podés usar /produccion, /orden y /faltantes.',
+    'Ya podés usar /produccion, /orden, /faltantes, /stock, /price, /tareas e /incidentes.',
   ].join('\n');
 }
 
@@ -214,6 +295,169 @@ function formatShortages(result) {
   return parts.join('\n');
 }
 
+function taskPriorityLabel(priority) {
+  return TASK_PRIORITY_LABELS[priority] || escapeHtml(priority || '');
+}
+
+function taskAreaLabel(area) {
+  return TASK_AREA_LABELS[area] || escapeHtml(area || '');
+}
+
+function taskOwnerLabel(task) {
+  if (!task) return '';
+  const employee = [task.assigned_employee_first, task.assigned_employee_last]
+    .filter(Boolean)
+    .join(' ')
+    .trim();
+  return task.assigned_name || employee || '';
+}
+
+function incidentStatusLabel(status) {
+  return INCIDENT_STATUS_LABELS[status] || escapeHtml(status || '');
+}
+
+function incidentSeverityLabel(severity) {
+  return INCIDENT_SEVERITY_LABELS[severity] || escapeHtml(severity || '');
+}
+
+function incidentAreaLabel(area) {
+  return INCIDENT_AREA_LABELS[area] || escapeHtml(area || '');
+}
+
+function truncateText(value, maxLength = 600) {
+  const text = String(value || '').trim();
+  if (text.length <= maxLength) return text;
+  return `${text.slice(0, maxLength).trimEnd()}…`;
+}
+
+function formatTaskList(result, filter) {
+  const tasks = result.tasks || [];
+  const selected = result.filter || filter || 'mias';
+  const title = TASK_FILTER_LABELS[selected] || TASK_FILTER_LABELS.mias;
+  if (!tasks.length) {
+    return `📋 <b>${escapeHtml(title)}</b>\nNo hay tareas pendientes para este filtro.`;
+  }
+  const today = localDateISO();
+  const parts = [`📋 <b>${escapeHtml(title)}</b>`, ''];
+  for (const task of tasks) {
+    const due = String(task.due_date || '').slice(0, 10);
+    const overdue = due && due < today;
+    parts.push(`• <b>${escapeHtml(task.title)}</b>`);
+    parts.push(`  Vence: ${formatDate(task.due_date)}${overdue ? ' · ⚠️ Vencida' : ''}`);
+    const meta = [
+      `Prioridad: ${taskPriorityLabel(task.priority)}`,
+      `Área: ${taskAreaLabel(task.area)}`,
+    ];
+    if (!['mias', 'hoy', 'vencidas', 'semana'].includes(selected)) {
+      const owner = taskOwnerLabel(task);
+      meta.push(owner ? `Responsable: ${escapeHtml(owner)}` : 'Sin responsable');
+    }
+    parts.push(`  ${meta.join(' · ')}`);
+    parts.push('');
+  }
+  if (result.total > result.shown) {
+    parts.push(`Hay ${result.total - result.shown} tarea(s) más.`);
+  }
+  parts.push(`Total: ${result.total} tarea(s)`);
+  return trimMessage(parts.join('\n'));
+}
+
+function formatTaskConfirmation(task, { actorName = null } = {}) {
+  const due = String(task.due_date || '').slice(0, 10);
+  const overdue = due && due < localDateISO();
+  const owner = taskOwnerLabel(task);
+  const parts = [
+    '<b>¿Completar esta tarea?</b>',
+    '',
+    `📋 <b>${escapeHtml(task.title)}</b>`,
+    `Vence: ${formatDate(task.due_date)}${overdue ? ' · ⚠️ Vencida' : ''}`,
+    `Prioridad: ${taskPriorityLabel(task.priority)} · Área: ${taskAreaLabel(task.area)}`,
+    `Responsable: ${owner ? escapeHtml(owner) : 'Sin responsable'}`,
+  ];
+  const description = truncateText(task.description, 700);
+  if (description) parts.push('', escapeHtml(description));
+  parts.push(
+    '',
+    actorName
+      ? `Se registrará como completada por <b>${escapeHtml(actorName)}</b>.`
+      : 'Se registrará como completada.',
+  );
+  return trimMessage(parts.join('\n'));
+}
+
+function formatTaskCompleted(task, { actorName = null } = {}) {
+  const parts = [
+    '✅ <b>Tarea completada</b>',
+    '',
+    `📋 <b>${escapeHtml(task.title)}</b>`,
+    `Vence: ${formatDate(task.due_date)}`,
+  ];
+  if (actorName) parts.push(`Completada por ${escapeHtml(actorName)}.`);
+  return trimMessage(parts.join('\n'));
+}
+
+function formatIncidentList(result, filter) {
+  const incidents = result.incidents || [];
+  const selected = result.filter || filter || 'activos';
+  const title = INCIDENT_FILTER_LABELS[selected] || INCIDENT_FILTER_LABELS.activos;
+  if (!incidents.length) {
+    return `🚨 <b>${escapeHtml(title)}</b>\nNo hay incidentes para este filtro.`;
+  }
+  const parts = [`🚨 <b>${escapeHtml(title)}</b>`, ''];
+  for (const incident of incidents) {
+    parts.push(
+      `• <b>${escapeHtml(incident.incident_no)}</b> · ${incidentStatusLabel(incident.status)} · ${incidentSeverityLabel(incident.severity)}`,
+    );
+    parts.push(`  ${escapeHtml(incident.title)}`);
+    const meta = [`Área: ${incidentAreaLabel(incident.area)}`];
+    meta.push(
+      incident.assigned_to_name
+        ? `Responsable: ${escapeHtml(incident.assigned_to_name)}`
+        : 'Sin responsable',
+    );
+    if (incident.due_at) meta.push(`Vence: ${formatDate(incident.due_at)}`);
+    parts.push(`  ${meta.join(' · ')}`);
+    if (incident.last_activity_at) {
+      parts.push(`  Última actividad: ${formatDate(incident.last_activity_at)}`);
+    }
+    parts.push('');
+  }
+  if (result.total > result.shown) {
+    parts.push(`Hay ${result.total - result.shown} incidente(s) más.`);
+  }
+  parts.push(`Total: ${result.total} incidente(s)`);
+  return trimMessage(parts.join('\n'));
+}
+
+function formatIncidentDetail(incident) {
+  const parts = [
+    `🚨 <b>${escapeHtml(incident.incident_no)}</b>`,
+    `<b>${escapeHtml(incident.title)}</b>`,
+    '',
+    `Estado: ${incidentStatusLabel(incident.status)} · Severidad: ${incidentSeverityLabel(incident.severity)}`,
+    `Área: ${incidentAreaLabel(incident.area)}`,
+    `Reportado por: ${escapeHtml(incident.reported_by_name || '—')} · ${formatDate(incident.reported_at)}`,
+    `Responsable: ${incident.assigned_to_name ? escapeHtml(incident.assigned_to_name) : 'Sin asignar'}`,
+  ];
+  if (incident.due_at) parts.push(`Vence: ${formatDate(incident.due_at)}`);
+  const location = [
+    incident.machine_name,
+    incident.production_line_name,
+    incident.pos_location_name,
+  ].filter(Boolean);
+  if (location.length) parts.push(`Ubicación: ${escapeHtml(location.join(' · '))}`);
+  parts.push('', '<b>Descripción</b>', escapeHtml(truncateText(incident.description, 1200) || '—'));
+  if (incident.resolution) {
+    parts.push('', '<b>Resolución</b>', escapeHtml(truncateText(incident.resolution, 800)));
+  }
+  if (incident.resolved_at) parts.push('', `Resuelto: ${formatDate(incident.resolved_at)}`);
+  if (incident.closed_at) parts.push(`Cerrado: ${formatDate(incident.closed_at)}`);
+  if (incident.last_activity_at) {
+    parts.push('', `Última actividad: ${formatDate(incident.last_activity_at)}`);
+  }
+  return trimMessage(parts.join('\n'));
+}
+
 function trimMessage(text) {
   const value = String(text || '');
   if (value.length <= 4096) return value;
@@ -307,9 +551,17 @@ function formatPriceNotFound(reference, candidates) {
 module.exports = {
   STATUS_LABELS,
   STATUS_FILTERS,
+  TASK_PRIORITY_LABELS,
+  TASK_AREA_LABELS,
+  TASK_FILTER_LABELS,
+  INCIDENT_STATUS_LABELS,
+  INCIDENT_SEVERITY_LABELS,
+  INCIDENT_AREA_LABELS,
+  INCIDENT_FILTER_LABELS,
   escapeHtml,
   formatQty,
   formatDate,
+  localDateISO,
   statusLabel,
   statusesForFilter,
   filterLabel,
@@ -325,5 +577,16 @@ module.exports = {
   formatMoney,
   formatProductPrice,
   formatPriceNotFound,
+  taskPriorityLabel,
+  taskAreaLabel,
+  taskOwnerLabel,
+  incidentStatusLabel,
+  incidentSeverityLabel,
+  incidentAreaLabel,
+  formatTaskList,
+  formatTaskConfirmation,
+  formatTaskCompleted,
+  formatIncidentList,
+  formatIncidentDetail,
   trimMessage,
 };

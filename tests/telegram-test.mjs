@@ -106,6 +106,9 @@ assert.ok(format.helpMessage().includes('/produccion'));
 assert.ok(format.helpMessage().includes('/orden PRD-2026-0006'));
 assert.ok(format.helpMessage().includes('/stock 32'));
 assert.ok(format.helpMessage().includes('/price 32'));
+assert.ok(format.helpMessage().includes('/tareas'));
+assert.ok(format.helpMessage().includes('/incidentes'));
+assert.ok(format.helpMessage().includes('/incidente INC-2026-0001'));
 assert.ok(format.linkInstructions().includes('/vincular'));
 
 assert.deepEqual(queries.skuCandidates('32'), ['32', 'SKU-00032']);
@@ -162,5 +165,189 @@ assert.ok(priceText.includes('Venta neta'));
 const noPriceText = format.formatPriceNotFound('99999', ['99999', 'SKU-99999']);
 assert.ok(noPriceText.includes('No encontré un producto'));
 assert.ok(noPriceText.includes('/price 32'));
+
+// Task and incident filters.
+assert.equal(queries.taskFilterFromArgs(''), 'mias');
+assert.equal(queries.taskFilterFromArgs('para hoy'), 'hoy');
+assert.equal(queries.taskFilterFromArgs('Vencidas'), 'vencidas');
+assert.equal(queries.taskFilterFromArgs('esta semana'), 'semana');
+assert.equal(queries.taskFilterFromArgs('sin asignar'), 'sin-asignar');
+assert.equal(queries.taskFilterFromArgs('todas'), 'todas');
+assert.equal(queries.taskFilterFromArgs('otra cosa'), 'mias');
+assert.equal(queries.incidentFilterFromArgs(''), 'activos');
+assert.equal(queries.incidentFilterFromArgs('míos'), 'mios');
+assert.equal(queries.incidentFilterFromArgs('críticos'), 'urgentes');
+assert.equal(queries.incidentFilterFromArgs('sin asignar'), 'sin-asignar');
+assert.equal(queries.incidentFilterFromArgs('todos'), 'todos');
+
+// Task formatters.
+const taskListText = format.formatTaskList({
+  filter: 'mias',
+  total: 2,
+  shown: 1,
+  tasks: [{
+    id: 4,
+    title: 'Cambiar <filtro>',
+    due_date: '2020-01-02',
+    priority: 'high',
+    area: 'maintenance',
+    assigned_name: 'Ana',
+  }],
+}, 'mias');
+assert.ok(taskListText.includes('Mis tareas pendientes'));
+assert.ok(taskListText.includes('Cambiar &lt;filtro&gt;'));
+assert.ok(taskListText.includes('Vencida'));
+assert.ok(taskListText.includes('Prioridad: Alta'));
+assert.ok(taskListText.includes('Hay 1 tarea(s) más.'));
+
+const allTasksText = format.formatTaskList({
+  filter: 'todas',
+  total: 1,
+  shown: 1,
+  tasks: [{
+    id: 4,
+    title: 'Revisar tanque',
+    due_date: '2099-01-02',
+    priority: 'low',
+    area: 'production',
+    assigned_employee_first: 'Pedro',
+    assigned_employee_last: 'Pérez',
+  }],
+}, 'todas');
+assert.ok(allTasksText.includes('Todas las tareas pendientes'));
+assert.ok(allTasksText.includes('Responsable: Pedro Pérez'));
+
+const taskConfirmText = format.formatTaskConfirmation({
+  id: 4,
+  title: 'Cambiar <filtro>',
+  description: 'Línea 1 & revisar',
+  due_date: '2020-01-02',
+  priority: 'high',
+  area: 'maintenance',
+  assigned_name: 'Ana',
+}, { actorName: 'Ana <Admin>' });
+assert.ok(taskConfirmText.includes('¿Completar esta tarea?'));
+assert.ok(taskConfirmText.includes('Cambiar &lt;filtro&gt;'));
+assert.ok(taskConfirmText.includes('Línea 1 &amp; revisar'));
+assert.ok(taskConfirmText.includes('Ana &lt;Admin&gt;'));
+assert.ok(!taskConfirmText.includes('<filtro>'));
+
+const taskCompletedText = format.formatTaskCompleted({
+  title: 'Cambiar <filtro>',
+  due_date: '2020-01-02',
+}, { actorName: 'Ana' });
+assert.ok(taskCompletedText.includes('Tarea completada'));
+assert.ok(taskCompletedText.includes('Cambiar &lt;filtro&gt;'));
+
+// Incident formatters.
+const incidentListText = format.formatIncidentList({
+  filter: 'activos',
+  total: 2,
+  shown: 1,
+  incidents: [{
+    id: 9,
+    incident_no: 'INC-2026-0005',
+    title: 'Fuga <aceite>',
+    area: 'production',
+    severity: 'critical',
+    status: 'open',
+    assigned_to_name: 'Pedro',
+    due_at: '2026-12-20',
+    last_activity_at: '2026-12-14 10:30:00',
+  }],
+}, 'activos');
+assert.ok(incidentListText.includes('Incidentes activos'));
+assert.ok(incidentListText.includes('INC-2026-0005'));
+assert.ok(incidentListText.includes('Fuga &lt;aceite&gt;'));
+assert.ok(incidentListText.includes('Crítica'));
+assert.ok(incidentListText.includes('Responsable: Pedro'));
+assert.ok(incidentListText.includes('Hay 1 incidente(s) más.'));
+
+const incidentDetailText = format.formatIncidentDetail({
+  id: 9,
+  incident_no: 'INC-2026-0005',
+  title: 'Fuga <aceite>',
+  description: 'Perdida en línea 2',
+  resolution: null,
+  area: 'production',
+  severity: 'high',
+  status: 'in_progress',
+  reported_by_name: 'Ana',
+  reported_at: '2026-12-14 09:00:00',
+  assigned_to_name: null,
+  due_at: '2026-12-20',
+  machine_name: 'Extrusora 1',
+  last_activity_at: '2026-12-14 10:30:00',
+});
+assert.ok(incidentDetailText.includes('INC-2026-0005'));
+assert.ok(incidentDetailText.includes('Fuga &lt;aceite&gt;'));
+assert.ok(incidentDetailText.includes('Estado: En proceso · Severidad: Alta'));
+assert.ok(incidentDetailText.includes('Responsable: Sin asignar'));
+assert.ok(incidentDetailText.includes('Extrusora 1'));
+
+// Callback parsing and permissions.
+assert.deepEqual(commands.parseCallbackData('task:complete:12'), {
+  domain: 'task',
+  action: 'complete',
+  id: 12,
+});
+assert.deepEqual(commands.parseCallbackData('incident:view:5'), {
+  domain: 'incident',
+  action: 'view',
+  id: 5,
+});
+assert.equal(commands.parseCallbackData('task:complete:0'), null);
+assert.equal(commands.parseCallbackData('task:nope:1'), null);
+assert.equal(commands.parseCallbackData('incident:edit:1'), null);
+
+const staffLink = { id: 99, user_id: 7, role: 'staff' };
+assert.equal(commands.canCompleteTask({ status: 'pending', assigned_to: 7 }, staffLink), true);
+assert.equal(commands.canCompleteTask({ status: 'pending', assigned_to: 8 }, staffLink), false);
+assert.equal(commands.canCompleteTask({ status: 'completed', assigned_to: 7 }, staffLink), false);
+assert.equal(
+  commands.canCompleteTask({ status: 'pending', assigned_to: 8 }, { ...staffLink, role: 'manager' }),
+  true,
+);
+
+// Inline keyboard builders.
+const previousUrlForButtons = config.telegram.appPublicUrl;
+config.telegram.appPublicUrl = 'https://erp.example.com';
+const taskKeyboard = commands.buildTaskListReplyMarkup({
+  tasks: [{
+    id: 4,
+    title: 'Cambiar filtro',
+    due_date: '2026-12-20',
+    status: 'pending',
+    assigned_to: 7,
+  }],
+}, staffLink);
+assert.equal(taskKeyboard.inline_keyboard[0][0].callback_data, 'task:complete:4');
+assert.equal(taskKeyboard.inline_keyboard[1][0].url, 'https://erp.example.com/tasks');
+
+const otherTaskKeyboard = commands.buildTaskListReplyMarkup({
+  tasks: [{
+    id: 5,
+    title: 'Tarea ajena',
+    due_date: '2026-12-20',
+    status: 'pending',
+    assigned_to: 8,
+  }],
+}, staffLink);
+assert.equal(otherTaskKeyboard.inline_keyboard.length, 1, 'only the agenda link should be shown');
+assert.equal(otherTaskKeyboard.inline_keyboard[0][0].url, 'https://erp.example.com/tasks');
+
+const confirmKeyboard = commands.buildTaskConfirmReplyMarkup(4);
+assert.equal(confirmKeyboard.inline_keyboard[0][0].callback_data, 'task:confirm:4');
+assert.equal(confirmKeyboard.inline_keyboard[0][1].callback_data, 'task:cancel:4');
+
+const incidentKeyboard = commands.buildIncidentListReplyMarkup({
+  incidents: [{ id: 9, incident_no: 'INC-2026-0005' }],
+});
+assert.equal(incidentKeyboard.inline_keyboard[0][0].callback_data, 'incident:view:9');
+assert.equal(incidentKeyboard.inline_keyboard[1][0].url, 'https://erp.example.com/incidents');
+
+const incidentDetailKeyboard = commands.buildIncidentDetailReplyMarkup({ id: 9 });
+assert.equal(incidentDetailKeyboard.inline_keyboard[0][0].url, 'https://erp.example.com/incidents/9');
+config.telegram.appPublicUrl = previousUrlForButtons;
 
 console.log('All Telegram checks passed.');

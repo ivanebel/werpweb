@@ -107,7 +107,7 @@
         <div class="card-header">
           <div>
             <h2 class="card-title"><%= t('Telegram') %></h2>
-            <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('Read-only production queries from Telegram.') %></p>
+            <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('Production, stock, task and incident queries from Telegram.') %></p>
           </div>
           <% if (telegramLink) { %>
             <span class="badge bg-success-50 text-success-700 dark:bg-success-500/15 dark:text-success-400"><%= t('Linked') %></span>
@@ -123,7 +123,7 @@
                   <%= telegramLink.username ? `@${telegramLink.username}` : (telegramLink.first_name || t('Telegram account')) %>
                 </p>
                 <p class="mt-1 text-xs text-gray-400"><%= t('Linked {date}', { date: h.formatDateTime(telegramLink.linked_at) }) %></p>
-                <p class="mt-2 text-sm text-gray-500 dark:text-gray-400"><%= t('Send /produccion, /orden PRD-2026-0006 or /faltantes to the bot.') %></p>
+                <p class="mt-2 text-sm text-gray-500 dark:text-gray-400"><%= t('Send /produccion, /tareas or /incidentes to the bot.') %></p>
               </div>
               <form method="POST" action="/profile/telegram/revoke" data-confirm="<%= t('Unlink this Telegram account?') %>">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -169,7 +169,7 @@
           <% } else { %>
             <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
               <div>
-                <p class="text-sm text-gray-600 dark:text-gray-400"><%= t('Link your Telegram account to query production orders. The bot is read-only and uses your ERP permissions.') %></p>
+                <p class="text-sm text-gray-600 dark:text-gray-400"><%= t('Link your Telegram account to query production, stock, tasks and incidents. It uses your ERP permissions and task completion is logged.') %></p>
                 <form method="POST" action="/profile/telegram/link" class="mt-4">
                   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                   <button type="submit" class="btn btn-primary btn-sm"><%= t('Generate linking code') %></button>
