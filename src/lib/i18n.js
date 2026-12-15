@@ -268,11 +268,25 @@ const ES = {
   'The page you are looking for does not exist, was moved, or you may not have access to it.':
     'La página que buscás no existe, se movió o no tenés acceso a ella.',
   'Built for small manufacturers': 'Diseñado para pequeños fabricantes',
+  'Production, sales and finance': 'Producción, ventas y finanzas',
   'Everything you make,': 'Todo lo que producís,',
   'buy and sell —': 'comprás y vendés —',
   'in one place.': 'en un solo lugar.',
+  'BOMs, production floor, inventory, purchasing, sales, POS, employees, attendance, payroll, taxes and cash flow, connected in one system.':
+    'Listas de materiales, piso de producción, inventario, compras, ventas, POS, empleados, asistencia, liquidaciones, impuestos y flujo de caja, conectados en un solo sistema.',
   'Sales, purchasing, inventory, BOMs and production orders, connected so your team always works from the same numbers.':
     'Ventas, compras, inventario, listas de materiales y órdenes de producción, conectados para que tu equipo trabaje siempre con los mismos números.',
+  'Production & inventory': 'Producción e inventario',
+  'BOMs, production floor, film coils, scale progress and stock':
+    'Listas de materiales, piso de producción, bobinas de film, progreso de balanza y stock',
+  'Quotes, orders, invoices, deliveries, POS and payments':
+    'Presupuestos, pedidos, facturas, entregas, POS y pagos',
+  'People & payroll': 'Personas y liquidaciones',
+  'Employees, shifts, QR attendance, contractors and payroll receipts':
+    'Empleados, turnos, asistencia por QR, contratados y recibos de sueldo',
+  'Taxes & finance': 'Impuestos y finanzas',
+  'VAT, IIBB, withholdings, perceptions, cash flow and checks':
+    'IVA, Ingresos Brutos, retenciones, percepciones, flujo de caja y cheques',
   'Orders & invoices': 'Pedidos y facturas',
   'Quote to cash in one flow': 'Del presupuesto al cobro en un solo flujo',
   'BOM & production': 'Listas de materiales y producción',
