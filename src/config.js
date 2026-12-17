@@ -79,6 +79,12 @@ const config = {
       .map((value) => value.trim())
       .filter(Boolean),
   },
+  cot: {
+    user: String(process.env.COT_USER || '').trim(),
+    password: String(process.env.COT_PASSWORD || ''),
+    endpoint: String(process.env.COT_ENDPOINT || 'https://cot.arba.gov.ar/TransporteBienes/SeguridadCliente/presentarRemitos.do').trim(),
+    timeoutMs: Math.max(5000, int(process.env.COT_TIMEOUT_MS, 60000)),
+  },
   telegram: {
     enabled: bool(process.env.TELEGRAM_ENABLED),
     token: String(process.env.TELEGRAM_BOT_TOKEN || '').trim(),

@@ -939,6 +939,7 @@ async function upgradeSchema(conn, dbName) {
   for (const [table, column, definition] of cotAddressColumns) {
     await addColumn(conn, dbName, table, column, definition);
   }
+  await addColumn(conn, dbName, 'cot_batches', 'sent_at', 'DATETIME NULL AFTER error_message');
   await conn.query('INSERT IGNORE INTO cot_settings (id) VALUES (1)');
 }
 

@@ -1310,25 +1310,31 @@ router.post('/:id(\\d+)/transport', async (req, res, next) => {
   }
 });
 
+async function renderCotPage(req, res, status, { delivery, preview, sendResult = null }) {
+  const history = await cotService.loadDeliveryCotHistory(delivery.id, 5);
+  return res.status(status).render('deliveries/cot', {
+    title: req.t('ARBA COT'),
+    active: 'deliveries',
+    breadcrumbs: [
+      { label: req.t('Deliveries'), href: basePath },
+      { label: delivery.packing_slip_no || delivery.delivery_no, href: `${basePath}/${delivery.id}` },
+      { label: 'COT' },
+    ],
+    delivery,
+    preview,
+    history,
+    sendResult,
+    arbaConfigured: cotService.isArbaConfigured(),
+  });
+}
+
 router.get('/:id(\\d+)/cot', async (req, res, next) => {
   try {
     const data = await cotService.buildPreview({ deliveryId: req.params.id, t: req.t });
     if (!data) {
       return next(Object.assign(new Error(req.t('{item} not found.', { item: req.t('Delivery') })), { status: 404 }));
     }
-    const history = await cotService.loadDeliveryCotHistory(req.params.id, 5);
-    res.render('deliveries/cot', {
-      title: req.t('ARBA COT'),
-      active: 'deliveries',
-      breadcrumbs: [
-        { label: req.t('Deliveries'), href: basePath },
-        { label: data.delivery.packing_slip_no || data.delivery.delivery_no, href: `${basePath}/${data.delivery.id}` },
-        { label: 'COT' },
-      ],
-      delivery: data.delivery,
-      preview: data.preview,
-      history,
-    });
+    await renderCotPage(req, res, 200, data);
   } catch (err) {
     next(err);
   }
@@ -1345,23 +1351,53 @@ router.post('/:id(\\d+)/cot/download', async (req, res, next) => {
       return next(Object.assign(new Error(req.t('{item} not found.', { item: req.t('Delivery') })), { status: 404 }));
     }
     if (!result.ok) {
-      const history = await cotService.loadDeliveryCotHistory(req.params.id, 5);
-      return res.status(422).render('deliveries/cot', {
-        title: req.t('ARBA COT'),
-        active: 'deliveries',
-        breadcrumbs: [
-          { label: req.t('Deliveries'), href: basePath },
-          { label: result.delivery.packing_slip_no || result.delivery.delivery_no, href: `${basePath}/${result.delivery.id}` },
-          { label: 'COT' },
-        ],
-        delivery: result.delivery,
-        preview: result.preview,
-        history,
-      });
+      return await renderCotPage(req, res, 422, result);
     }
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
     return res.send(Buffer.from(result.content, 'utf8'));
+  } catch (err) {
+    if (err.status === 409) {
+      req.flash('error', err.message);
+      return res.redirect(`${basePath}/${req.params.id}/cot`);
+    }
+    return next(err);
+  }
+});
+
+router.post('/:id(\\d+)/cot/send', async (req, res, next) => {
+  try {
+    const result = await cotService.sendToArba({
+      deliveryId: req.params.id,
+      userId: req.session.user.id,
+      t: req.t,
+    });
+    if (result.notFound) {
+      return next(Object.assign(new Error(req.t('{item} not found.', { item: req.t('Delivery') })), { status: 404 }));
+    }
+    if (result.reason === 'not-configured' || result.reason === 'already-has-cot') {
+      req.flash('error', result.message || req.t('This delivery already has a COT assigned.'));
+      return res.redirect(`${basePath}/${req.params.id}/cot`);
+    }
+    if (result.ok) {
+      req.flash('success', result.message || 'COT assigned.');
+      return res.redirect(`${basePath}/${req.params.id}/cot`);
+    }
+    if (result.preview && result.preview.errors && result.preview.errors.length) {
+      return await renderCotPage(req, res, 422, {
+        delivery: result.delivery,
+        preview: result.preview,
+      });
+    }
+    if (!result.preview) {
+      req.flash('error', result.message || req.t('ARBA rejected the remito.'));
+      return res.redirect(`${basePath}/${req.params.id}/cot`);
+    }
+    return await renderCotPage(req, res, 422, {
+      delivery: result.delivery,
+      preview: result.preview,
+      sendResult: result,
+    });
   } catch (err) {
     if (err.status === 409) {
       req.flash('error', err.message);

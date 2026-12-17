@@ -4,6 +4,7 @@ const { query, one, getPool } = require('../../db');
 const { getSettings } = require('../settings');
 const catalogs = require('./catalogs');
 const builder = require('./builder');
+const arbaClient = require('./arbaClient');
 
 function defaultTranslate(key, params = {}) {
   return String(key).replace(/\{(\w+)\}/g, (match, name) => (
@@ -148,11 +149,12 @@ async function buildPreview({
   return { delivery, items, settings, cotSettings, preview };
 }
 
-async function downloadTxt({
+async function createGeneratedBatch({
   deliveryId,
   userId = null,
   now = new Date(),
   t = defaultTranslate,
+  requireNoCot = false,
 } = {}) {
   const delivery = await loadCotDelivery(deliveryId);
   if (!delivery) return { ok: false, notFound: true };
@@ -164,6 +166,25 @@ async function downloadTxt({
   const conn = await getPool().getConnection();
   try {
     await conn.beginTransaction();
+    if (requireNoCot) {
+      const [deliveryRows] = await conn.query('SELECT cot FROM deliveries WHERE id = ? FOR UPDATE', [delivery.id]);
+      if (!deliveryRows.length) {
+        await conn.rollback();
+        return { ok: false, notFound: true };
+      }
+      if (deliveryRows[0].cot) {
+        await conn.rollback();
+        return {
+          ok: false,
+          reason: 'already-has-cot',
+          delivery: { ...delivery, cot: deliveryRows[0].cot },
+          items,
+          settings,
+          cotSettings: await loadCotSettings(),
+          preview: null,
+        };
+      }
+    }
     const [settingRows] = await conn.query('SELECT * FROM cot_settings WHERE id = 1 LIMIT 1 FOR UPDATE');
     const cotSettings = settingRows[0] || await loadCotSettings();
     const sequence = Number(cotSettings.next_sequence || 1);
@@ -237,6 +258,282 @@ async function downloadTxt({
   }
 }
 
+async function downloadTxt({
+  deliveryId,
+  userId = null,
+  now = new Date(),
+  t = defaultTranslate,
+} = {}) {
+  return createGeneratedBatch({ deliveryId, userId, now, t, requireNoCot: false });
+}
+
+function formatRemitoErrors(errors = []) {
+  if (!Array.isArray(errors) || !errors.length) return [];
+  return errors.map((error) => {
+    const code = error && error.codigo ? `[${error.codigo}] ` : '';
+    return `${code}${error && error.descripcion ? error.descripcion : ''}`.trim();
+  }).filter(Boolean);
+}
+
+function sameNumeroUnico(a, b) {
+  const left = arbaClient.normalizeNumeroUnico(a);
+  const right = arbaClient.normalizeNumeroUnico(b);
+  if (left && left === right) return true;
+  return catalogs.digits(left) === catalogs.digits(right) && catalogs.digits(left).length > 0;
+}
+
+async function recordBatchFailure(batchId, {
+  status = 'error',
+  xml = null,
+  errorType = null,
+  errorCode = null,
+  errorMessage = null,
+} = {}) {
+  await query(
+    `UPDATE cot_batches
+        SET status = ?, response_xml = ?, error_type = ?, error_code = ?,
+            error_message = ?, sent_at = COALESCE(sent_at, NOW())
+      WHERE id = ?`,
+    [
+      status,
+      xml || null,
+      errorType ? String(errorType).slice(0, 20) : null,
+      errorCode ? String(errorCode).slice(0, 20) : null,
+      errorMessage ? String(errorMessage).slice(0, 1000) : null,
+      batchId,
+    ],
+  );
+}
+
+async function sendToArba({
+  deliveryId,
+  userId = null,
+  now = new Date(),
+  t = defaultTranslate,
+} = {}) {
+  if (!arbaClient.isConfigured()) {
+    return {
+      ok: false,
+      reason: 'not-configured',
+      message: t('ARBA COT credentials are not configured. Set COT_USER and COT_PASSWORD in the .env file.'),
+    };
+  }
+
+  const created = await createGeneratedBatch({ deliveryId, userId, now, t, requireNoCot: true });
+  if (!created.ok) return created;
+
+  const { batchId, filename, content, preview, delivery } = created;
+  let sendResult;
+  try {
+    sendResult = await arbaClient.sendFile({ filename, content });
+  } catch (error) {
+    sendResult = {
+      ok: false,
+      reason: 'network-error',
+      error: error && error.message ? error.message : 'Network error while contacting ARBA.',
+      xml: '',
+      httpStatus: null,
+    };
+  }
+
+  if (sendResult.reason === 'not-configured') {
+    await recordBatchFailure(batchId, {
+      errorType: 'configuration',
+      errorMessage: t('ARBA COT credentials are not configured. Set COT_USER and COT_PASSWORD in the .env file.'),
+    });
+    return {
+      ok: false,
+      reason: 'not-configured',
+      batchId,
+      delivery,
+      preview,
+      message: t('ARBA COT credentials are not configured. Set COT_USER and COT_PASSWORD in the .env file.'),
+    };
+  }
+
+  if (sendResult.reason === 'timeout' || sendResult.reason === 'network-error') {
+    const message = sendResult.reason === 'timeout'
+      ? t('The ARBA request timed out. The remito could not be confirmed; check ARBA before trying again.')
+      : t('Could not connect to ARBA: {message}. The remito could not be confirmed.', { message: sendResult.error || '' });
+    await recordBatchFailure(batchId, {
+      errorType: sendResult.reason,
+      errorMessage: message,
+    });
+    return {
+      ok: false,
+      reason: sendResult.reason,
+      message,
+      batchId,
+      delivery,
+      preview,
+    };
+  }
+
+  const parsed = arbaClient.parseCotResponse(sendResult.xml);
+
+  if (!sendResult.xml || parsed.kind === 'unknown') {
+    const message = parsed.parseError
+      || (sendResult.httpStatus ? `ARBA returned HTTP ${sendResult.httpStatus}.` : 'ARBA returned an unexpected response.');
+    await recordBatchFailure(batchId, {
+      xml: sendResult.xml,
+      errorType: 'response-error',
+      errorCode: sendResult.httpStatus ? String(sendResult.httpStatus) : null,
+      errorMessage: message,
+    });
+    return {
+      ok: false,
+      reason: 'unknown-response',
+      message,
+      batchId,
+      delivery,
+      preview,
+      rawXml: sendResult.xml,
+    };
+  }
+
+  if (parsed.kind === 'error') {
+    const error = parsed.generalError || {};
+    const message = [error.codigoError, error.mensajeError].filter(Boolean).join(' - ')
+      || t('ARBA returned a general error.');
+    await recordBatchFailure(batchId, {
+      xml: sendResult.xml,
+      errorType: error.tipoError || 'general',
+      errorCode: error.codigoError || null,
+      errorMessage: message,
+    });
+    return {
+      ok: false,
+      reason: 'arba-error',
+      message,
+      generalError: error,
+      batchId,
+      delivery,
+      preview,
+      rawXml: sendResult.xml,
+    };
+  }
+
+  const [batchItems] = await getPool().query(
+    'SELECT * FROM cot_batch_items WHERE batch_id = ? ORDER BY id ASC',
+    [batchId],
+  );
+  const matched = new Map();
+  const processed = [];
+  const rejected = [];
+  const unmatched = [];
+  const updates = [];
+
+  for (const remito of parsed.remitos) {
+    const item = batchItems.find((row) => !matched.has(row.id) && sameNumeroUnico(row.numero_unico, remito.numeroUnico));
+    if (!item) {
+      unmatched.push(remito);
+      continue;
+    }
+    matched.set(item.id, remito);
+    const errorLines = formatRemitoErrors(remito.errors);
+    if (remito.procesado === 'SI' && remito.cot) {
+      processed.push({ item, remito });
+      updates.push({
+        type: 'processed',
+        itemId: item.id,
+        deliveryId: item.delivery_id,
+        cot: remito.cot,
+        errors: null,
+      });
+    } else {
+      if (!errorLines.length) {
+        errorLines.push(remito.procesado === 'SI'
+          ? t('ARBA did not return a COT number for this remito.')
+          : t('ARBA rejected the remito without details.'));
+      }
+      rejected.push({ item, remito, errors: errorLines });
+      updates.push({
+        type: 'rejected',
+        itemId: item.id,
+        deliveryId: item.delivery_id,
+        cot: null,
+        errors: errorLines.join('\n'),
+      });
+    }
+  }
+
+  const batchStatus = processed.length > 0
+    ? (processed.length === batchItems.length && rejected.length === 0 ? 'processed' : 'partial')
+    : 'error';
+  let batchErrorMessage = null;
+  if (rejected.length) {
+    batchErrorMessage = rejected.map(({ remito, errors }) => `${remito.numeroUnico}: ${errors.join('; ')}`).join(' | ');
+  }
+  if (unmatched.length) {
+    const unmatchedText = unmatched.map((remito) => remito.numeroUnico || '—').join(', ');
+    batchErrorMessage = [batchErrorMessage, `${t('Unmatched ARBA responses:')} ${unmatchedText}`].filter(Boolean).join(' | ');
+  }
+
+  const conn = await getPool().getConnection();
+  try {
+    await conn.beginTransaction();
+    await conn.query(
+      `UPDATE cot_batches
+          SET status = ?, response_xml = ?, numero_comprobante = ?, codigo_integridad = ?,
+              error_message = ?, sent_at = COALESCE(sent_at, NOW())
+        WHERE id = ?`,
+      [
+        batchStatus,
+        sendResult.xml,
+        parsed.numeroComprobante || null,
+        parsed.codigoIntegridad || null,
+        batchErrorMessage ? String(batchErrorMessage).slice(0, 1000) : null,
+        batchId,
+      ],
+    );
+    for (const update of updates) {
+      await conn.query(
+        `UPDATE cot_batch_items
+            SET status = ?, cot = ?, errors = ?, processed_at = NOW()
+          WHERE id = ?`,
+        [
+          update.type === 'processed' ? 'processed' : 'rejected',
+          update.cot,
+          update.errors,
+          update.itemId,
+        ],
+      );
+      if (update.type === 'processed') {
+        await conn.query(
+          'UPDATE deliveries SET cot = ? WHERE id = ?',
+          [update.cot, update.deliveryId],
+        );
+      }
+    }
+    await conn.commit();
+  } catch (error) {
+    await conn.rollback().catch(() => {});
+    throw error;
+  } finally {
+    conn.release();
+  }
+
+  const assignedCot = processed.length ? processed[0].cot : null;
+  const assignedMessage = assignedCot
+    ? String(t('COT assigned: {cot}', { cot: assignedCot })).replace('{cot}', assignedCot)
+    : null;
+  return {
+    ok: processed.length > 0,
+    reason: processed.length > 0 ? null : 'rejected',
+    batchId,
+    batchStatus,
+    delivery: { ...delivery, cot: assignedCot || delivery.cot || null },
+    preview,
+    processed: processed.map(({ remito }) => remito),
+    rejected: rejected.map(({ remito, errors }) => ({ ...remito, errors })),
+    unmatched,
+    message: processed.length > 0
+      ? assignedMessage
+      : (batchErrorMessage || t('ARBA rejected the remito.')),
+    rawXml: sendResult.xml,
+  };
+}
+
 async function loadDeliveryCotHistory(deliveryId, limit = 5) {
   return query(
     `SELECT i.id, i.batch_id, i.numero_unico, i.status, i.cot, i.errors, i.created_at,
@@ -256,6 +553,8 @@ module.exports = {
   loadCotDeliveryItems,
   buildPreview,
   downloadTxt,
+  sendToArba,
   loadDeliveryCotHistory,
+  isArbaConfigured: arbaClient.isConfigured,
   defaultTranslate,
 };

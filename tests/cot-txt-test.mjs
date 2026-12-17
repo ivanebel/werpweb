@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const catalogs = require('../src/lib/cot/catalogs.js');
 const builder = require('../src/lib/cot/builder.js');
+const arbaClient = require('../src/lib/cot/arbaClient.js');
 
 // --------------------------------------------------------------- catalogs
 assert.equal(catalogs.isValidCuit('30715071440'), true);
@@ -208,4 +209,66 @@ const invalid = builder.buildDeliveryPayload({
 assert.ok(invalid.errors.length >= 8);
 assert.equal(invalid.content, '');
 
-console.log('COT TXT checks passed.');
+// ------------------------------------------------------ ARBA XML parsing
+const successXml = `<?xml version="1.0" encoding="ISO-8859-1"?><TBCOMPROBANTE>
+  <cuitEmpresa>30715071440</cuitEmpresa>
+  <numeroComprobante>788667084</numeroComprobante>
+  <nombreArchivo>TB_30715071440_001001_20261217_000508.txt</nombreArchivo>
+  <codigoIntegridad>2580362da3da20367d053ed8cf58b442</codigoIntegridad>
+  <validacionesRemitos class="list">
+    <remito>
+      <numeroUnico>0910000100001944</numeroUnico>
+      <procesado>SI</procesado>
+      <cot>3087671005</cot>
+    </remito>
+    <remito>
+      <numeroUnico>0910000100032054</numeroUnico>
+      <procesado>NO</procesado>
+      <errores class="list">
+        <error>
+          <codigo>22</codigo>
+          <descripcion>El campo FECHA_SALIDA_TRANSPORTE es inválido o inexistente.</descripcion>
+        </error>
+      </errores>
+    </remito>
+  </validacionesRemitos>
+</TBCOMPROBANTE>`;
+const parsedSuccess = arbaClient.parseCotResponse(successXml);
+assert.equal(parsedSuccess.kind, 'success');
+assert.equal(parsedSuccess.numeroComprobante, '788667084');
+assert.equal(parsedSuccess.codigoIntegridad, '2580362da3da20367d053ed8cf58b442');
+assert.equal(parsedSuccess.remitos.length, 2);
+assert.deepEqual(parsedSuccess.remitos[0], {
+  numeroUnico: '0910000100001944',
+  procesado: 'SI',
+  cot: '3087671005',
+  errors: [],
+});
+assert.equal(parsedSuccess.remitos[1].procesado, 'NO');
+assert.equal(parsedSuccess.remitos[1].errors.length, 1);
+assert.equal(parsedSuccess.remitos[1].errors[0].codigo, '22');
+assert.ok(parsedSuccess.remitos[1].errors[0].descripcion.includes('FECHA_SALIDA_TRANSPORTE'));
+
+const generalErrorXml = `<?xml version="1.0" encoding="ISO-8859-1"?><TBError>
+  <tipoError>A20</tipoError>
+  <codigoError>N2</codigoError>
+  <mensajeError>Error de prueba</mensajeError>
+</TBError>`;
+const parsedError = arbaClient.parseCotResponse(generalErrorXml);
+assert.equal(parsedError.kind, 'error');
+assert.deepEqual(parsedError.generalError, {
+  tipoError: 'A20',
+  codigoError: 'N2',
+  mensajeError: 'Error de prueba',
+});
+
+const parsedUnknown = arbaClient.parseCotResponse('<html><body>Error</body></html>');
+assert.equal(parsedUnknown.kind, 'unknown');
+assert.ok(parsedUnknown.parseError);
+
+assert.equal(arbaClient.normalizeNumeroUnico(' 091 00001 00001944 '), '0910000100001944');
+const latin1 = new Uint8Array(Buffer.from('<?xml version="1.0" encoding="ISO-8859-1"?><x>Guatambú</x>', 'latin1'));
+const decoded = arbaClient.decodeResponse(latin1, 'text/xml; charset=ISO-8859-1');
+assert.ok(decoded.includes('Guatambú'));
+
+console.log('COT TXT and ARBA response checks passed.');

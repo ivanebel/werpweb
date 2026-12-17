@@ -2043,6 +2043,7 @@ CREATE TABLE IF NOT EXISTS cot_batches (
   error_type          VARCHAR(20) NULL,
   error_code          VARCHAR(20) NULL,
   error_message       VARCHAR(1000) NULL,
+  sent_at             DATETIME NULL,
   created_by          INT UNSIGNED NULL,
   created_at          TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at          TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

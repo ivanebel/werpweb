@@ -34,8 +34,37 @@
 
       <div class="mb-5 rounded-xl border border-blue-light-200 bg-blue-light-50 px-4 py-3 text-sm text-blue-light-700 dark:border-blue-light-500/30 dark:bg-blue-light-500/10 dark:text-blue-light-300">
         <%- include('/partials/icon', { name: 'info', className: 'h-4 w-4 mr-1 inline' }) %>
-        <%= t('Review the data below, then download the TXT file. Sending the file to ARBA will be added in a later stage.') %>
+        <%= t('Review the data below, then download the TXT file or send it directly to ARBA production.') %>
       </div>
+
+      <% if (!arbaConfigured) { %>
+        <div class="mb-5 flex items-start gap-3 rounded-xl border border-warning-200 bg-warning-50 px-4 py-3 text-sm text-warning-700 dark:border-warning-500/30 dark:bg-warning-500/10 dark:text-warning-300">
+          <%- include('/partials/icon', { name: 'exclamation-triangle', className: 'h-5 w-5 shrink-0' }) %>
+          <p><%= t('ARBA COT credentials are not configured. Set COT_USER and COT_PASSWORD in the .env file to enable sending.') %></p>
+        </div>
+      <% } %>
+
+      <% if (typeof sendResult !== 'undefined' && sendResult && !sendResult.ok) { %>
+        <div class="mb-5 rounded-xl border border-error-200 bg-error-50 p-4 dark:border-error-500/30 dark:bg-error-500/10">
+          <div class="flex items-start gap-3">
+            <span class="mt-0.5 text-error-500"><%- include('/partials/icon', { name: 'exclamation-triangle', className: 'h-5 w-5' }) %></span>
+            <div>
+              <p class="text-sm font-semibold text-error-700 dark:text-error-400"><%= t('ARBA rejected the COT request:') %></p>
+              <p class="mt-1 text-sm text-error-700 dark:text-error-400"><%= sendResult.message || '' %></p>
+              <% if (sendResult.processed && sendResult.processed.length) { %>
+                <p class="mt-2 text-sm text-success-700 dark:text-success-400"><%= t('Processed remitos:') %> <%= sendResult.processed.map((row) => `${row.numeroUnico} → ${row.cot}`).join(', ') %></p>
+              <% } %>
+              <% if (sendResult.rejected && sendResult.rejected.length) { %>
+                <ul class="mt-2 list-inside list-disc text-sm text-error-600 dark:text-error-400">
+                  <% sendResult.rejected.forEach((row) => { %>
+                    <li><span class="font-mono"><%= row.numeroUnico %></span>: <%= (row.errors || []).join('; ') %></li>
+                  <% }) %>
+                </ul>
+              <% } %>
+            </div>
+          </div>
+        </div>
+      <% } %>
 
       <% if (delivery.cot) { %>
         <div class="mb-5 flex items-start gap-3 rounded-xl border border-success-200 bg-success-50 px-4 py-3 text-sm text-success-700 dark:border-success-500/30 dark:bg-success-500/10 dark:text-success-300">
@@ -101,14 +130,23 @@
                   <div class="mt-1 rounded-lg border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-400 dark:border-gray-700"><%= t('Fix the missing data above to preview the TXT file.') %></div>
                 <% } %>
               </div>
-              <form method="POST" action="/deliveries/<%= delivery.id %>/cot/download" class="flex flex-col-reverse justify-end gap-3 sm:flex-row">
-                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                <button type="submit" class="btn btn-primary" <%= errors.length ? 'disabled' : '' %>>
-                  <%- include('/partials/icon', { name: 'download', className: 'h-4 w-4' }) %>
-                  <%= t('Download TXT') %>
-                </button>
-              </form>
-              <p class="text-xs text-gray-400"><%= t('Downloading reserves the next global sequence number and stores the generated TXT for audit.') %></p>
+              <div class="flex flex-col-reverse justify-end gap-3 sm:flex-row">
+                <form method="POST" action="/deliveries/<%= delivery.id %>/cot/download">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button type="submit" class="btn btn-secondary" <%= errors.length ? 'disabled' : '' %>>
+                    <%- include('/partials/icon', { name: 'download', className: 'h-4 w-4' }) %>
+                    <%= t('Download TXT') %>
+                  </button>
+                </form>
+                <form method="POST" action="/deliveries/<%= delivery.id %>/cot/send" data-confirm="<%= t('Send this TXT file to ARBA production? A COT cannot be modified once it is generated.') %>">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button type="submit" class="btn btn-primary" <%= (errors.length || delivery.cot || !arbaConfigured) ? 'disabled' : '' %>>
+                    <%- include('/partials/icon', { name: 'paper-airplane', className: 'h-4 w-4' }) %>
+                    <%= t('Send to ARBA') %>
+                  </button>
+                </form>
+              </div>
+              <p class="text-xs text-gray-400"><%= t('Downloading reserves the next global sequence number and stores the generated TXT for audit. Sending to ARBA also reserves the next sequence, sends the TXT to production, and assigns the COT returned by ARBA.') %></p>
             </div>
           </div>
 
@@ -198,7 +236,9 @@
               <% (history || []).forEach((item) => { %>
                 <div class="px-5 py-3 text-xs">
                   <p class="font-mono font-medium text-gray-800 dark:text-gray-200"><%= item.filename %></p>
-                  <p class="mt-0.5 text-gray-400"><%= h.formatDateTime(item.created_at) %> · <%= t(item.status) %></p>
+                  <p class="mt-0.5 text-gray-400"><%= h.formatDateTime(item.created_at) %> · <%= t(item.status) %><% if (item.batch_status && item.batch_status !== item.status) { %> · <%= t(item.batch_status) %><% } %></p>
+                  <% if (item.cot) { %><p class="mt-0.5 font-mono text-success-600 dark:text-success-400">COT: <%= item.cot %></p><% } %>
+                  <% if (item.errors) { %><p class="mt-1 whitespace-pre-line text-error-600 dark:text-error-400"><%= item.errors %></p><% } %>
                 </div>
               <% }) %>
               <% if (!history || !history.length) { %>

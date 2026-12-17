@@ -5900,6 +5900,30 @@ const ES = {
     'El remito no tiene ítems con productos para COT.',
   'The delivery total for COT must be greater than zero.': 'El total del remito para COT debe ser mayor que cero.',
   'The delivery total is too large for COT.': 'El total del remito es demasiado grande para COT.',
+  'Review the data below, then download the TXT file or send it directly to ARBA production.':
+    'Revisá los datos de abajo y descargá el archivo TXT o envíalo directamente a la producción de ARBA.',
+  'ARBA COT credentials are not configured. Set COT_USER and COT_PASSWORD in the .env file to enable sending.':
+    'Las credenciales de ARBA COT no están configuradas. Configurá COT_USER y COT_PASSWORD en el archivo .env para habilitar el envío.',
+  'ARBA COT credentials are not configured. Set COT_USER and COT_PASSWORD in the .env file.':
+    'Las credenciales de ARBA COT no están configuradas. Configurá COT_USER y COT_PASSWORD en el archivo .env.',
+  'ARBA rejected the COT request:': 'ARBA rechazó la solicitud de COT:',
+  'Processed remitos:': 'Remitos procesados:',
+  'Send to ARBA': 'Enviar a ARBA',
+  'Send this TXT file to ARBA production? A COT cannot be modified once it is generated.':
+    '¿Enviar este archivo TXT a la producción de ARBA? El COT no se puede modificar una vez generado.',
+  'Downloading reserves the next global sequence number and stores the generated TXT for audit. Sending to ARBA also reserves the next sequence, sends the TXT to production, and assigns the COT returned by ARBA.':
+    'La descarga reserva la próxima secuencia global y guarda el TXT generado para auditoría. El envío a ARBA también reserva la próxima secuencia, envía el TXT a producción y asigna el COT devuelto por ARBA.',
+  'This delivery already has a COT assigned.': 'Este remito ya tiene un COT asignado.',
+  'ARBA returned a general error.': 'ARBA devolvió un error general.',
+  'ARBA did not return a COT number for this remito.': 'ARBA no devolvió un número de COT para este remito.',
+  'ARBA rejected the remito without details.': 'ARBA rechazó el remito sin detalle.',
+  'Unmatched ARBA responses:': 'Respuestas de ARBA sin coincidencia:',
+  'COT assigned: {cot}': 'COT asignado: {cot}',
+  'ARBA rejected the remito.': 'ARBA rechazó el remito.',
+  'The ARBA request timed out. The remito could not be confirmed; check ARBA before trying again.':
+    'La solicitud a ARBA expiró. El remito no pudo confirmarse; verificá en ARBA antes de intentar nuevamente.',
+  'Could not connect to ARBA: {message}. The remito could not be confirmed.':
+    'No se pudo conectar con ARBA: {message}. El remito no pudo confirmarse.',
 };
 
 function normalizeLocale(value) {
