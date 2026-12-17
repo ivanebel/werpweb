@@ -110,6 +110,31 @@
     customerCodes = {};
   }
 
+  const filterProductsBySupplier = form.getAttribute('data-filter-products-by-supplier') === '1';
+  const productFilterToggle = document.querySelector('[data-product-supplier-filter-toggle]');
+  const noSupplierProductsMessage = form.getAttribute('data-no-supplier-products')
+    || messages.noProducts
+    || 'No products found';
+  let showAllProducts = false;
+
+  function activeSupplierId() {
+    if (!filterProductsBySupplier || !partySelect) return '';
+    return String(partySelect.value || '').trim();
+  }
+
+  function updateProductFilterToggle() {
+    if (!productFilterToggle) return;
+    const hasSupplier = Boolean(activeSupplierId());
+    productFilterToggle.classList.toggle('hidden', !hasSupplier);
+    const label = productFilterToggle.querySelector('[data-product-filter-label]');
+    if (label) {
+      label.textContent = showAllProducts
+        ? (productFilterToggle.dataset.showSupplierLabel || 'Show supplier products only')
+        : (productFilterToggle.dataset.showAllLabel || 'Show all products');
+    }
+    productFilterToggle.setAttribute('aria-pressed', showAllProducts ? 'true' : 'false');
+  }
+
   function fmt(value) {
     try {
       return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(Number(value || 0));
@@ -173,6 +198,7 @@
           value: option.value,
           label: option.textContent.trim(),
           sku: option.dataset.sku || '',
+          supplierId: option.dataset.supplierId || '',
           search: normalizeProductText(`${option.textContent} ${option.dataset.sku || ''}`),
         }));
       let filtered = [];
@@ -234,15 +260,26 @@
 
       const open = (query) => {
         const normalized = normalizeProductText(query);
+        const supplierId = activeSupplierId();
+        const filterBySupplier = Boolean(supplierId) && !showAllProducts;
+        const selectedValue = select.value;
         filtered = (normalized
           ? options.filter((option) => option.search.includes(normalized))
           : options
-        ).slice(0, 50);
+        )
+          .filter((option) => (
+            !filterBySupplier
+            || option.supplierId === supplierId
+            || option.value === selectedValue
+          ))
+          .slice(0, 50);
         menu.innerHTML = '';
         if (!filtered.length) {
           const empty = document.createElement('p');
           empty.className = 'px-3 py-2 text-sm text-gray-400';
-          empty.textContent = messages.noProducts || 'No products found';
+          empty.textContent = filterBySupplier && !normalized
+            ? noSupplierProductsMessage
+            : (messages.noProducts || 'No products found');
           menu.appendChild(empty);
         } else {
           filtered.forEach((option, index) => {
@@ -744,9 +781,18 @@
 
   if (partySelect) {
     partySelect.addEventListener('change', () => {
+      showAllProducts = false;
+      updateProductFilterToggle();
       updateAllCustomerCodes();
       updateWarehouseOptions();
       updateInvoiceAssociations();
+    });
+  }
+
+  if (productFilterToggle && filterProductsBySupplier) {
+    productFilterToggle.addEventListener('click', () => {
+      showAllProducts = !showAllProducts;
+      updateProductFilterToggle();
     });
   }
 
@@ -953,6 +999,7 @@
   syncProductCombobox(container);
   initProductCombobox(container);
   container.querySelectorAll('[data-line]').forEach(syncPackOptions);
+  updateProductFilterToggle();
   updateAllCustomerCodes();
   updateWarehouseOptions();
   updateInvoiceAssociations();

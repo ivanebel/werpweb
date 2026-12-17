@@ -703,7 +703,7 @@ async function loadProductOptions(config) {
   const rows = await query(
     `SELECT p.id, p.sku, p.name, p.unit, p.sale_price, p.cost_price,
             p.sale_vat_rate, p.cost_vat_rate, p.sold_by_weight, p.weight_kg, p.units_per_pack,
-            b.name AS brand_name
+            p.supplier_id, b.name AS brand_name
        FROM products p
        LEFT JOIN brands b ON b.id = p.brand_id
       WHERE ${config.productWhere}
@@ -721,6 +721,7 @@ async function loadProductOptions(config) {
     weighted: Number(p.sold_by_weight) === 1,
     weightKg: Number(p.weight_kg) || 0,
     unitsPerPack: Math.max(1, Number(p.units_per_pack) || 1),
+    supplierId: p.supplier_id ? String(p.supplier_id) : '',
   }));
 }
 

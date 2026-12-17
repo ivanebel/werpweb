@@ -660,6 +660,10 @@ const ES = {
   'Optional ID from the previous database, used for product data migration.':
     'ID opcional de la base de datos anterior, usado para migrar los datos de productos.',
   'No products found': 'No se encontraron productos',
+  'Show all products': 'Ver todos los productos',
+  'Show supplier products only': 'Ver solo productos del proveedor',
+  'This supplier has no products assigned. Use Show all products to see the full list.':
+    'Este proveedor no tiene productos asignados. Usá «Ver todos los productos» para ver la lista completa.',
   'Used as the quantity label, e.g. pcs, pack, kg or m.': 'Se usa como etiqueta de cantidad, p. ej. pcs, paquete, kg o m.',
   '13 digits, optional': '13 dígitos, opcional',
   '14 digits, optional': '14 dígitos, opcional',

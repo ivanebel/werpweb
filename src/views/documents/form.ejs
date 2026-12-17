@@ -14,6 +14,7 @@
         const netLineEntry = true;
         const supportsPackUnits = doc.kind === 'purchase_order' || doc.kind === 'sales_order';
         const isPurchaseOrder = doc.kind === 'purchase_order';
+        const filterProductsBySupplier = doc.kind === 'purchase_order' || doc.kind === 'purchase_invoice';
         const standardVatValues = (vatRateOptions || []).map((option) => String(option.value));
         const defaultVatValue = standardVatValues.includes(Number(defaultTaxRate || 0).toFixed(2))
           ? Number(defaultTaxRate || 0).toFixed(2)
@@ -74,7 +75,7 @@
         </div>
       <% } %>
 
-      <form id="document-form" method="POST" action="<%= action %>" data-currency="<%= currency %>" data-default-tax="<%= defaultTaxRate %>" data-pack-units="<%= supportsPackUnits ? '1' : '0' %>" data-net-prices="<%= netLineEntry ? '1' : '0' %>" data-customer-codes="<%= JSON.stringify(customerCodes || {}) %>" data-warehouses="<%= JSON.stringify(warehouseOptions || []) %>" data-doc-kind="<%= doc.kind %>" data-supplier-levies-url="<%= doc.kind === 'purchase_invoice' ? `${doc.basePath}/supplier-levies` : '' %>" data-supplier-levies-note="<%= t('Perceptions suggested from the supplier habitual configuration.') %>" data-supplier-levies-merged="<%= t('The supplier habitual perceptions were updated in the loaded lines.') %>" data-supplier-levies-empty="<%= t('This supplier has no habitual perceptions configured.') %>" data-supplier-levies-error="<%= t('Could not load the supplier habitual perceptions.') %>">
+      <form id="document-form" method="POST" action="<%= action %>" data-currency="<%= currency %>" data-default-tax="<%= defaultTaxRate %>" data-pack-units="<%= supportsPackUnits ? '1' : '0' %>" data-net-prices="<%= netLineEntry ? '1' : '0' %>" data-filter-products-by-supplier="<%= filterProductsBySupplier ? '1' : '0' %>" data-no-supplier-products="<%= t('This supplier has no products assigned. Use Show all products to see the full list.') %>" data-customer-codes="<%= JSON.stringify(customerCodes || {}) %>" data-warehouses="<%= JSON.stringify(warehouseOptions || []) %>" data-doc-kind="<%= doc.kind %>" data-supplier-levies-url="<%= doc.kind === 'purchase_invoice' ? `${doc.basePath}/supplier-levies` : '' %>" data-supplier-levies-note="<%= t('Perceptions suggested from the supplier habitual configuration.') %>" data-supplier-levies-merged="<%= t('The supplier habitual perceptions were updated in the loaded lines.') %>" data-supplier-levies-empty="<%= t('This supplier has no habitual perceptions configured.') %>" data-supplier-levies-error="<%= t('Could not load the supplier habitual perceptions.') %>">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <% if (doc.linkOrder) { %>
           <input type="hidden" name="<%= doc.linkOrder.field %>" value="<%= row[doc.linkOrder.field] || '' %>">
@@ -296,9 +297,24 @@
                 <h2 class="card-title">Line items</h2>
                 <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= netLineEntry ? t('Unit prices are gross, without VAT. VAT and the line total are calculated automatically.') : t('Add products, quantities and prices. Unit prices are tax-inclusive; VAT is extracted for the totals.') %></p>
               </div>
-              <button type="button" id="add-line" data-add-line class="btn btn-secondary btn-sm">
-                <%- include('/partials/icon', { name: 'plus', className: 'h-4 w-4' }) %> Add line
-              </button>
+              <div class="flex flex-wrap items-center gap-2">
+                <% if (filterProductsBySupplier) { %>
+                  <button
+                    type="button"
+                    id="product-supplier-filter-toggle"
+                    data-product-supplier-filter-toggle
+                    class="btn btn-secondary btn-sm hidden"
+                    aria-pressed="false"
+                    data-show-all-label="<%= t('Show all products') %>"
+                    data-show-supplier-label="<%= t('Show supplier products only') %>">
+                    <%- include('/partials/icon', { name: 'eye', className: 'h-4 w-4' }) %>
+                    <span data-product-filter-label><%= t('Show all products') %></span>
+                  </button>
+                <% } %>
+                <button type="button" id="add-line" data-add-line class="btn btn-secondary btn-sm">
+                  <%- include('/partials/icon', { name: 'plus', className: 'h-4 w-4' }) %> Add line
+                </button>
+              </div>
             </div>
             <div class="table-wrap">
               <table class="table-base table-fixed <%= isPurchaseOrder ? 'min-w-[1120px]' : (netLineEntry ? 'min-w-[1200px]' : 'min-w-[1080px]') %>">
