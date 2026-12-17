@@ -5693,6 +5693,12 @@ const ES = {
 
   // ------------------------------------------------------------------ ARBA COT
   'COT settings': 'Configuración COT',
+  'generated': 'generado',
+  'sent': 'enviado',
+  'processed': 'procesado',
+  'partial': 'parcial',
+  'rejected': 'rechazado',
+  'pending': 'pendiente',
   'COT / ARBA': 'COT / ARBA',
   'ARBA COT': 'COT ARBA',
   'Generate COT': 'Generar COT',
