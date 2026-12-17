@@ -41,8 +41,10 @@ function lineProgress(row, scale) {
 
 /**
  * Loads stage-2 progress for production order lines from scale records.
- * Valid scale rows are those in range, not duplicate-labeled and with a real label.
  * The link is product + lot, which is how the scale identifies the production lot.
+ * Labels repeated by the scale are de-duplicated by label_id: each valid label
+ * contributes once, using its latest in-range weighing. Out-of-range rows and
+ * rows without a real label are ignored.
  */
 async function loadOrderProgress(orderIds = []) {
   const ids = [...new Set((orderIds || []).map((id) => Number(id)).filter((id) => id > 0))];
@@ -78,27 +80,34 @@ async function loadOrderProgress(orderIds = []) {
     const productIds = [...new Set(pairs.map((pair) => pair.productId))];
     const lots = [...new Set(pairs.map((pair) => pair.lot))];
     const rows = await query(
-      `SELECT product_id, UPPER(TRIM(lot_number)) AS lot_key,
-              COUNT(DISTINCT CASE
-                WHEN in_range = 1
-                 AND duplicate_label = 0
-                 AND label_id IS NOT NULL
-                 AND label_id <> ''
-                 AND label_id <> '0'
-                THEN label_id END) AS labels,
-              COALESCE(SUM(CASE
-                WHEN in_range = 1
-                 AND duplicate_label = 0
-                 AND label_id IS NOT NULL
-                 AND label_id <> ''
-                 AND label_id <> '0'
-                THEN real_weight ELSE 0 END), 0) AS weight
-         FROM scale_records
-        WHERE product_id IN (${productIds.map(() => '?').join(',')})
-          AND lot_number IS NOT NULL
-          AND TRIM(lot_number) <> ''
-          AND UPPER(TRIM(lot_number)) IN (${lots.map(() => '?').join(',')})
-        GROUP BY product_id, UPPER(TRIM(lot_number))`,
+      `SELECT x.product_id, x.lot_key,
+              COUNT(*) AS labels,
+              COALESCE(SUM(sr.real_weight), 0) AS weight
+         FROM (
+           SELECT r.product_id,
+                  UPPER(TRIM(r.lot_number)) AS lot_key,
+                  r.label_id,
+                  CAST(SUBSTRING_INDEX(
+                    GROUP_CONCAT(
+                      r.id
+                      ORDER BY COALESCE(r.weighed_at, r.created_at, '1970-01-01 00:00:00') DESC,
+                               r.id DESC
+                    ),
+                    ',', 1
+                  ) AS UNSIGNED) AS record_id
+             FROM scale_records r
+            WHERE r.product_id IN (${productIds.map(() => '?').join(',')})
+              AND r.lot_number IS NOT NULL
+              AND TRIM(r.lot_number) <> ''
+              AND UPPER(TRIM(r.lot_number)) IN (${lots.map(() => '?').join(',')})
+              AND r.in_range = 1
+              AND r.label_id IS NOT NULL
+              AND r.label_id <> ''
+              AND r.label_id <> '0'
+            GROUP BY r.product_id, UPPER(TRIM(r.lot_number)), r.label_id
+         ) x
+         JOIN scale_records sr ON sr.id = x.record_id
+        GROUP BY x.product_id, x.lot_key`,
       [...productIds, ...lots],
     );
     for (const row of rows) {

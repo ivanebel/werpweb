@@ -1355,6 +1355,8 @@ const ES = {
     'No se definieron líneas de producción para esta orden.',
   'Unit products count complete boxes; products sold by weight count kilograms. Out-of-range and duplicate labels are excluded.':
     'Los productos por unidad cuentan cajas completas; los productos por peso cuentan kilogramos. Se excluyen etiquetas fuera de rango y duplicadas.',
+  'Unit products count complete boxes; products sold by weight count kilograms. Repeated scale rows for the same label count once; out-of-range rows and rows without a label are excluded.':
+    'Los productos por unidad cuentan cajas completas; los productos por peso cuentan kilogramos. Las filas repetidas de balanza para la misma etiqueta cuentan una sola vez; se excluyen las filas fuera de rango y las que no tienen etiqueta.',
   'Material input estimate': 'Estimación de ingreso de materiales',
   'Stage 1 estimate based on material and film consumption recorded on the production floor. It is not the official output.':
     'Estimación de Etapa 1 basada en el consumo de materiales y film registrado en el piso de producción. No es la producción oficial.',
