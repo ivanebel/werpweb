@@ -660,6 +660,7 @@ const ES = {
   'Optional ID from the previous database, used for product data migration.':
     'ID opcional de la base de datos anterior, usado para migrar los datos de productos.',
   'No products found': 'No se encontraron productos',
+  'No brand': 'Sin marca',
   'Show all products': 'Ver todos los productos',
   'Show supplier products only': 'Ver solo productos del proveedor',
   'This supplier has no products assigned. Use Show all products to see the full list.':
@@ -2413,6 +2414,8 @@ const ES = {
     'Se muestran los últimos 90 días. Elegí un rango de fechas para cambiar el informe.',
   'Search product or SKU': 'Buscar producto o SKU',
   'Search product or SKU…': 'Buscar producto o SKU…',
+  'Search product or brand': 'Buscar producto o marca',
+  'Search product or brand…': 'Buscar producto o marca…',
   'Sort by': 'Ordenar por',
   'Revenue (high to low)': 'Ingresos (mayor a menor)',
   'Units (high to low)': 'Unidades (mayor a menor)',

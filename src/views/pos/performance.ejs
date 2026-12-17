@@ -66,8 +66,8 @@
             </select>
           </div>
           <div class="xl:col-span-5">
-            <label for="q" class="form-label"><%= t('Search product or SKU') %></label>
-            <input id="q" type="search" name="q" value="<%= search %>" class="form-input" placeholder="<%= t('Search product or SKU…') %>">
+            <label for="q" class="form-label"><%= t('Search product or brand') %></label>
+            <input id="q" type="search" name="q" value="<%= search %>" class="form-input" placeholder="<%= t('Search product or brand…') %>">
           </div>
           <div class="flex flex-wrap items-center gap-2 sm:col-span-2 xl:col-span-7">
             <button type="submit" class="btn btn-primary">
@@ -218,7 +218,7 @@
                   <td class="table-td hidden text-xs text-gray-400 xl:table-cell"><%= pagination.from + i %></td>
                   <td class="table-td">
                     <p class="font-medium text-gray-800 dark:text-gray-200"><%= product.name %></p>
-                    <p class="mt-0.5 font-mono text-xs text-gray-400"><%= product.sku %></p>
+                    <p class="mt-0.5 text-xs text-gray-400"><%= product.brand_name || t('No brand') %></p>
                   </td>
                   <td class="table-td hidden text-gray-500 dark:text-gray-400 xl:table-cell"><%= product.category_name %></td>
                   <td class="table-td text-right"><%= h.formatQty(product.qty) %> <span class="text-xs text-gray-400"><%= product.unit %></span></td>
@@ -290,7 +290,7 @@
       plotOptions: { bar: { horizontal: true, borderRadius: 6, barHeight: '58%' } },
       dataLabels: { enabled: false },
       grid: { borderColor: t.grid, strokeDashArray: 4, padding: { left: 8, right: 12 } },
-      xaxis: { categories: charts.products.map(p => p.name), labels: { formatter: money }, axisBorder: { show: false }, axisTicks: { show: false } },
+      xaxis: { categories: charts.products.map(p => (p.brand_name ? `${p.brand_name} - ${p.name}` : p.name)), labels: { formatter: money }, axisBorder: { show: false }, axisTicks: { show: false } },
       yaxis: { labels: { style: { fontSize: '12px' } } },
       tooltip: { theme: t.tooltipTheme, y: { formatter: money } },
       legend: { show: false }

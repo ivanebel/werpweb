@@ -179,9 +179,9 @@ function itemScope(scope, { categoryId = null, search = '' } = {}) {
     params.push(categoryId);
   }
   if (search) {
-    where.push('(p.name LIKE ? OR p.sku LIKE ?)');
+    where.push('(p.name LIKE ? OR p.sku LIKE ? OR b.name LIKE ?)');
     const like = `%${search}%`;
-    params.push(like, like);
+    params.push(like, like, like);
   }
   return { sql: where.join(' AND '), params };
 }
@@ -373,6 +373,7 @@ async function loadItemTotals(scope) {
        FROM pos_sale_items i
        JOIN pos_sales s ON s.id = i.sale_id
        LEFT JOIN products p ON p.id = i.product_id
+       LEFT JOIN brands b ON b.id = p.brand_id
        JOIN pos_locations l ON l.id = s.pos_id
       WHERE ${scope.sql}`,
     scope.params,
@@ -401,6 +402,7 @@ async function loadCategoryBreakdown(scope, limit = null) {
        FROM pos_sale_items i
        JOIN pos_sales s ON s.id = i.sale_id
        LEFT JOIN products p ON p.id = i.product_id
+       LEFT JOIN brands b ON b.id = p.brand_id
        JOIN pos_locations l ON l.id = s.pos_id
        LEFT JOIN product_categories pc ON pc.id = p.category_id
       WHERE ${scope.sql}
@@ -423,6 +425,7 @@ async function loadProductBreakdown(scope, { limit = 10, offset = 0, sort = 'rev
   const rows = await query(
     `SELECT COALESCE(p.id, 0) AS id,
             COALESCE(p.sku, '') AS sku,
+            COALESCE(b.name, '') AS brand_name,
             COALESCE(p.name, i.description, CONCAT('N/A product #', COALESCE(i.legacy_product_id, ''))) AS name,
             p.unit,
             COALESCE(pc.name, 'Uncategorised') AS category_name,
@@ -432,10 +435,11 @@ async function loadProductBreakdown(scope, { limit = 10, offset = 0, sort = 'rev
        FROM pos_sale_items i
        JOIN pos_sales s ON s.id = i.sale_id
        LEFT JOIN products p ON p.id = i.product_id
+       LEFT JOIN brands b ON b.id = p.brand_id
        JOIN pos_locations l ON l.id = s.pos_id
        LEFT JOIN product_categories pc ON pc.id = p.category_id
       WHERE ${scope.sql}
-      GROUP BY COALESCE(p.id, 0), p.sku, COALESCE(p.name, i.description, CONCAT('N/A product #', COALESCE(i.legacy_product_id, ''))), p.unit, pc.name
+      GROUP BY COALESCE(p.id, 0), p.sku, COALESCE(b.name, ''), COALESCE(p.name, i.description, CONCAT('N/A product #', COALESCE(i.legacy_product_id, ''))), p.unit, pc.name
       ORDER BY ${order} DESC, name ASC
       LIMIT ? OFFSET ?`,
     [...scope.params, limit, offset],
@@ -443,6 +447,7 @@ async function loadProductBreakdown(scope, { limit = 10, offset = 0, sort = 'rev
   return rows.map((row) => ({
     id: row.id,
     sku: row.sku,
+    brand_name: row.brand_name,
     name: row.name,
     unit: row.unit,
     category_name: row.category_name,
@@ -459,6 +464,7 @@ async function loadProductCount(scope) {
          FROM pos_sale_items i
          JOIN pos_sales s ON s.id = i.sale_id
          LEFT JOIN products p ON p.id = i.product_id
+         LEFT JOIN brands b ON b.id = p.brand_id
          JOIN pos_locations l ON l.id = s.pos_id
         WHERE ${scope.sql}`,
       scope.params,
