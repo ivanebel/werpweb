@@ -15,6 +15,7 @@
     "db:setup": "node src/db/migrate.js && node src/db/seed.js",
     "pos:snapshot": "node scripts/export-pos-snapshot.js",
     "pos:consolidate": "node scripts/consolidate-pos-agent.js",
+    "test:bulk-stock": "node tests/bulk-stock-test.mjs",
     "test:checks": "node tests/checks-test.mjs",
     "test:cot": "node tests/cot-txt-test.mjs",
     "test:payment-allocations": "node tests/payment-allocation-unit-test.mjs",

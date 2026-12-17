@@ -5691,6 +5691,33 @@ const ES = {
     'Preferencias de notificaciones de Telegram guardadas.',
   'Enter a valid notification time (HH:MM).': 'Ingresá una hora de notificación válida (HH:MM).',
 
+  // -------------------------------------------------------------- bulk stock
+  'Bulk stock update': 'Actualización masiva de stock',
+  'Enter a new stock value only for the products you want to change. Leave the rest blank.':
+    'Ingresá un nuevo stock solo para los productos que quieras cambiar. Dejá vacíos los demás.',
+  'Back to products': 'Volver a productos',
+  'Search by product, SKU or brand': 'Buscar por producto, SKU o marca',
+  'Name, SKU or brand…': 'Nombre, SKU o marca…',
+  'All brands': 'Todas las marcas',
+  '{count} products shown': '{count} productos mostrados',
+  'Current stock is shown for reference. Enter a new value only where needed.':
+    'El stock actual se muestra como referencia. Ingresá un nuevo valor solo donde haga falta.',
+  'Current stock': 'Stock actual',
+  'New stock': 'Nuevo stock',
+  'Leave blank to keep': 'Dejar vacío para mantener',
+  'No products match the selected filters.': 'No hay productos para los filtros seleccionados.',
+  'Only filled fields will be updated. Changes are recorded as stock adjustments.':
+    'Solo se actualizarán los campos completos. Los cambios se registran como ajustes de stock.',
+  'Save stock': 'Guardar stock',
+  '{updated} products updated. {unchanged} unchanged.':
+    '{updated} productos actualizados. {unchanged} sin cambios.',
+  'No stock values changed.': 'No hubo cambios de stock.',
+  'No stock values were entered.': 'No se ingresaron valores de stock.',
+  'Enter a valid stock quantity.': 'Ingresá una cantidad de stock válida.',
+  'Stock cannot be negative.': 'El stock no puede ser negativo.',
+  'Stock quantity is too large.': 'La cantidad de stock es demasiado grande.',
+  'Product not found.': 'Producto no encontrado.',
+
   // ------------------------------------------------------------------ ARBA COT
   'COT settings': 'Configuración COT',
   'generated': 'generado',

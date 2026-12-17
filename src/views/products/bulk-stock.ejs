@@ -1,0 +1,135 @@
+<%- include('/layouts/head') %>
+<%- include('/layouts/sidebar') %>
+<div class="flex min-h-screen flex-col lg:pl-[290px]">
+  <%- include('/layouts/header') %>
+  <main class="flex-1 p-4 md:p-6">
+    <div class="mx-auto max-w-[1100px]">
+      <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+        <div>
+          <h1 class="page-title"><%= t('Bulk stock update') %></h1>
+          <p class="page-subtitle"><%= t('Enter a new stock value only for the products you want to change. Leave the rest blank.') %></p>
+        </div>
+        <a href="/products" class="btn btn-secondary btn-sm">
+          <%- include('/partials/icon', { name: 'arrow-left', className: 'h-4 w-4' }) %>
+          <%= t('Back to products') %>
+        </a>
+      </div>
+
+      <div class="card mb-5 p-4 md:p-5">
+        <form method="GET" action="/products/bulk-stock" class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-12">
+          <div class="sm:col-span-2 lg:col-span-4">
+            <label for="q" class="form-label"><%= t('Search by product, SKU or brand') %></label>
+            <div class="relative">
+              <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400">
+                <%- include('/partials/icon', { name: 'search', className: 'h-4 w-4' }) %>
+              </span>
+              <input id="q" type="search" name="q" value="<%= filters.q %>" class="form-input pl-10" placeholder="<%= t('Name, SKU or brand…') %>">
+            </div>
+          </div>
+          <div class="lg:col-span-3">
+            <label for="brand_id" class="form-label"><%= t('Brand') %></label>
+            <select id="brand_id" name="brand_id" class="form-select">
+              <option value=""><%= t('All brands') %></option>
+              <% brandOptions.forEach((option) => { %>
+                <option value="<%= option.value %>" <%= String(filters.brand_id || '') === option.value ? 'selected' : '' %>><%= option.label %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div class="lg:col-span-3">
+            <label for="category_id" class="form-label"><%= t('Category') %></label>
+            <select id="category_id" name="category_id" class="form-select">
+              <option value=""><%= t('All categories') %></option>
+              <% categoryOptions.forEach((option) => { %>
+                <option value="<%= option.value %>" <%= String(filters.category_id || '') === option.value ? 'selected' : '' %>><%= option.label %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div class="lg:col-span-2">
+            <label for="type" class="form-label"><%= t('Type') %></label>
+            <select id="type" name="type" class="form-select">
+              <option value=""><%= t('All types') %></option>
+              <% typeOptions.forEach((option) => { %>
+                <option value="<%= option.value %>" <%= filters.type === option.value ? 'selected' : '' %>><%= t(option.label) %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-12">
+            <button type="submit" class="btn btn-primary btn-sm">
+              <%- include('/partials/icon', { name: 'filter', className: 'h-4 w-4' }) %>
+              <%= t('Apply') %>
+            </button>
+            <a href="/products/bulk-stock" class="btn btn-secondary btn-sm"><%= t('Reset') %></a>
+            <span class="ml-auto rounded-full bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+              <%= t('{count} products shown', { count: products.length }) %>
+            </span>
+          </div>
+        </form>
+      </div>
+
+      <form method="POST" action="/products/bulk-stock<%= filterQuery ? `?${filterQuery}` : '' %>">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+        <div class="card overflow-hidden">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title"><%= t('Products') %></h2>
+              <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('Current stock is shown for reference. Enter a new value only where needed.') %></p>
+            </div>
+          </div>
+
+          <div class="divide-y divide-gray-100 dark:divide-gray-800">
+            <% products.forEach((row) => { %>
+              <%
+                const label = row.brand_name ? `${row.brand_name} - ${row.name}` : row.name;
+                const typeLabel = (typeOptions.find((option) => option.value === row.type) || {}).label || row.type;
+                const inputId = `new_stock_${row.id}`;
+                const postedValue = posted[row.id] !== undefined ? posted[row.id] : '';
+              %>
+              <div class="grid grid-cols-1 gap-3 p-4 sm:grid-cols-12 sm:items-center md:p-5">
+                <div class="min-w-0 sm:col-span-6">
+                  <input type="hidden" name="stock_product_id[]" value="<%= row.id %>">
+                  <label for="<%= inputId %>" class="block text-sm font-medium text-gray-800 dark:text-gray-200"><%= label %></label>
+                  <p class="mt-0.5 text-xs text-gray-400">
+                    <%= row.sku %> · <%= t(typeLabel) %><% if (row.category_name) { %> · <%= row.category_name %><% } %>
+                    <% if (row.status === 'inactive') { %> · <span class="text-warning-600 dark:text-warning-400"><%= t('Inactive') %></span><% } %>
+                  </p>
+                </div>
+                <div class="flex items-baseline justify-between gap-2 sm:col-span-3 sm:block sm:text-right">
+                  <span class="text-xs text-gray-500 dark:text-gray-400"><%= t('Current stock') %>:</span>
+                  <span class="font-semibold text-gray-800 dark:text-gray-200"><%= h.formatQty(row.stock_qty) %> <span class="text-xs font-normal text-gray-400"><%= row.unit || '' %></span></span>
+                </div>
+                <div class="sm:col-span-3">
+                  <label for="<%= inputId %>" class="sr-only"><%= t('New stock') %> — <%= label %></label>
+                  <input
+                    id="<%= inputId %>"
+                    name="new_stock[]"
+                    type="text"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    value="<%= postedValue %>"
+                    class="form-input text-right <%= errors[row.id] ? 'form-input-error' : '' %>"
+                    placeholder="<%= t('Leave blank to keep') %>">
+                  <% if (errors[row.id]) { %><p class="form-error text-right"><%= errors[row.id] %></p><% } %>
+                </div>
+              </div>
+            <% }) %>
+            <% if (!products.length) { %>
+              <p class="px-5 py-10 text-center text-sm text-gray-400"><%= t('No products match the selected filters.') %></p>
+            <% } %>
+          </div>
+
+          <% if (products.length) { %>
+            <div class="sticky bottom-0 z-10 flex flex-col-reverse items-stretch justify-between gap-3 border-t border-gray-200 bg-white/95 p-4 backdrop-blur dark:border-gray-800 dark:bg-gray-900/95 sm:flex-row sm:items-center md:px-5">
+              <p class="text-xs text-gray-500 dark:text-gray-400"><%= t('Only filled fields will be updated. Changes are recorded as stock adjustments.') %></p>
+              <button type="submit" class="btn btn-primary">
+                <%- include('/partials/icon', { name: 'check', className: 'h-4 w-4' }) %>
+                <%= t('Save stock') %>
+              </button>
+            </div>
+          <% } %>
+        </div>
+      </form>
+    </div>
+  </main>
+  <%- include('/layouts/footer') %>
+</div>

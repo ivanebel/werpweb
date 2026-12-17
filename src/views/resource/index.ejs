@@ -12,6 +12,12 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <% if (resource.key === 'products') { %>
+            <% if (currentUser && currentUser.role === 'admin') { %>
+              <a href="/products/bulk-stock" class="btn btn-secondary btn-sm">
+                <%- include('/partials/icon', { name: 'cube', className: 'h-4 w-4' }) %>
+                <%= t('Bulk stock update') %>
+              </a>
+            <% } %>
             <a href="/brands" class="btn btn-secondary btn-sm">
               <%- include('/partials/icon', { name: 'tag', className: 'h-4 w-4' }) %>
               Brands

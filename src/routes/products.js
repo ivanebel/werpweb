@@ -6,6 +6,7 @@ const { query, one, getPool } = require('../db');
 const { requireRole } = require('../middleware/web');
 const { VAT_RATE_OPTIONS, DEFAULT_VAT_RATE } = require('../lib/vatRates');
 const { analyzeBarcode, barcodeFilename, renderBarcodeSvg } = require('../lib/barcodes');
+const bulkStock = require('../lib/bulkStock');
 
 const typeOptions = [
   { value: 'finished_good', label: 'Finished good' },
@@ -495,6 +496,141 @@ router.post('/:id(\\d+)/prices', requireRole('admin', 'manager'), async (req, re
 // Only administrators may delete products. Other roles must deactivate them
 // from the product list instead.
 router.post('/:id(\\d+)/delete', requireRole('admin'), (req, res, next) => next());
+
+// ------------------------------------------------------------ bulk stock
+const BULK_TYPE_OPTIONS = [
+  { value: 'finished_good', label: 'Finished good' },
+  { value: 'for_sale', label: 'For Sale' },
+  { value: 'raw_material', label: 'Raw material' },
+  { value: 'consumable', label: 'Consumable' },
+  { value: 'service', label: 'Service' },
+];
+
+function bulkStockFilters(source = {}) {
+  const rawType = String(source.type || '').trim();
+  return {
+    q: String(source.q || '').trim().slice(0, 100),
+    brand_id: Number.parseInt(source.brand_id, 10) || 0,
+    category_id: Number.parseInt(source.category_id, 10) || 0,
+    type: BULK_TYPE_OPTIONS.some((option) => option.value === rawType) ? rawType : '',
+  };
+}
+
+function bulkStockFilterQueryString(filters) {
+  const params = new URLSearchParams();
+  if (filters.q) params.set('q', filters.q);
+  if (filters.brand_id) params.set('brand_id', String(filters.brand_id));
+  if (filters.category_id) params.set('category_id', String(filters.category_id));
+  if (filters.type) params.set('type', filters.type);
+  return params.toString();
+}
+
+async function loadBulkStockProducts(filters) {
+  const where = [];
+  const params = [];
+  if (filters.q) {
+    const like = `%${filters.q}%`;
+    where.push('(p.name LIKE ? OR p.sku LIKE ? OR b.name LIKE ?)');
+    params.push(like, like, like);
+  }
+  if (filters.brand_id) {
+    where.push('p.brand_id = ?');
+    params.push(filters.brand_id);
+  }
+  if (filters.category_id) {
+    where.push('p.category_id = ?');
+    params.push(filters.category_id);
+  }
+  if (filters.type) {
+    where.push('p.type = ?');
+    params.push(filters.type);
+  }
+  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  return query(
+    `SELECT p.id, p.sku, p.name, p.stock_qty, p.unit, p.type, p.status,
+            COALESCE(b.name, '') AS brand_name,
+            COALESCE(pc.name, '') AS category_name
+       FROM products p
+       LEFT JOIN brands b ON b.id = p.brand_id
+       LEFT JOIN product_categories pc ON pc.id = p.category_id
+       ${whereSql}
+      ORDER BY (p.status = 'inactive') ASC, COALESCE(b.name, '') ASC, p.name ASC`,
+    params,
+  );
+}
+
+async function renderBulkStockPage(req, res, status, { errors = {}, posted = {} } = {}) {
+  const filters = bulkStockFilters(req.query);
+  const [products, brands, categories] = await Promise.all([
+    loadBulkStockProducts(filters),
+    query('SELECT id, name FROM brands ORDER BY name'),
+    query('SELECT id, name FROM product_categories ORDER BY name'),
+  ]);
+  return res.status(status).render('products/bulk-stock', {
+    title: req.t('Bulk stock update'),
+    active: 'products-bulk-stock',
+    breadcrumbs: [
+      { label: req.t('Inventory') },
+      { label: req.t('Products'), href: '/products' },
+      { label: req.t('Bulk stock update') },
+    ],
+    products: products.map((row) => ({ ...row, stock_qty: Number(row.stock_qty) || 0 })),
+    brandOptions: brands.map((row) => ({ value: String(row.id), label: row.name })),
+    categoryOptions: categories.map((row) => ({ value: String(row.id), label: row.name })),
+    typeOptions: BULK_TYPE_OPTIONS,
+    filters,
+    filterQuery: bulkStockFilterQueryString(filters),
+    errors,
+    posted,
+  });
+}
+
+router.get('/bulk-stock', requireRole('admin'), async (req, res, next) => {
+  try {
+    return await renderBulkStockPage(req, res, 200);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/bulk-stock', requireRole('admin'), async (req, res, next) => {
+  try {
+    const ids = Array.isArray(req.body.stock_product_id) ? req.body.stock_product_id : [req.body.stock_product_id];
+    const values = Array.isArray(req.body.new_stock) ? req.body.new_stock : [req.body.new_stock];
+    const entries = [];
+    const posted = {};
+    for (let i = 0; i < ids.length; i += 1) {
+      const productId = Number.parseInt(ids[i], 10);
+      if (!Number.isInteger(productId) || productId <= 0) continue;
+      const raw = values[i] === undefined || values[i] === null ? '' : String(values[i]);
+      if (raw.trim() !== '') posted[productId] = raw;
+      entries.push({ productId, rawValue: raw });
+    }
+    const result = await bulkStock.bulkUpdateStock({
+      entries,
+      userId: req.session.user.id,
+      note: req.t('Bulk stock update'),
+      t: req.t,
+    });
+    if (Object.keys(result.errors).length) {
+      return await renderBulkStockPage(req, res, 422, { errors: result.errors, posted });
+    }
+    if (result.updatedCount > 0) {
+      req.flash('success', req.t('{updated} products updated. {unchanged} unchanged.', {
+        updated: result.updatedCount,
+        unchanged: result.unchangedCount,
+      }));
+    } else if (result.unchangedCount > 0) {
+      req.flash('info', req.t('No stock values changed.'));
+    } else {
+      req.flash('info', req.t('No stock values were entered.'));
+    }
+    const queryString = bulkStockFilterQueryString(bulkStockFilters(req.query));
+    return res.redirect(`/products/bulk-stock${queryString ? `?${queryString}` : ''}`);
+  } catch (err) {
+    return next(err);
+  }
+});
 
 router.use(resourceRouter);
 
