@@ -116,6 +116,70 @@
           </div>
         </div>
 
+        <div class="card mt-5">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title"><%= t('COT / ARBA') %></h2>
+              <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('Destination data required to generate the ARBA COT TXT file.') %></p>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 gap-5 p-5 md:grid-cols-2 md:p-6">
+            <div class="md:col-span-2">
+              <label for="cot_destination_gtin" class="form-label"><%= t('Destination GTIN') %></label>
+              <input id="cot_destination_gtin" name="cot_destination_gtin" type="text" value="<%= warehouse.cot_destination_gtin || '' %>" class="form-input <%= errors.cot_destination_gtin ? 'border-error-500' : '' %>" maxlength="20" placeholder="8, 12, 13 or 14 digits">
+              <% if (errors.cot_destination_gtin) { %><p class="form-error"><%= errors.cot_destination_gtin %></p><% } %>
+              <p class="form-help"><%= t('Real GTIN of the destination warehouse used in the COT file.') %></p>
+            </div>
+            <div>
+              <label for="cot_street" class="form-label"><%= t('COT street') %></label>
+              <input id="cot_street" name="cot_street" type="text" value="<%= warehouse.cot_street || '' %>" class="form-input" maxlength="100">
+            </div>
+            <div>
+              <label for="cot_street_number" class="form-label"><%= t('COT street number') %></label>
+              <input id="cot_street_number" name="cot_street_number" type="text" value="<%= warehouse.cot_street_number || '' %>" class="form-input" maxlength="10">
+            </div>
+            <div>
+              <label for="cot_address_complement" class="form-label"><%= t('COT address complement') %></label>
+              <select id="cot_address_complement" name="cot_address_complement" class="form-select">
+                <option value=""><%= t('- None -') %></option>
+                <% ['S/N','1/2','1/4','BIS'].forEach((value) => { %>
+                  <option value="<%= value %>" <%= String(warehouse.cot_address_complement || '') === value ? 'selected' : '' %>><%= value %></option>
+                <% }) %>
+              </select>
+            </div>
+            <div>
+              <label for="cot_floor" class="form-label"><%= t('COT floor') %></label>
+              <input id="cot_floor" name="cot_floor" type="text" value="<%= warehouse.cot_floor || '' %>" class="form-input" maxlength="3">
+            </div>
+            <div>
+              <label for="cot_apartment" class="form-label"><%= t('COT apartment') %></label>
+              <input id="cot_apartment" name="cot_apartment" type="text" value="<%= warehouse.cot_apartment || '' %>" class="form-input" maxlength="4">
+            </div>
+            <div>
+              <label for="cot_neighborhood" class="form-label"><%= t('COT neighborhood') %></label>
+              <input id="cot_neighborhood" name="cot_neighborhood" type="text" value="<%= warehouse.cot_neighborhood || '' %>" class="form-input" maxlength="30">
+            </div>
+            <div>
+              <label for="cot_postal_code" class="form-label"><%= t('COT postal code') %></label>
+              <input id="cot_postal_code" name="cot_postal_code" type="text" value="<%= warehouse.cot_postal_code || '' %>" class="form-input" maxlength="10">
+            </div>
+            <div>
+              <label for="cot_city" class="form-label"><%= t('COT city') %></label>
+              <input id="cot_city" name="cot_city" type="text" value="<%= warehouse.cot_city || '' %>" class="form-input" maxlength="100">
+            </div>
+            <div>
+              <label for="cot_province_code" class="form-label"><%= t('COT province') %></label>
+              <select id="cot_province_code" name="cot_province_code" class="form-select <%= errors.cot_province_code ? 'border-error-500' : '' %>">
+                <option value=""><%= t('- None -') %></option>
+                <% (provinceOptions || []).forEach((option) => { %>
+                  <option value="<%= option.value %>" <%= String(warehouse.cot_province_code || '') === option.value ? 'selected' : '' %>><%= option.label %></option>
+                <% }) %>
+              </select>
+              <% if (errors.cot_province_code) { %><p class="form-error"><%= errors.cot_province_code %></p><% } %>
+            </div>
+          </div>
+        </div>
+
         <div class="mt-5 flex flex-col-reverse justify-end gap-3 sm:flex-row">
           <a href="/customers/<%= customer.id %>/warehouses" class="btn btn-secondary"><%= t('Cancel') %></a>
           <button type="submit" class="btn btn-primary">

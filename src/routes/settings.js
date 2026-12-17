@@ -10,6 +10,8 @@ const config = require('../config');
 const telegramLinks = require('../lib/telegram/links');
 const telegramNotifications = require('../lib/telegram/notifications');
 const arca = require('../lib/arca');
+const cotCatalogs = require('../lib/cot/catalogs');
+const cotService = require('../lib/cot/service');
 const {
   isEmailConfigured,
   fromEmail,
@@ -151,6 +153,161 @@ router.post('/settings', requireRole('admin', 'manager'), async (req, res, next)
     await updateSettings(values);
     req.flash('success', 'Company settings saved.');
     res.redirect('/settings');
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ------------------------------------------------------------------- ARBA COT
+function cotSettingsValues(body = {}) {
+  const text = (value, max) => String(value || '').trim().slice(0, max);
+  const complementRaw = String(body.address_complement || '').trim().toUpperCase();
+  const plantRaw = String(body.plant_number || '001').trim();
+  const doorRaw = String(body.door_number || '001').trim();
+  return {
+    legal_name: text(body.legal_name, 50),
+    street: text(body.street, 100),
+    street_number: text(body.street_number, 10),
+    address_complement: complementRaw,
+    floor: text(body.floor, 3),
+    apartment: text(body.apartment, 4),
+    neighborhood: text(body.neighborhood, 30),
+    postal_code: text(body.postal_code, 10),
+    city: text(body.city, 100),
+    province_code: String(body.province_code || '').trim().toUpperCase(),
+    plant_number: /^\d{1,3}$/.test(plantRaw) ? plantRaw.padStart(3, '0') : plantRaw,
+    door_number: /^\d{1,3}$/.test(doorRaw) ? doorRaw.padStart(3, '0') : doorRaw,
+    next_sequence: String(body.next_sequence || '').trim(),
+    route_type: ['U', 'R', 'M'].includes(String(body.route_type || '').toUpperCase())
+      ? String(body.route_type).toUpperCase()
+      : 'R',
+    origin_holder: String(body.origin_holder || '0') === '1' ? 1 : 0,
+    delivery_at_origin: String(body.delivery_at_origin || '0') === '1' ? 1 : 0,
+    destination_holder: String(body.destination_holder || '0') === '1' ? 1 : 0,
+  };
+}
+
+function validateCotSettings(values, t) {
+  const errors = {};
+  if (!values.legal_name) errors.legal_name = t('COT origin legal name is required.');
+  if (!values.street) errors.street = t('COT origin street is required.');
+  else if (values.street.length > 40) errors.street = t('COT origin street must be 40 characters or fewer.');
+  if (!cotCatalogs.ADDRESS_COMPLEMENTS.includes(values.address_complement)) {
+    errors.address_complement = t('Choose a valid address complement.');
+  }
+  if (values.address_complement === 'S/N') {
+    if (values.street_number && values.street_number !== '0') {
+      errors.street_number = t('Street number must be 0 or blank when the address has no number (S/N).');
+    }
+  } else if (!/^\d{1,5}$/.test(values.street_number) || Number(values.street_number) <= 0) {
+    errors.street_number = t('COT origin street number must be between 1 and 5 digits.');
+  }
+  if (values.floor && values.floor.length > 3) errors.floor = t('COT floor must be 3 characters or fewer.');
+  if (values.apartment && values.apartment.length > 4) errors.apartment = t('COT apartment must be 4 characters or fewer.');
+  if (!values.postal_code) errors.postal_code = t('COT origin postal code is required.');
+  else if (values.postal_code.length > 8) errors.postal_code = t('COT origin postal code must be 8 characters or fewer.');
+  if (!values.city) errors.city = t('COT origin city is required.');
+  else if (values.city.length > 50) errors.city = t('COT origin city must be 50 characters or fewer.');
+  if (!cotCatalogs.normalizeProvinceCode(values.province_code)) {
+    errors.province_code = t('Choose a valid ARBA province.');
+  }
+  if (!/^\d{3}$/.test(values.plant_number)) errors.plant_number = t('COT plant number must contain exactly 3 digits.');
+  if (!/^\d{3}$/.test(values.door_number)) errors.door_number = t('COT door number must contain exactly 3 digits.');
+  const seq = Number(values.next_sequence);
+  if (!Number.isInteger(seq) || seq < 1 || seq > 999999) {
+    errors.next_sequence = t('COT sequence must be between 1 and 999999.');
+  }
+  return errors;
+}
+
+async function renderCotSettings(req, res, status, values, errors = {}) {
+  res.status(status).render('settings/cot', {
+    title: req.t('COT settings'),
+    active: 'cot-settings',
+    breadcrumbs: [
+      { label: req.t('Settings'), href: '/settings' },
+      { label: req.t('COT settings') },
+    ],
+    values,
+    errors,
+    provinceOptions: cotCatalogs.provinceOptions(),
+    canEdit: ['admin', 'manager'].includes(req.session.user.role),
+  });
+}
+
+router.get('/settings/cot', async (req, res, next) => {
+  try {
+    const [row, settings] = await Promise.all([
+      cotService.loadCotSettings(),
+      getSettings(true),
+    ]);
+    const values = {
+      ...row,
+      next_sequence: String(row.next_sequence || 1),
+      destination_holder: Number(row.destination_holder) === 1 ? 1 : 0,
+      legal_name: row.legal_name || String(settings.company_name || '').slice(0, 50),
+    };
+    return renderCotSettings(req, res, 200, values, {});
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/settings/cot', requireRole('admin', 'manager'), async (req, res, next) => {
+  try {
+    const values = cotSettingsValues(req.body);
+    const errors = validateCotSettings(values, req.t);
+    if (Object.keys(errors).length) {
+      return renderCotSettings(req, res, 422, values, errors);
+    }
+    await query(
+      `INSERT INTO cot_settings
+         (id, legal_name, street, street_number, address_complement, floor, apartment, neighborhood,
+          postal_code, city, province_code, plant_number, door_number, next_sequence, route_type,
+          origin_holder, delivery_at_origin, destination_holder, updated_by)
+       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         legal_name = VALUES(legal_name),
+         street = VALUES(street),
+         street_number = VALUES(street_number),
+         address_complement = VALUES(address_complement),
+         floor = VALUES(floor),
+         apartment = VALUES(apartment),
+         neighborhood = VALUES(neighborhood),
+         postal_code = VALUES(postal_code),
+         city = VALUES(city),
+         province_code = VALUES(province_code),
+         plant_number = VALUES(plant_number),
+         door_number = VALUES(door_number),
+         next_sequence = VALUES(next_sequence),
+         route_type = VALUES(route_type),
+         origin_holder = VALUES(origin_holder),
+         delivery_at_origin = VALUES(delivery_at_origin),
+         destination_holder = VALUES(destination_holder),
+         updated_by = VALUES(updated_by)`,
+      [
+        values.legal_name,
+        values.street,
+        values.street_number || null,
+        values.address_complement || null,
+        values.floor || null,
+        values.apartment || null,
+        values.neighborhood || null,
+        values.postal_code,
+        values.city,
+        cotCatalogs.normalizeProvinceCode(values.province_code),
+        values.plant_number,
+        values.door_number,
+        Number(values.next_sequence),
+        values.route_type,
+        values.origin_holder,
+        values.delivery_at_origin,
+        values.destination_holder,
+        req.session.user.id,
+      ],
+    );
+    req.flash('success', 'COT settings saved.');
+    return res.redirect('/settings/cot');
   } catch (err) {
     next(err);
   }

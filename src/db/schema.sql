@@ -44,6 +44,17 @@ CREATE TABLE IF NOT EXISTS customers (
   tax_id         VARCHAR(60) NULL,
   tax_id_type    ENUM('CUIT','CUIL','DNI') NOT NULL DEFAULT 'CUIT',
   vat_situation  ENUM('RI','RM','CF','EX') NOT NULL DEFAULT 'RI',
+  cot_name       VARCHAR(50) NULL,
+  cot_destination_gtin VARCHAR(20) NULL,
+  cot_street     VARCHAR(100) NULL,
+  cot_street_number VARCHAR(10) NULL,
+  cot_address_complement VARCHAR(5) NULL,
+  cot_floor      VARCHAR(3) NULL,
+  cot_apartment  VARCHAR(4) NULL,
+  cot_neighborhood VARCHAR(30) NULL,
+  cot_postal_code VARCHAR(10) NULL,
+  cot_city       VARCHAR(100) NULL,
+  cot_province_code CHAR(1) NULL,
   payment_terms  VARCHAR(60) NOT NULL DEFAULT 'Net 30',
   credit_limit   DECIMAL(14,2) NOT NULL DEFAULT 0,
   status         ENUM('active','inactive') NOT NULL DEFAULT 'active',
@@ -71,6 +82,16 @@ CREATE TABLE IF NOT EXISTS customer_warehouses (
   state          VARCHAR(100) NULL,
   postal_code    VARCHAR(20) NULL,
   country        VARCHAR(100) NULL,
+  cot_destination_gtin VARCHAR(20) NULL,
+  cot_street     VARCHAR(100) NULL,
+  cot_street_number VARCHAR(10) NULL,
+  cot_address_complement VARCHAR(5) NULL,
+  cot_floor      VARCHAR(3) NULL,
+  cot_apartment  VARCHAR(4) NULL,
+  cot_neighborhood VARCHAR(30) NULL,
+  cot_postal_code VARCHAR(10) NULL,
+  cot_city       VARCHAR(100) NULL,
+  cot_province_code CHAR(1) NULL,
   status         ENUM('active','inactive') NOT NULL DEFAULT 'active',
   notes          TEXT NULL,
   created_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -380,6 +401,7 @@ CREATE TABLE IF NOT EXISTS products (
   ean13         VARCHAR(13) NULL,
   dun14         VARCHAR(14) NULL,
   plu           INT UNSIGNED NULL,
+  cot_nomenclature_code VARCHAR(6) NULL,
   units_per_pack   INT UNSIGNED NOT NULL DEFAULT 1,
   packs_per_pallet INT UNSIGNED NULL,
   lead_time_days   INT UNSIGNED NOT NULL DEFAULT 0,
@@ -675,6 +697,7 @@ CREATE TABLE IF NOT EXISTS carriers (
   driver_name   VARCHAR(120) NULL,
   driver_id     VARCHAR(40) NULL,
   license_plate VARCHAR(20) NULL,
+  tax_id        VARCHAR(20) NULL,
   phone         VARCHAR(40) NULL,
   email         VARCHAR(180) NULL,
   status        ENUM('active','inactive') NOT NULL DEFAULT 'active',
@@ -724,6 +747,8 @@ CREATE TABLE IF NOT EXISTS deliveries (
   carrier_driver_name   VARCHAR(120) NULL,
   carrier_driver_id     VARCHAR(40) NULL,
   carrier_license_plate VARCHAR(20) NULL,
+  cot_departure_date    DATE NULL,
+  cot_departure_time    CHAR(4) NULL,
   tracking_number       VARCHAR(120) NULL,
   status                ENUM('pending','shipped','delivered','cancelled') NOT NULL DEFAULT 'pending',
   stock_posted          TINYINT(1) NOT NULL DEFAULT 0,
@@ -1969,6 +1994,82 @@ CREATE TABLE IF NOT EXISTS production_line_inputs (
     REFERENCES production_line_inputs (id) ON DELETE SET NULL,
   CONSTRAINT fk_pli_user FOREIGN KEY (created_by)
     REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ARBA COT (Código de Operación de Traslado) configuration and generated TXT batches.
+CREATE TABLE IF NOT EXISTS cot_settings (
+  id                  TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  legal_name          VARCHAR(100) NULL,
+  street              VARCHAR(100) NULL,
+  street_number       VARCHAR(10) NULL,
+  address_complement  VARCHAR(5) NULL,
+  floor               VARCHAR(3) NULL,
+  apartment           VARCHAR(4) NULL,
+  neighborhood        VARCHAR(30) NULL,
+  postal_code         VARCHAR(10) NULL,
+  city                VARCHAR(100) NULL,
+  province_code       CHAR(1) NULL,
+  plant_number        CHAR(3) NOT NULL DEFAULT '001',
+  door_number         CHAR(3) NOT NULL DEFAULT '001',
+  next_sequence       INT UNSIGNED NOT NULL DEFAULT 1,
+  route_type          ENUM('U','R','M') NOT NULL DEFAULT 'R',
+  origin_holder       TINYINT(1) NOT NULL DEFAULT 0,
+  delivery_at_origin  TINYINT(1) NOT NULL DEFAULT 0,
+  destination_holder  TINYINT(1) NOT NULL DEFAULT 1,
+  updated_by          INT UNSIGNED NULL,
+  created_at          TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at          TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  CONSTRAINT fk_cot_settings_user FOREIGN KEY (updated_by)
+    REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO cot_settings (id) VALUES (1);
+
+CREATE TABLE IF NOT EXISTS cot_batches (
+  id                  INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  delivery_count      INT UNSIGNED NOT NULL DEFAULT 0,
+  filename            VARCHAR(120) NOT NULL,
+  sequence            INT UNSIGNED NOT NULL,
+  file_date           DATE NOT NULL,
+  cuit                CHAR(11) NOT NULL,
+  plant_number        CHAR(3) NOT NULL,
+  door_number         CHAR(3) NOT NULL,
+  status              ENUM('generated','sent','processed','partial','error') NOT NULL DEFAULT 'generated',
+  txt_content         MEDIUMTEXT NOT NULL,
+  response_xml        MEDIUMTEXT NULL,
+  numero_comprobante  VARCHAR(60) NULL,
+  codigo_integridad   VARCHAR(100) NULL,
+  error_type          VARCHAR(20) NULL,
+  error_code          VARCHAR(20) NULL,
+  error_message       VARCHAR(1000) NULL,
+  created_by          INT UNSIGNED NULL,
+  created_at          TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at          TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_cot_batches_filename (filename),
+  KEY idx_cot_batches_created (created_at),
+  CONSTRAINT fk_cot_batches_user FOREIGN KEY (created_by)
+    REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS cot_batch_items (
+  id                  BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  batch_id            INT UNSIGNED NOT NULL,
+  delivery_id         INT UNSIGNED NOT NULL,
+  numero_unico        VARCHAR(16) NOT NULL,
+  status              ENUM('pending','processed','rejected') NOT NULL DEFAULT 'pending',
+  cot                 VARCHAR(40) NULL,
+  errors              TEXT NULL,
+  processed_at        DATETIME NULL,
+  created_at          TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_cot_batch_items_batch (batch_id),
+  KEY idx_cot_batch_items_delivery (delivery_id),
+  CONSTRAINT fk_cot_batch_items_batch FOREIGN KEY (batch_id)
+    REFERENCES cot_batches (id) ON DELETE CASCADE,
+  CONSTRAINT fk_cot_batch_items_delivery FOREIGN KEY (delivery_id)
+    REFERENCES deliveries (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- One row per item that passed through the Bizerba GLM-e scale/labeler.

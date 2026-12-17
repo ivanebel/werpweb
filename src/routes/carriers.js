@@ -13,6 +13,7 @@ const fields = [
   { name: 'driver_name', label: 'Driver name', type: 'text', section: 'Driver', maxLength: 120 },
   { name: 'driver_id', label: 'Driver ID / DNI', type: 'text', section: 'Driver', maxLength: 40, help: 'National identity document or equivalent.' },
   { name: 'license_plate', label: 'License plate', type: 'text', section: 'Vehicle', maxLength: 20 },
+  { name: 'tax_id', label: 'Tax ID / CUIT', type: 'text', section: 'Vehicle', maxLength: 20, placeholder: '30-12345678-9', help: 'Carrier CUIT used on ARBA COT files. Enter 11 digits or CUIT with hyphens.' },
   { name: 'phone', label: 'Phone', type: 'text', section: 'Contact', maxLength: 40 },
   { name: 'email', label: 'Email', type: 'email', section: 'Contact', maxLength: 180 },
   { name: 'notes', label: 'Notes', type: 'textarea', full: true, section: 'Notes', maxLength: 500 },

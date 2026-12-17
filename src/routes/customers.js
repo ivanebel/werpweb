@@ -5,6 +5,7 @@ const { query, one, getPool } = require('../db');
 const h = require('../lib/helpers');
 const { renderAccountDashboard } = require('../lib/accountDashboard');
 const { renderAccountStatement } = require('../lib/accountStatement');
+const cotCatalogs = require('../lib/cot/catalogs');
 
 const statusOptions = [
   { value: 'active', label: 'Active' },
@@ -59,6 +60,17 @@ const fields = [
     options: ['Due on receipt', 'Net 15', 'Net 30', 'Net 45', 'Net 60'].map((v) => ({ value: v, label: v })),
   },
   { name: 'credit_limit', label: 'Credit limit', type: 'decimal', min: 0, default: 0, section: 'Financial' },
+  { name: 'cot_name', label: 'COT legal name', type: 'text', section: 'COT / ARBA', maxLength: 50, help: 'Name printed on ARBA COT files. Defaults to the company name when blank.' },
+  { name: 'cot_destination_gtin', label: 'COT destination GTIN', type: 'text', section: 'COT / ARBA', maxLength: 20, placeholder: '8, 12, 13 or 14 digits', help: 'Destination GTIN used when the selected warehouse has no GTIN of its own.' },
+  { name: 'cot_street', label: 'COT street', type: 'text', section: 'COT / ARBA', maxLength: 100 },
+  { name: 'cot_street_number', label: 'COT street number', type: 'text', section: 'COT / ARBA', maxLength: 10 },
+  { name: 'cot_address_complement', label: 'COT address complement', type: 'select', section: 'COT / ARBA', default: '', options: cotCatalogs.ADDRESS_COMPLEMENTS.map((value) => ({ value, label: value || '- None -' })) },
+  { name: 'cot_floor', label: 'COT floor', type: 'text', section: 'COT / ARBA', maxLength: 3 },
+  { name: 'cot_apartment', label: 'COT apartment', type: 'text', section: 'COT / ARBA', maxLength: 4 },
+  { name: 'cot_neighborhood', label: 'COT neighborhood', type: 'text', section: 'COT / ARBA', maxLength: 30 },
+  { name: 'cot_postal_code', label: 'COT postal code', type: 'text', section: 'COT / ARBA', maxLength: 10 },
+  { name: 'cot_city', label: 'COT city', type: 'text', section: 'COT / ARBA', maxLength: 100 },
+  { name: 'cot_province_code', label: 'COT province', type: 'select', section: 'COT / ARBA', options: cotCatalogs.provinceOptions() },
   { name: 'notes', label: 'Notes', type: 'textarea', full: true, section: 'Notes' },
 ];
 
@@ -358,6 +370,7 @@ function normalizeWarehouse(body) {
     const cleaned = String(value || '').trim().slice(0, max);
     return cleaned || null;
   };
+  const complementRaw = String(body.cot_address_complement || '').trim().toUpperCase();
   return {
     code: text(body.code, 30),
     name: text(body.name, 180) || '',
@@ -370,6 +383,16 @@ function normalizeWarehouse(body) {
     state: text(body.state, 100),
     postal_code: text(body.postal_code, 20),
     country: text(body.country, 100),
+    cot_destination_gtin: text(body.cot_destination_gtin, 20),
+    cot_street: text(body.cot_street, 100),
+    cot_street_number: text(body.cot_street_number, 10),
+    cot_address_complement: cotCatalogs.ADDRESS_COMPLEMENTS.includes(complementRaw) ? (complementRaw || null) : null,
+    cot_floor: text(body.cot_floor, 3),
+    cot_apartment: text(body.cot_apartment, 4),
+    cot_neighborhood: text(body.cot_neighborhood, 30),
+    cot_postal_code: text(body.cot_postal_code, 10),
+    cot_city: text(body.cot_city, 100),
+    cot_province_code: text(body.cot_province_code, 1) ? text(body.cot_province_code, 1).toUpperCase() : null,
     status: body.status === 'inactive' ? 'inactive' : 'active',
     notes: text(body.notes, 5000),
   };
@@ -380,6 +403,12 @@ function validateWarehouse(values, req) {
   if (!values.name) errors.name = req.t('Warehouse name is required.');
   if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
     errors.email = req.t('Enter a valid email address.');
+  }
+  if (values.cot_destination_gtin && !cotCatalogs.isValidGtin(values.cot_destination_gtin)) {
+    errors.cot_destination_gtin = req.t('Destination GTIN must contain 8, 12, 13 or 14 digits and a valid check digit.');
+  }
+  if (values.cot_province_code && !cotCatalogs.normalizeProvinceCode(values.cot_province_code)) {
+    errors.cot_province_code = req.t('Choose a valid ARBA province.');
   }
   return errors;
 }
@@ -415,6 +444,7 @@ async function renderWarehouseForm(req, res, status, data) {
       { label: req.t('Warehouses'), href: `/customers/${data.customer.id}/warehouses` },
       { label: data.mode === 'create' ? req.t('New warehouse') : req.t('Edit warehouse') },
     ],
+    provinceOptions: cotCatalogs.provinceOptions(),
     ...data,
   });
 }
@@ -504,12 +534,16 @@ router.post('/:id(\\d+)/warehouses', async (req, res, next) => {
     await getPool().query(
       `INSERT INTO customer_warehouses
          (customer_id, code, name, contact_name, email, phone, address_line1, address_line2,
-          city, state, postal_code, country, status, notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          city, state, postal_code, country, cot_destination_gtin, cot_street, cot_street_number,
+          cot_address_complement, cot_floor, cot_apartment, cot_neighborhood, cot_postal_code,
+          cot_city, cot_province_code, status, notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         customerId, values.code, values.name, values.contact_name, values.email, values.phone,
         values.address_line1, values.address_line2, values.city, values.state, values.postal_code,
-        values.country, values.status, values.notes,
+        values.country, values.cot_destination_gtin, values.cot_street, values.cot_street_number,
+        values.cot_address_complement, values.cot_floor, values.cot_apartment, values.cot_neighborhood,
+        values.cot_postal_code, values.cot_city, values.cot_province_code, values.status, values.notes,
       ],
     );
     req.flash('success', 'Warehouse created.');
@@ -576,12 +610,18 @@ router.post('/:id(\\d+)/warehouses/:warehouseId(\\d+)', async (req, res, next) =
     await getPool().query(
       `UPDATE customer_warehouses
           SET code = ?, name = ?, contact_name = ?, email = ?, phone = ?, address_line1 = ?,
-              address_line2 = ?, city = ?, state = ?, postal_code = ?, country = ?, status = ?, notes = ?
+              address_line2 = ?, city = ?, state = ?, postal_code = ?, country = ?,
+              cot_destination_gtin = ?, cot_street = ?, cot_street_number = ?,
+              cot_address_complement = ?, cot_floor = ?, cot_apartment = ?, cot_neighborhood = ?,
+              cot_postal_code = ?, cot_city = ?, cot_province_code = ?, status = ?, notes = ?
         WHERE id = ? AND customer_id = ?`,
       [
         values.code, values.name, values.contact_name, values.email, values.phone,
         values.address_line1, values.address_line2, values.city, values.state, values.postal_code,
-        values.country, values.status, values.notes, warehouseId, customerId,
+        values.country, values.cot_destination_gtin, values.cot_street, values.cot_street_number,
+        values.cot_address_complement, values.cot_floor, values.cot_apartment, values.cot_neighborhood,
+        values.cot_postal_code, values.cot_city, values.cot_province_code, values.status, values.notes,
+        warehouseId, customerId,
       ],
     );
     req.flash('success', 'Warehouse updated.');

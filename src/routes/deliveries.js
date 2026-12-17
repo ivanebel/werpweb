@@ -19,6 +19,7 @@ const {
   allocatePackingSlip,
   activeCai,
 } = require('../lib/packingSlips');
+const cotService = require('../lib/cot/service');
 
 const router = express.Router();
 const basePath = '/deliveries';
@@ -1207,6 +1208,14 @@ router.get('/:id(\\d+)', async (req, res, next) => {
     if (delivery.packing_slip_no) {
       actions.push({ href: `${basePath}/${delivery.id}/print`, label: req.t('Print packing slip'), tone: 'secondary' });
     }
+    if (
+      delivery.customer_id
+      && !delivery.supplier_id
+      && delivery.packing_slip_no
+      && ['pending', 'shipped'].includes(delivery.status)
+    ) {
+      actions.push({ href: `${basePath}/${delivery.id}/cot`, label: req.t('Generate COT'), tone: 'secondary' });
+    }
     actions.push({ href: `${basePath}/${delivery.id}/packing`, label: req.t('Edit packing quantities'), tone: 'secondary' });
     actions.push({ href: `${basePath}/${delivery.id}/transport`, label: req.t('Edit transport'), tone: 'secondary' });
     actions.push({ href: `/emails/compose?type=delivery&id=${delivery.id}`, label: req.t('Email'), tone: 'secondary' });
@@ -1257,10 +1266,30 @@ router.post('/:id(\\d+)/transport', async (req, res, next) => {
       return next(Object.assign(new Error(req.t('{item} not found.', { item: req.t('Delivery') })), { status: 404 }));
     }
     const carrier = await resolveCarrier(req.body, delivery);
+    let cotDepartureDate = delivery.cot_departure_date || null;
+    if (Object.prototype.hasOwnProperty.call(req.body, 'cot_departure_date')) {
+      const rawDate = String(req.body.cot_departure_date || '').trim();
+      cotDepartureDate = rawDate ? parseDateInput(rawDate) : null;
+      if (rawDate && !cotDepartureDate) {
+        req.flash('error', 'Enter a valid COT departure date.');
+        return res.redirect(`${basePath}/${delivery.id}/transport`);
+      }
+    }
+    let cotDepartureTime = delivery.cot_departure_time || null;
+    if (Object.prototype.hasOwnProperty.call(req.body, 'cot_departure_time')) {
+      const rawTime = String(req.body.cot_departure_time || '').trim().replace(':', '');
+      if (!rawTime) cotDepartureTime = null;
+      else if (/^([01]\d|2[0-3])[0-5]\d$/.test(rawTime)) cotDepartureTime = rawTime;
+      else {
+        req.flash('error', 'Enter a valid COT departure time (HHMM).');
+        return res.redirect(`${basePath}/${delivery.id}/transport`);
+      }
+    }
     await getPool().query(
       `UPDATE deliveries
           SET carrier_id = ?, carrier = ?, carrier_driver_name = ?, carrier_driver_id = ?,
-              carrier_license_plate = ?, tracking_number = ?
+              carrier_license_plate = ?, cot_departure_date = ?, cot_departure_time = ?,
+              tracking_number = ?
         WHERE id = ?`,
       [
         carrier.carrierId,
@@ -1268,6 +1297,8 @@ router.post('/:id(\\d+)/transport', async (req, res, next) => {
         carrier.driverName,
         carrier.driverId,
         carrier.licensePlate,
+        cotDepartureDate,
+        cotDepartureTime,
         (req.body.tracking_number || '').slice(0, 120) || null,
         delivery.id,
       ],
@@ -1276,6 +1307,67 @@ router.post('/:id(\\d+)/transport', async (req, res, next) => {
     res.redirect(`${basePath}/${delivery.id}`);
   } catch (err) {
     next(err);
+  }
+});
+
+router.get('/:id(\\d+)/cot', async (req, res, next) => {
+  try {
+    const data = await cotService.buildPreview({ deliveryId: req.params.id, t: req.t });
+    if (!data) {
+      return next(Object.assign(new Error(req.t('{item} not found.', { item: req.t('Delivery') })), { status: 404 }));
+    }
+    const history = await cotService.loadDeliveryCotHistory(req.params.id, 5);
+    res.render('deliveries/cot', {
+      title: req.t('ARBA COT'),
+      active: 'deliveries',
+      breadcrumbs: [
+        { label: req.t('Deliveries'), href: basePath },
+        { label: data.delivery.packing_slip_no || data.delivery.delivery_no, href: `${basePath}/${data.delivery.id}` },
+        { label: 'COT' },
+      ],
+      delivery: data.delivery,
+      preview: data.preview,
+      history,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id(\\d+)/cot/download', async (req, res, next) => {
+  try {
+    const result = await cotService.downloadTxt({
+      deliveryId: req.params.id,
+      userId: req.session.user.id,
+      t: req.t,
+    });
+    if (result.notFound) {
+      return next(Object.assign(new Error(req.t('{item} not found.', { item: req.t('Delivery') })), { status: 404 }));
+    }
+    if (!result.ok) {
+      const history = await cotService.loadDeliveryCotHistory(req.params.id, 5);
+      return res.status(422).render('deliveries/cot', {
+        title: req.t('ARBA COT'),
+        active: 'deliveries',
+        breadcrumbs: [
+          { label: req.t('Deliveries'), href: basePath },
+          { label: result.delivery.packing_slip_no || result.delivery.delivery_no, href: `${basePath}/${result.delivery.id}` },
+          { label: 'COT' },
+        ],
+        delivery: result.delivery,
+        preview: result.preview,
+        history,
+      });
+    }
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+    return res.send(Buffer.from(result.content, 'utf8'));
+  } catch (err) {
+    if (err.status === 409) {
+      req.flash('error', err.message);
+      return res.redirect(`${basePath}/${req.params.id}/cot`);
+    }
+    return next(err);
   }
 });
 

@@ -907,6 +907,39 @@ async function upgradeSchema(conn, dbName) {
   for (const [table, column, definition] of quantityColumns) {
     await ensureDecimalScale(conn, dbName, table, column, definition, 4);
   }
+
+  // --------------------------------------------------------------- ARBA COT
+  await addColumn(conn, dbName, 'products', 'cot_nomenclature_code', 'VARCHAR(6) NULL AFTER plu');
+  await addColumn(conn, dbName, 'carriers', 'tax_id', 'VARCHAR(20) NULL AFTER license_plate');
+  await addColumn(conn, dbName, 'deliveries', 'cot_departure_date', 'DATE NULL AFTER carrier_license_plate');
+  await addColumn(conn, dbName, 'deliveries', 'cot_departure_time', 'CHAR(4) NULL AFTER cot_departure_date');
+  const cotAddressColumns = [
+    ['customers', 'cot_name', 'VARCHAR(50) NULL AFTER vat_situation'],
+    ['customers', 'cot_destination_gtin', 'VARCHAR(20) NULL AFTER cot_name'],
+    ['customers', 'cot_street', 'VARCHAR(100) NULL AFTER cot_destination_gtin'],
+    ['customers', 'cot_street_number', 'VARCHAR(10) NULL AFTER cot_street'],
+    ['customers', 'cot_address_complement', 'VARCHAR(5) NULL AFTER cot_street_number'],
+    ['customers', 'cot_floor', 'VARCHAR(3) NULL AFTER cot_address_complement'],
+    ['customers', 'cot_apartment', 'VARCHAR(4) NULL AFTER cot_floor'],
+    ['customers', 'cot_neighborhood', 'VARCHAR(30) NULL AFTER cot_apartment'],
+    ['customers', 'cot_postal_code', 'VARCHAR(10) NULL AFTER cot_neighborhood'],
+    ['customers', 'cot_city', 'VARCHAR(100) NULL AFTER cot_postal_code'],
+    ['customers', 'cot_province_code', 'CHAR(1) NULL AFTER cot_city'],
+    ['customer_warehouses', 'cot_destination_gtin', 'VARCHAR(20) NULL AFTER country'],
+    ['customer_warehouses', 'cot_street', 'VARCHAR(100) NULL AFTER cot_destination_gtin'],
+    ['customer_warehouses', 'cot_street_number', 'VARCHAR(10) NULL AFTER cot_street'],
+    ['customer_warehouses', 'cot_address_complement', 'VARCHAR(5) NULL AFTER cot_street_number'],
+    ['customer_warehouses', 'cot_floor', 'VARCHAR(3) NULL AFTER cot_address_complement'],
+    ['customer_warehouses', 'cot_apartment', 'VARCHAR(4) NULL AFTER cot_floor'],
+    ['customer_warehouses', 'cot_neighborhood', 'VARCHAR(30) NULL AFTER cot_apartment'],
+    ['customer_warehouses', 'cot_postal_code', 'VARCHAR(10) NULL AFTER cot_neighborhood'],
+    ['customer_warehouses', 'cot_city', 'VARCHAR(100) NULL AFTER cot_postal_code'],
+    ['customer_warehouses', 'cot_province_code', 'CHAR(1) NULL AFTER cot_city'],
+  ];
+  for (const [table, column, definition] of cotAddressColumns) {
+    await addColumn(conn, dbName, table, column, definition);
+  }
+  await conn.query('INSERT IGNORE INTO cot_settings (id) VALUES (1)');
 }
 
 async function main() {

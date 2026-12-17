@@ -122,6 +122,12 @@ async function applyPricingAndRules(data, existing = null) {
     const n = Number(data.plu);
     data.plu = Number.isFinite(n) && n >= 0 ? Math.trunc(n) : null;
   }
+  data.cot_nomenclature_code = data.cot_nomenclature_code
+    ? String(data.cot_nomenclature_code).replace(/\s+/g, '')
+    : null;
+  if (data.cot_nomenclature_code && !/^\d{6}$/.test(data.cot_nomenclature_code)) {
+    errors.cot_nomenclature_code = 'COT nomenclature code must contain exactly 6 digits.';
+  }
   data.brand_id = data.brand_id ? Number.parseInt(data.brand_id, 10) : null;
   data.supplier_id = data.supplier_id ? Number.parseInt(data.supplier_id, 10) : null;
   data.sold_by_weight = Number(data.sold_by_weight) === 1 ? 1 : 0;
@@ -204,6 +210,7 @@ const fields = [
   { name: 'ean13', label: 'EAN-13', type: 'text', section: 'Identifiers', maxLength: 13, placeholder: '13 digits, optional', help: 'Retail barcode. Leave blank when the product has none.' },
   { name: 'dun14', label: 'DUN-14', type: 'text', section: 'Identifiers', maxLength: 14, placeholder: '14 digits, optional', help: 'Case / pallet barcode. Leave blank when the product has none.' },
   { name: 'plu', label: 'PLU', type: 'number', min: 0, max: 4294967295, integer: true, section: 'Identifiers', placeholder: 'Numeric PLU code, optional', help: 'Price look-up code used to identify manufactured products. Must be unique.' },
+  { name: 'cot_nomenclature_code', label: 'COT nomenclature code', type: 'text', section: 'Identifiers', maxLength: 6, placeholder: '6 digits', help: 'ARBA COT 6-digit product nomenclature code. Required for products sold on customer deliveries that need a COT.' },
   { name: 'units_per_pack', label: 'Units per pack', type: 'number', min: 1, integer: true, default: 1, required: true, section: 'Packaging', help: 'Number of selling units in one box/pack. Used for pack entry on orders and packing slip boxes.' },
   { name: 'packs_per_pallet', label: 'Packs per pallet', type: 'number', min: 0, integer: true, section: 'Packaging', help: 'Number of boxes/packs on a full pallet. Used to calculate packing slip pallets.' },
   { name: 'sold_by_weight', label: 'Sold / bought by weight', type: 'checkbox', default: 0, section: 'Packaging', help: 'Allows decimal quantities and indicates a weight-based product (kg / g).' },

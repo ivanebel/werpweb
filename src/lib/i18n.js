@@ -5690,6 +5690,216 @@ const ES = {
   'Telegram notification preferences saved.':
     'Preferencias de notificaciones de Telegram guardadas.',
   'Enter a valid notification time (HH:MM).': 'Ingresá una hora de notificación válida (HH:MM).',
+
+  // ------------------------------------------------------------------ ARBA COT
+  'COT settings': 'Configuración COT',
+  'COT / ARBA': 'COT / ARBA',
+  'ARBA COT': 'COT ARBA',
+  'Generate COT': 'Generar COT',
+  'ARBA transport code settings used to generate the COT TXT file for customer deliveries.':
+    'Configuración del Código de Operación de Traslado de ARBA usada para generar el archivo TXT de COT para remitos de venta a clientes.',
+  'Back to company settings': 'Volver a configuración de la empresa',
+  'You can view COT settings, but only administrators and managers can change them.':
+    'Podés ver la configuración COT, pero solo administradores y managers pueden modificarla.',
+  'This stage only generates and downloads the TXT file. Sending it to ARBA is not enabled yet.':
+    'Esta etapa solo genera y descarga el archivo TXT. El envío a ARBA todavía no está habilitado.',
+  'COT origin': 'Origen COT',
+  'Issuer name and address used in record 02 of the COT file.':
+    'Nombre y domicilio del emisor usados en el registro 02 del archivo COT.',
+  'Legal name for COT': 'Razón social para COT',
+  'Maximum 50 characters.': 'Máximo 50 caracteres.',
+  'Street': 'Calle',
+  'Street number': 'Número',
+  'Address complement': 'Complemento',
+  'Floor': 'Piso',
+  'Apartment': 'Departamento',
+  'Neighborhood': 'Barrio',
+  'Postal code': 'Código postal',
+  'City': 'Localidad',
+  'Province': 'Provincia',
+  'Select a province…': 'Seleccioná una provincia…',
+  'COT file numbering': 'Numeración del archivo COT',
+  'Plant, door and global sequence used in the TXT filename and ARBA submission.':
+    'Planta, puerta y secuencia global usados en el nombre del TXT y la presentación a ARBA.',
+  'Plant number': 'Número de planta',
+  'Door number': 'Número de puerta',
+  'Next sequence': 'Próxima secuencia',
+  '3 digits.': '3 dígitos.',
+  'Global sequence. It increments automatically when a TXT file is downloaded.':
+    'Secuencia global. Se incrementa automáticamente al descargar un archivo TXT.',
+  'Route type': 'Tipo de recorrido',
+  'R — Rural': 'R — Rural',
+  'U — Urban': 'U — Urbano',
+  'M — Mixed': 'M — Mixto',
+  'Delivery at origin address': 'Entrega en domicilio de origen',
+  'Sets ENTREGA_DOMICILIO_ORIGEN to SI on the COT file. Leave unchecked for NO.':
+    'Establece ENTREGA_DOMICILIO_ORIGEN en SI en el archivo COT. Dejalo desmarcado para NO.',
+  'Issuer is holder at origin': 'El emisor es tenedor en el origen',
+  'Sets EMISOR_TENEDOR to 1. Default is 0 (NO).':
+    'Establece EMISOR_TENEDOR en 1. Por defecto es 0 (NO).',
+  'Recipient is holder at destination': 'El destinatario es tenedor en el destino',
+  'Sets DESTINATARIO_TENEDOR to 1 for business recipients. Consumer-final deliveries always use 0.':
+    'Establece DESTINATARIO_TENEDOR en 1 para destinatarios empresa. Las entregas a consumidor final siempre usan 0.',
+  'Review the data below, then download the TXT file. Sending the file to ARBA will be added in a later stage.':
+    'Revisá los datos de abajo y descargá el archivo TXT. El envío a ARBA se agregará en una etapa posterior.',
+  'This delivery already has a COT stored:': 'Este remito ya tiene un COT guardado:',
+  'The COT file cannot be generated yet:': 'Todavía no se puede generar el archivo COT:',
+  'Transport details': 'Datos de transporte',
+  'Customer': 'Cliente',
+  'Destination warehouse': 'Almacén destino',
+  'Review these warnings:': 'Revisá estas advertencias:',
+  'TXT file': 'Archivo TXT',
+  'Expected filename and raw content for the next COT submission.':
+    'Nombre esperado y contenido del próximo envío de COT.',
+  'Needs attention': 'Requiere atención',
+  'Ready': 'Listo',
+  'Filename': 'Nombre de archivo',
+  'TXT preview': 'Vista previa del TXT',
+  'Fix the missing data above to preview the TXT file.':
+    'Corregí los datos faltantes de arriba para ver el archivo TXT.',
+  'Download TXT': 'Descargar TXT',
+  'Downloading reserves the next global sequence number and stores the generated TXT for audit.':
+    'La descarga reserva la próxima secuencia global y guarda el TXT generado para auditoría.',
+  'COT products': 'Productos del COT',
+  'Quantities are sent in kilograms for weight products and units for the rest.':
+    'Las cantidades se envían en kilogramos para productos por peso y en unidades para el resto.',
+  'Product': 'Producto',
+  'Nomenclature code': 'Código de nomenclador',
+  'Own code / GTIN': 'Código propio / GTIN',
+  'Quantity': 'Cantidad',
+  'Net amount': 'Importe neto',
+  'Price source': 'Origen del precio',
+  'Sales order': 'Pedido de venta',
+  'Product default sale price': 'Precio de venta bruto por defecto del producto',
+  'No products to show.': 'No hay productos para mostrar.',
+  'Summary': 'Resumen',
+  'Packing slip': 'Remito',
+  'Unique code': 'Código único',
+  'Emission date': 'Fecha de emisión',
+  'Departure': 'Salida',
+  'Total to inform': 'Importe a informar',
+  'Carrier CUIT': 'CUIT transportista',
+  'License plate': 'Patente',
+  'COT parties': 'Partes del COT',
+  'Recipient': 'Destinatario',
+  'Origin': 'Origen',
+  'Destination GTIN': 'GTIN destino',
+  'Generated TXT history': 'Historial de TXT generados',
+  'No TXT files have been generated for this delivery yet.':
+    'Todavía no se generaron archivos TXT para este remito.',
+  'COT departure date': 'Fecha de salida COT',
+  'COT departure time': 'Hora de salida COT',
+  'Used as FECHA_SALIDA_TRANSPORTE in the ARBA COT file. Defaults to the delivery date when blank.':
+    'Se usa como FECHA_SALIDA_TRANSPORTE en el archivo COT de ARBA. Si queda vacía, usa la fecha del remito.',
+  'Optional 24-hour time in HHMM format.': 'Hora opcional de 24 horas en formato HHMM.',
+  'COT nomenclature code': 'Código de nomenclador COT',
+  'ARBA COT 6-digit product nomenclature code. Required for products sold on customer deliveries that need a COT.':
+    'Código de nomenclador COT de ARBA de 6 dígitos. Obligatorio para productos vendidos en remitos que necesitan COT.',
+  'COT nomenclature code must contain exactly 6 digits.': 'El código de nomenclador COT debe contener exactamente 6 dígitos.',
+  'Tax ID / CUIT': 'CUIT / Documento',
+  'Carrier CUIT used on ARBA COT files. Enter 11 digits or CUIT with hyphens.':
+    'CUIT del transportista usado en archivos COT de ARBA. Ingresá 11 dígitos o el CUIT con guiones.',
+  'COT legal name': 'Razón social COT',
+  'Name printed on ARBA COT files. Defaults to the company name when blank.':
+    'Nombre impreso en archivos COT de ARBA. Si queda vacío, usa el nombre de la empresa.',
+  'COT destination GTIN': 'GTIN destino COT',
+  'Destination GTIN used when the selected warehouse has no GTIN of its own.':
+    'GTIN destino usado cuando el almacén seleccionado no tiene un GTIN propio.',
+  'COT street': 'Calle COT',
+  'COT street number': 'Número COT',
+  'COT address complement': 'Complemento COT',
+  'COT floor': 'Piso COT',
+  'COT apartment': 'Departamento COT',
+  'COT neighborhood': 'Barrio COT',
+  'COT postal code': 'Código postal COT',
+  'COT city': 'Localidad COT',
+  'COT province': 'Provincia COT',
+  'Destination data required to generate the ARBA COT TXT file.':
+    'Datos de destino necesarios para generar el archivo TXT de COT de ARBA.',
+  'Real GTIN of the destination warehouse used in the COT file.':
+    'GTIN real del almacén destino usado en el archivo COT.',
+  'Destination GTIN must contain 8, 12, 13 or 14 digits and a valid check digit.':
+    'El GTIN destino debe contener 8, 12, 13 o 14 dígitos y un dígito verificador válido.',
+  'Choose a valid ARBA province.': 'Elegí una provincia ARBA válida.',
+  'COT settings saved.': 'Configuración COT guardada.',
+  'COT origin legal name is required.': 'La razón social de origen COT es obligatoria.',
+  'COT origin street is required.': 'La calle de origen COT es obligatoria.',
+  'COT origin street must be 40 characters or fewer.': 'La calle de origen COT debe tener 40 caracteres o menos.',
+  'Choose a valid address complement.': 'Elegí un complemento de dirección válido.',
+  'Street number must be 0 or blank when the address has no number (S/N).':
+    'El número debe ser 0 o quedar vacío cuando la dirección no tiene número (S/N).',
+  'COT origin street number must be between 1 and 5 digits.':
+    'El número de calle de origen COT debe tener entre 1 y 5 dígitos.',
+  'COT floor must be 3 characters or fewer.': 'El piso COT debe tener 3 caracteres o menos.',
+  'COT apartment must be 4 characters or fewer.': 'El departamento COT debe tener 4 caracteres o menos.',
+  'COT origin postal code is required.': 'El código postal de origen COT es obligatorio.',
+  'COT origin postal code must be 8 characters or fewer.':
+    'El código postal de origen COT debe tener 8 caracteres o menos.',
+  'COT origin city is required.': 'La localidad de origen COT es obligatoria.',
+  'COT origin city must be 50 characters or fewer.': 'La localidad de origen COT debe tener 50 caracteres o menos.',
+  'COT plant number must contain exactly 3 digits.': 'El número de planta COT debe contener exactamente 3 dígitos.',
+  'COT door number must contain exactly 3 digits.': 'El número de puerta COT debe contener exactamente 3 dígitos.',
+  'COT sequence must be between 1 and 999999.': 'La secuencia COT debe estar entre 1 y 999999.',
+  'Delivery not found.': 'No se encontró el remito.',
+  'COT is only available for sales deliveries to customers.': 'El COT solo está disponible para remitos de venta a clientes.',
+  'COT is only available for pending or shipped deliveries.':
+    'El COT solo está disponible para remitos pendientes o despachados.',
+  'The delivery does not have a valid packing slip number.': 'El remito no tiene un número de remito válido.',
+  'Configure a valid company CUIT for COT.': 'Configurá un CUIT de empresa válido para COT.',
+  'COT origin legal name was truncated to 50 characters.': 'La razón social de origen COT se truncó a 50 caracteres.',
+  'COT origin street is required in COT settings.': 'La calle de origen es obligatoria en la configuración COT.',
+  'COT origin street was truncated to 40 characters.': 'La calle de origen COT se truncó a 40 caracteres.',
+  'COT origin address complement is invalid.': 'El complemento de dirección de origen COT es inválido.',
+  'COT origin postal code is required in COT settings.':
+    'El código postal de origen es obligatorio en la configuración COT.',
+  'COT origin city is required in COT settings.': 'La localidad de origen es obligatoria en la configuración COT.',
+  'COT origin city was truncated to 50 characters.': 'La localidad de origen COT se truncó a 50 caracteres.',
+  'COT origin province is required in COT settings.': 'La provincia de origen es obligatoria en la configuración COT.',
+  'The delivery date is invalid.': 'La fecha del remito es inválida.',
+  'COT departure date is invalid.': 'La fecha de salida COT es inválida.',
+  'COT departure date must be on or after the delivery date and between yesterday and 30 days from today.':
+    'La fecha de salida COT debe ser igual o posterior a la fecha del remito y estar entre ayer y 30 días desde hoy.',
+  'COT departure time must be a valid HHMM time.': 'La hora de salida COT debe ser una hora HHMM válida.',
+  'Destination street is required for COT.': 'La calle de destino es obligatoria para el COT.',
+  'Destination street was truncated to 40 characters.': 'La calle de destino se truncó a 40 caracteres.',
+  'Destination address complement is invalid.': 'El complemento de dirección de destino es inválido.',
+  'Destination street number must be between 1 and 5 digits.':
+    'El número de calle de destino debe tener entre 1 y 5 dígitos.',
+  'Destination postal code is required for COT.': 'El código postal de destino es obligatorio para el COT.',
+  'Destination postal code was truncated to 8 characters.': 'El código postal de destino se truncó a 8 caracteres.',
+  'Destination city is required for COT.': 'La localidad de destino es obligatoria para el COT.',
+  'Destination city was truncated to 50 characters.': 'La localidad de destino se truncó a 50 caracteres.',
+  'Destination province is required and must be a valid ARBA province code.':
+    'La provincia de destino es obligatoria y debe ser un código ARBA válido.',
+  'Destination GTIN is required for COT.': 'El GTIN de destino es obligatorio para el COT.',
+  'Destination GTIN must be a valid 8, 12, 13 or 14 digit GTIN.':
+    'El GTIN de destino debe ser un GTIN válido de 8, 12, 13 o 14 dígitos.',
+  'Customer DNI is required for COT.': 'El DNI del cliente es obligatorio para el COT.',
+  'The delivery does not have a valid customer CUIT.': 'El remito no tiene un CUIT de cliente válido.',
+  'Customer name is required for COT.': 'El nombre del cliente es obligatorio para el COT.',
+  'Customer name was truncated to 50 characters.': 'El nombre del cliente se truncó a 50 caracteres.',
+  'Select a carrier with a valid CUIT in the transport details.':
+    'Seleccioná un transportista con CUIT válido en los datos de transporte.',
+  'The vehicle license plate is missing or invalid.': 'La patente del vehículo falta o es inválida.',
+  'All COT items must be linked to a product.': 'Todos los ítems del COT deben estar vinculados a un producto.',
+  'Product {product} has no COT nomenclature code (6 digits).':
+    'El producto {product} no tiene código de nomenclador COT (6 dígitos).',
+  'Product {product} has no shipped quantity for COT.': 'El producto {product} no tiene cantidad a enviar para COT.',
+  'Product {product} quantity is too large for COT.': 'La cantidad del producto {product} es demasiado grande para COT.',
+  'Product {product} has no GTIN or product code for COT.':
+    'El producto {product} no tiene GTIN ni código de producto para COT.',
+  'Product {product} own code was truncated to 25 characters.':
+    'El código propio del producto {product} se truncó a 25 caracteres.',
+  'Product {product} uses its SKU as own product code because it has no EAN/GTIN.':
+    'El producto {product} usa su SKU como código propio porque no tiene EAN/GTIN.',
+  'Product {product} has no description for COT.': 'El producto {product} no tiene descripción para COT.',
+  'Product {product} description was truncated to 40 characters.':
+    'La descripción del producto {product} se truncó a 40 caracteres.',
+  'Product {product} has no sale price for COT.': 'El producto {product} no tiene precio de venta para COT.',
+  'The delivery does not have items with products for COT.':
+    'El remito no tiene ítems con productos para COT.',
+  'The delivery total for COT must be greater than zero.': 'El total del remito para COT debe ser mayor que cero.',
+  'The delivery total is too large for COT.': 'El total del remito es demasiado grande para COT.',
 };
 
 function normalizeLocale(value) {

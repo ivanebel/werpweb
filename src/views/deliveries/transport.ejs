@@ -77,6 +77,16 @@
             <label for="tracking_number" class="form-label">Tracking number</label>
             <input id="tracking_number" name="tracking_number" type="text" maxlength="120" value="<%= delivery.tracking_number || '' %>" class="form-input" placeholder="Optional">
           </div>
+          <div>
+            <label for="cot_departure_date" class="form-label"><%= t('COT departure date') %></label>
+            <input id="cot_departure_date" name="cot_departure_date" type="date" value="<%= String(delivery.cot_departure_date || '').slice(0, 10) %>" class="form-input">
+            <p class="form-help"><%= t('Used as FECHA_SALIDA_TRANSPORTE in the ARBA COT file. Defaults to the delivery date when blank.') %></p>
+          </div>
+          <div>
+            <label for="cot_departure_time" class="form-label"><%= t('COT departure time') %></label>
+            <input id="cot_departure_time" name="cot_departure_time" type="text" inputmode="numeric" maxlength="4" value="<%= delivery.cot_departure_time || '' %>" class="form-input font-mono" placeholder="HHMM">
+            <p class="form-help"><%= t('Optional 24-hour time in HHMM format.') %></p>
+          </div>
         </div>
 
         <div class="flex flex-col-reverse justify-end gap-3 border-t border-gray-100 px-5 py-4 dark:border-gray-800 sm:flex-row md:px-6">

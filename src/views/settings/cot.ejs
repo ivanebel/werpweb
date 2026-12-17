@@ -1,0 +1,202 @@
+<%- include('/layouts/head') %>
+<%- include('/layouts/sidebar') %>
+<div class="flex min-h-screen flex-col lg:pl-[290px]">
+  <%- include('/layouts/header') %>
+  <main class="flex-1 p-4 md:p-6">
+    <div class="mx-auto max-w-[1100px]">
+      <%
+        const canEdit = ['admin', 'manager'].includes(currentUser.role);
+        const errorList = Object.values(errors || {});
+        const complements = [
+          { value: '', label: 'None' },
+          { value: 'S/N', label: 'S/N' },
+          { value: '1/2', label: '1/2' },
+          { value: '1/4', label: '1/4' },
+          { value: 'BIS', label: 'BIS' },
+        ];
+      %>
+
+      <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <h1 class="page-title"><%= t('COT settings') %></h1>
+          <p class="page-subtitle"><%= t('ARBA transport code settings used to generate the COT TXT file for customer deliveries.') %></p>
+        </div>
+        <a href="/settings" class="btn btn-secondary btn-sm">
+          <%- include('/partials/icon', { name: 'arrow-left', className: 'h-4 w-4' }) %>
+          <%= t('Back to company settings') %>
+        </a>
+      </div>
+
+      <% if (!canEdit) { %>
+        <div class="mb-5 flex items-start gap-3 rounded-xl border border-blue-light-200 bg-blue-light-50 px-4 py-3 text-sm text-blue-light-700 dark:border-blue-light-500/30 dark:bg-blue-light-500/10 dark:text-blue-light-300">
+          <%- include('/partials/icon', { name: 'info', className: 'h-5 w-5 shrink-0' }) %>
+          <p><%= t('You can view COT settings, but only administrators and managers can change them.') %></p>
+        </div>
+      <% } %>
+
+      <% if (errorList.length) { %>
+        <div class="mb-5 rounded-xl border border-error-200 bg-error-50 p-4 dark:border-error-500/30 dark:bg-error-500/10">
+          <div class="flex items-start gap-3">
+            <span class="mt-0.5 text-error-500"><%- include('/partials/icon', { name: 'exclamation-triangle', className: 'h-5 w-5' }) %></span>
+            <div>
+              <p class="text-sm font-semibold text-error-700 dark:text-error-400"><%= t('Please fix the following:') %></p>
+              <ul class="mt-1 list-inside list-disc text-sm text-error-600 dark:text-error-400">
+                <% errorList.forEach(message => { %><li><%= message %></li><% }) %>
+              </ul>
+            </div>
+          </div>
+        </div>
+      <% } %>
+
+      <div class="mb-5 rounded-xl border border-blue-light-200 bg-blue-light-50 px-4 py-3 text-sm text-blue-light-700 dark:border-blue-light-500/30 dark:bg-blue-light-500/10 dark:text-blue-light-300">
+        <%- include('/partials/icon', { name: 'info', className: 'h-4 w-4 mr-1 inline' }) %>
+        <%= t('This stage only generates and downloads the TXT file. Sending it to ARBA is not enabled yet.') %>
+      </div>
+
+      <form method="POST" action="/settings/cot">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title"><%= t('COT origin') %></h2>
+              <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('Issuer name and address used in record 02 of the COT file.') %></p>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 gap-5 p-5 md:grid-cols-2 md:p-6">
+            <div class="md:col-span-2">
+              <label for="legal_name" class="form-label"><%= t('Legal name for COT') %> <span class="text-error-500">*</span></label>
+              <input id="legal_name" name="legal_name" type="text" maxlength="50" value="<%= values.legal_name || '' %>" class="form-input <%= errors.legal_name ? 'form-input-error' : '' %>" <%= canEdit ? '' : 'readonly' %> required>
+              <% if (errors.legal_name) { %><p class="form-error"><%= errors.legal_name %></p><% } %>
+              <p class="form-help"><%= t('Maximum 50 characters.') %></p>
+            </div>
+            <div class="md:col-span-2">
+              <label for="street" class="form-label"><%= t('Street') %> <span class="text-error-500">*</span></label>
+              <input id="street" name="street" type="text" maxlength="40" value="<%= values.street || '' %>" class="form-input <%= errors.street ? 'form-input-error' : '' %>" <%= canEdit ? '' : 'readonly' %> required>
+              <% if (errors.street) { %><p class="form-error"><%= errors.street %></p><% } %>
+            </div>
+            <div>
+              <label for="street_number" class="form-label"><%= t('Street number') %> <span class="text-error-500">*</span></label>
+              <input id="street_number" name="street_number" type="text" maxlength="5" value="<%= values.street_number || '' %>" class="form-input <%= errors.street_number ? 'form-input-error' : '' %>" <%= canEdit ? '' : 'readonly' %>>
+              <% if (errors.street_number) { %><p class="form-error"><%= errors.street_number %></p><% } %>
+            </div>
+            <div>
+              <label for="address_complement" class="form-label"><%= t('Address complement') %></label>
+              <select id="address_complement" name="address_complement" class="form-select <%= errors.address_complement ? 'form-input-error' : '' %>" <%= canEdit ? '' : 'disabled' %>>
+                <% complements.forEach((option) => { %>
+                  <option value="<%= option.value %>" <%= String(values.address_complement || '') === option.value ? 'selected' : '' %>><%= t(option.label) %></option>
+                <% }) %>
+              </select>
+              <% if (errors.address_complement) { %><p class="form-error"><%= errors.address_complement %></p><% } %>
+            </div>
+            <div>
+              <label for="floor" class="form-label"><%= t('Floor') %></label>
+              <input id="floor" name="floor" type="text" maxlength="3" value="<%= values.floor || '' %>" class="form-input" <%= canEdit ? '' : 'readonly' %>>
+            </div>
+            <div>
+              <label for="apartment" class="form-label"><%= t('Apartment') %></label>
+              <input id="apartment" name="apartment" type="text" maxlength="4" value="<%= values.apartment || '' %>" class="form-input" <%= canEdit ? '' : 'readonly' %>>
+            </div>
+            <div>
+              <label for="neighborhood" class="form-label"><%= t('Neighborhood') %></label>
+              <input id="neighborhood" name="neighborhood" type="text" maxlength="30" value="<%= values.neighborhood || '' %>" class="form-input" <%= canEdit ? '' : 'readonly' %>>
+            </div>
+            <div>
+              <label for="postal_code" class="form-label"><%= t('Postal code') %> <span class="text-error-500">*</span></label>
+              <input id="postal_code" name="postal_code" type="text" maxlength="8" value="<%= values.postal_code || '' %>" class="form-input <%= errors.postal_code ? 'form-input-error' : '' %>" <%= canEdit ? '' : 'readonly' %> required>
+              <% if (errors.postal_code) { %><p class="form-error"><%= errors.postal_code %></p><% } %>
+            </div>
+            <div>
+              <label for="city" class="form-label"><%= t('City') %> <span class="text-error-500">*</span></label>
+              <input id="city" name="city" type="text" maxlength="50" value="<%= values.city || '' %>" class="form-input <%= errors.city ? 'form-input-error' : '' %>" <%= canEdit ? '' : 'readonly' %> required>
+              <% if (errors.city) { %><p class="form-error"><%= errors.city %></p><% } %>
+            </div>
+            <div>
+              <label for="province_code" class="form-label"><%= t('Province') %> <span class="text-error-500">*</span></label>
+              <select id="province_code" name="province_code" class="form-select <%= errors.province_code ? 'form-input-error' : '' %>" <%= canEdit ? '' : 'disabled' %>>
+                <option value=""><%= t('Select a province…') %></option>
+                <% provinceOptions.forEach((option) => { %>
+                  <option value="<%= option.value %>" <%= String(values.province_code || '') === option.value ? 'selected' : '' %>><%= option.label %></option>
+                <% }) %>
+              </select>
+              <% if (errors.province_code) { %><p class="form-error"><%= errors.province_code %></p><% } %>
+            </div>
+          </div>
+        </div>
+
+        <div class="card mt-5">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title"><%= t('COT file numbering') %></h2>
+              <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('Plant, door and global sequence used in the TXT filename and ARBA submission.') %></p>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 gap-5 p-5 md:grid-cols-3 md:p-6">
+            <div>
+              <label for="plant_number" class="form-label"><%= t('Plant number') %> <span class="text-error-500">*</span></label>
+              <input id="plant_number" name="plant_number" type="text" maxlength="3" inputmode="numeric" value="<%= values.plant_number || '001' %>" class="form-input font-mono <%= errors.plant_number ? 'form-input-error' : '' %>" <%= canEdit ? '' : 'readonly' %> required>
+              <% if (errors.plant_number) { %><p class="form-error"><%= errors.plant_number %></p><% } %>
+              <p class="form-help"><%= t('3 digits.') %></p>
+            </div>
+            <div>
+              <label for="door_number" class="form-label"><%= t('Door number') %> <span class="text-error-500">*</span></label>
+              <input id="door_number" name="door_number" type="text" maxlength="3" inputmode="numeric" value="<%= values.door_number || '001' %>" class="form-input font-mono <%= errors.door_number ? 'form-input-error' : '' %>" <%= canEdit ? '' : 'readonly' %> required>
+              <% if (errors.door_number) { %><p class="form-error"><%= errors.door_number %></p><% } %>
+              <p class="form-help"><%= t('3 digits.') %></p>
+            </div>
+            <div>
+              <label for="next_sequence" class="form-label"><%= t('Next sequence') %> <span class="text-error-500">*</span></label>
+              <input id="next_sequence" name="next_sequence" type="number" min="1" max="999999" step="1" value="<%= values.next_sequence || 1 %>" class="form-input font-mono <%= errors.next_sequence ? 'form-input-error' : '' %>" <%= canEdit ? '' : 'readonly' %> required>
+              <% if (errors.next_sequence) { %><p class="form-error"><%= errors.next_sequence %></p><% } %>
+              <p class="form-help"><%= t('Global sequence. It increments automatically when a TXT file is downloaded.') %></p>
+            </div>
+            <div>
+              <label for="route_type" class="form-label"><%= t('Route type') %></label>
+              <select id="route_type" name="route_type" class="form-select" <%= canEdit ? '' : 'disabled' %>>
+                <option value="R" <%= String(values.route_type || 'R') === 'R' ? 'selected' : '' %>><%= t('R — Rural') %></option>
+                <option value="U" <%= String(values.route_type || '') === 'U' ? 'selected' : '' %>><%= t('U — Urban') %></option>
+                <option value="M" <%= String(values.route_type || '') === 'M' ? 'selected' : '' %>><%= t('M — Mixed') %></option>
+              </select>
+            </div>
+            <div class="md:col-span-2">
+              <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+                <input type="checkbox" name="delivery_at_origin" value="1" class="form-checkbox mt-0.5" <%= Number(values.delivery_at_origin) === 1 ? 'checked' : '' %> <%= canEdit ? '' : 'disabled' %>>
+                <span>
+                  <span class="block text-sm font-medium text-gray-800 dark:text-gray-200"><%= t('Delivery at origin address') %></span>
+                  <span class="mt-0.5 block text-xs text-gray-500 dark:text-gray-400"><%= t('Sets ENTREGA_DOMICILIO_ORIGEN to SI on the COT file. Leave unchecked for NO.') %></span>
+                </span>
+              </label>
+            </div>
+            <div class="md:col-span-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+              <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+                <input type="checkbox" name="origin_holder" value="1" class="form-checkbox mt-0.5" <%= Number(values.origin_holder) === 1 ? 'checked' : '' %> <%= canEdit ? '' : 'disabled' %>>
+                <span>
+                  <span class="block text-sm font-medium text-gray-800 dark:text-gray-200"><%= t('Issuer is holder at origin') %></span>
+                  <span class="mt-0.5 block text-xs text-gray-500 dark:text-gray-400"><%= t('Sets EMISOR_TENEDOR to 1. Default is 0 (NO).') %></span>
+                </span>
+              </label>
+              <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+                <input type="checkbox" name="destination_holder" value="1" class="form-checkbox mt-0.5" <%= Number(values.destination_holder) === 1 ? 'checked' : '' %> <%= canEdit ? '' : 'disabled' %>>
+                <span>
+                  <span class="block text-sm font-medium text-gray-800 dark:text-gray-200"><%= t('Recipient is holder at destination') %></span>
+                  <span class="mt-0.5 block text-xs text-gray-500 dark:text-gray-400"><%= t('Sets DESTINATARIO_TENEDOR to 1 for business recipients. Consumer-final deliveries always use 0.') %></span>
+                </span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-5 flex flex-col-reverse justify-end gap-3 sm:flex-row">
+          <a href="/settings" class="btn btn-secondary"><%= t('Cancel') %></a>
+          <% if (canEdit) { %>
+            <button type="submit" class="btn btn-primary">
+              <%- include('/partials/icon', { name: 'check', className: 'h-4 w-4' }) %>
+              <%= t('Save changes') %>
+            </button>
+          <% } %>
+        </div>
+      </form>
+    </div>
+  </main>
+  <%- include('/layouts/footer') %>
+</div>
