@@ -99,21 +99,44 @@
         return true;
       }); %>
       <% if (visibleItems.length) { %>
-        <% if (group.label) { %>
-          <p class="menu-group mb-2 mt-6"><%= group.label %></p>
+        <% if (group.label) {
+             const groupId = `sidebar-group-${group.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+             const hasActive = visibleItems.some(item => item.key === active);
+        %>
+          <div class="sidebar-group" data-sidebar-group="<%= groupId %>">
+            <button
+              type="button"
+              class="menu-group-toggle"
+              data-sidebar-group-toggle
+              aria-expanded="false"
+              aria-controls="<%= groupId %>">
+              <span><%= group.label %></span>
+              <%- include('/partials/icon', { name: 'chevron-down', className: 'sidebar-group-chevron' }) %>
+            </button>
+            <ul id="<%= groupId %>" class="sidebar-group-panel space-y-1" data-sidebar-group-panel hidden>
+              <% visibleItems.forEach(item => { %>
+                <li>
+                  <a href="<%= item.href %>" class="<%= active === item.key ? 'menu-item menu-item-active' : 'menu-item' %>" title="<%= item.label %>" aria-label="<%= item.label %>">
+                    <%- include('/partials/icon', { name: item.icon, className: 'menu-icon' }) %>
+                    <span class="sidebar-text"><%= item.label %></span>
+                  </a>
+                </li>
+              <% }) %>
+            </ul>
+          </div>
         <% } else { %>
           <div class="mt-2"></div>
+          <ul class="space-y-1">
+            <% visibleItems.forEach(item => { %>
+              <li>
+                <a href="<%= item.href %>" class="<%= active === item.key ? 'menu-item menu-item-active' : 'menu-item' %>" title="<%= item.label %>" aria-label="<%= item.label %>">
+                  <%- include('/partials/icon', { name: item.icon, className: 'menu-icon' }) %>
+                  <span class="sidebar-text"><%= item.label %></span>
+                </a>
+              </li>
+            <% }) %>
+          </ul>
         <% } %>
-        <ul class="space-y-1">
-          <% visibleItems.forEach(item => { %>
-            <li>
-              <a href="<%= item.href %>" class="<%= active === item.key ? 'menu-item menu-item-active' : 'menu-item' %>" title="<%= item.label %>" aria-label="<%= item.label %>">
-                <%- include('/partials/icon', { name: item.icon, className: 'menu-icon' }) %>
-                <span class="sidebar-text"><%= item.label %></span>
-              </a>
-            </li>
-          <% }) %>
-        </ul>
       <% } %>
     <% }) %>
   </nav>
@@ -134,6 +157,53 @@
 </aside>
 <script>
   (function () {
+    const STORAGE_KEY = 'werp-sidebar-group';
+    const groups = Array.from(document.querySelectorAll('#app-sidebar [data-sidebar-group]'));
+    if (!groups.length) return;
+
+    function setOpen(targetId, persist) {
+      groups.forEach((group) => {
+        const open = targetId !== null && group.dataset.sidebarGroup === targetId;
+        const button = group.querySelector('[data-sidebar-group-toggle]');
+        const panel = group.querySelector('[data-sidebar-group-panel]');
+        if (button) button.setAttribute('aria-expanded', String(open));
+        if (panel) panel.hidden = !open;
+      });
+      if (persist) {
+        try {
+          if (targetId) localStorage.setItem(STORAGE_KEY, targetId);
+          else localStorage.removeItem(STORAGE_KEY);
+        } catch (e) {
+          /* localStorage may be unavailable */
+        }
+      }
+    }
+
+    const activeGroup = groups.find((group) => group.querySelector('.menu-item-active'));
+    let openId = null;
+    if (activeGroup) {
+      openId = activeGroup.dataset.sidebarGroup;
+    } else {
+      try {
+        openId = localStorage.getItem(STORAGE_KEY);
+      } catch (e) {
+        openId = null;
+      }
+      if (openId && !groups.some((group) => group.dataset.sidebarGroup === openId)) {
+        openId = null;
+      }
+    }
+    setOpen(openId, Boolean(activeGroup));
+
+    document.addEventListener('click', (event) => {
+      const button = event.target.closest('#app-sidebar [data-sidebar-group-toggle]');
+      if (!button) return;
+      const group = button.closest('[data-sidebar-group]');
+      if (!group) return;
+      const isOpen = button.getAttribute('aria-expanded') === 'true';
+      setOpen(isOpen ? null : group.dataset.sidebarGroup, true);
+    });
+
     const activeItem = document.querySelector('#app-sidebar .menu-item-active');
     if (activeItem && typeof activeItem.scrollIntoView === 'function') {
       activeItem.scrollIntoView({ block: 'nearest' });
