@@ -1,6 +1,6 @@
 'use strict';
 
-const { getPool } = require('../db');
+const { getPool, one } = require('../db');
 const { postStockMovement } = require('./productionStock');
 
 const round4 = (value) => Math.round((Number(value) + Number.EPSILON) * 10000) / 10000;
@@ -28,6 +28,58 @@ const SCALE_STATS_SELECT = `SELECT
     COALESCE(SUM(sr.product_id IS NULL), 0) AS unmatched
   FROM scale_records sr
   LEFT JOIN products p ON p.id = sr.product_id`;
+
+/**
+ * Summarizes unique scale labels for the same filters used by
+ * SCALE_STATS_SELECT. Repeated rows for a label contribute one item, using
+ * the latest in-range weighing when available; rows without a label stay
+ * individual records. Printed weight and price take the maximum value per
+ * label so duplicated rows that carry zero on reprints are not lost.
+ */
+function scaleUniqueStatsSql(whereSql = '') {
+  return `SELECT
+      COUNT(*) AS items,
+      COALESCE(SUM(d.real_weight), 0) AS total_real_weight,
+      COALESCE(SUM(d.printed_weight), 0) AS total_printed_weight,
+      COALESCE(SUM(d.printed_price), 0) AS total_printed_price,
+      COALESCE(AVG(CASE WHEN d.in_range = 1 THEN d.real_weight END), 0) AS average_weight,
+      COALESCE(MIN(CASE WHEN d.in_range = 1 THEN d.real_weight END), 0) AS min_weight,
+      COALESCE(MAX(CASE WHEN d.in_range = 1 THEN d.real_weight END), 0) AS max_weight
+    FROM (
+      SELECT
+        CASE
+          WHEN sr.label_id IS NOT NULL AND sr.label_id <> '' AND sr.label_id <> '0'
+            THEN CONCAT(
+              COALESCE(sr.product_id, 0),
+              '|',
+              UPPER(TRIM(COALESCE(sr.lot_number, ''))),
+              '|',
+              sr.label_id
+            )
+          ELSE CONCAT('row:', sr.id)
+        END AS dedupe_key,
+        MAX(CASE WHEN sr.in_range = 1 THEN 1 ELSE 0 END) AS in_range,
+        CAST(SUBSTRING_INDEX(
+          GROUP_CONCAT(
+            sr.real_weight
+            ORDER BY CASE WHEN sr.in_range = 1 THEN 0 ELSE 1 END,
+                     COALESCE(sr.weighed_at, sr.created_at, '1970-01-01 00:00:00') DESC,
+                     sr.id DESC
+          ),
+          ',', 1
+        ) AS DECIMAL(14,4)) AS real_weight,
+        MAX(sr.printed_weight) AS printed_weight,
+        MAX(sr.printed_price) AS printed_price
+      FROM scale_records sr
+      LEFT JOIN products p ON p.id = sr.product_id
+      ${whereSql}
+      GROUP BY dedupe_key
+    ) d`;
+}
+
+async function loadScaleUniqueStats(whereSql = '', params = []) {
+  return one(scaleUniqueStatsSql(whereSql), params);
+}
 
 /**
  * Quantity to add to stock for one scale record.
@@ -365,6 +417,8 @@ module.exports = {
   flagDuplicateLabels,
   relinkProducts,
   SCALE_STATS_SELECT,
+  scaleUniqueStatsSql,
+  loadScaleUniqueStats,
   scaleStockQuantity,
   postScaleRecordStock,
   importLegacyRows,

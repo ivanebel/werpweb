@@ -1405,6 +1405,8 @@ const ES = {
   'Filtered summary': 'Resumen filtrado',
   'Weights are shown in kilograms. Minimum, maximum and average use only in-range records.':
     'Los pesos se muestran en kilogramos. El mínimo, el máximo y el promedio consideran solo registros dentro de rango.',
+  'Weights are shown in kilograms. Totals count each label once; repeated rows are excluded. Minimum, maximum and average use only in-range records.':
+    'Los pesos se muestran en kilogramos. Los totales cuentan cada etiqueta una sola vez; se excluyen las filas repetidas. El mínimo, el máximo y el promedio consideran solo registros dentro de rango.',
   'Average weight': 'Peso promedio',
   'Minimum weight': 'Peso mínimo',
   'Maximum weight': 'Peso máximo',

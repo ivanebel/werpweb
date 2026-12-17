@@ -12,7 +12,11 @@ const productionProgress = require('../lib/productionProgress');
 const { requireRole } = require('../middleware/web');
 const config = require('../config');
 const { runScaleSync } = require('../lib/scaleSync');
-const { postScaleRecordStock, SCALE_STATS_SELECT } = require('../lib/scaleRecords');
+const {
+  postScaleRecordStock,
+  SCALE_STATS_SELECT,
+  loadScaleUniqueStats,
+} = require('../lib/scaleRecords');
 const { updateSettings } = require('../lib/settings');
 
 const round4 = materials.round4;
@@ -3325,24 +3329,27 @@ router.get('/scale-records', async (req, res, next) => {
     const filters = scaleRecordFilters(req.query);
     const { where, params, lot, product, label, range, duplicates, unmatched } = filters;
     const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-    const statsRow = await one(
-      `${SCALE_STATS_SELECT}
-        ${whereSql}`,
-      params,
-    );
+    const [statsRow, uniqueRow] = await Promise.all([
+      one(
+        `${SCALE_STATS_SELECT}
+          ${whereSql}`,
+        params,
+      ),
+      loadScaleUniqueStats(whereSql, params),
+    ]);
 
     const total = Number(statsRow.items || 0);
     const inRange = Number(statsRow.in_range || 0);
     const outOfRange = Number(statsRow.out_of_range || 0);
     const unknownRange = Number(statsRow.unknown_range || 0);
     const stats = {
-      items: total,
-      totalRealWeight: Number(statsRow.total_real_weight || 0),
-      totalPrintedWeight: Number(statsRow.total_printed_weight || 0),
-      totalPrintedPrice: Number(statsRow.total_printed_price || 0),
-      averageWeight: Number(statsRow.average_weight || 0),
-      minWeight: Number(statsRow.min_weight || 0),
-      maxWeight: Number(statsRow.max_weight || 0),
+      items: Number(uniqueRow && uniqueRow.items) || 0,
+      totalRealWeight: Number(uniqueRow && uniqueRow.total_real_weight) || 0,
+      totalPrintedWeight: Number(uniqueRow && uniqueRow.total_printed_weight) || 0,
+      totalPrintedPrice: Number(uniqueRow && uniqueRow.total_printed_price) || 0,
+      averageWeight: Number(uniqueRow && uniqueRow.average_weight) || 0,
+      minWeight: Number(uniqueRow && uniqueRow.min_weight) || 0,
+      maxWeight: Number(uniqueRow && uniqueRow.max_weight) || 0,
       labels: Number(statsRow.labels || 0),
       boxes: Number(statsRow.boxes || 0),
       pallets: Number(statsRow.pallets || 0),

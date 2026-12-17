@@ -28,6 +28,7 @@
     "test:attendance-portal-unit": "node tests/attendance-portal-unit-test.mjs",
     "test:attendance-portal": "node tests/attendance-portal-test.mjs",
     "test:scale-stock": "node tests/scale-stock-test.mjs",
+    "test:scale-records-summary": "node tests/scale-records-summary-test.mjs",
     "test:machines": "node tests/machines-test.mjs",
     "test:production-floor": "node tests/production-floor-test.mjs",
     "test:production-progress": "node tests/production-progress-test.mjs",
