@@ -152,6 +152,66 @@
     @apply h-5 w-5 shrink-0 text-current opacity-80;
   }
 
+  .calculator-panel {
+    @apply fixed overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-theme-lg dark:border-gray-700 dark:bg-gray-900;
+    z-index: 70;
+    width: 300px;
+    max-width: calc(100vw - 1rem);
+  }
+
+  .calculator-header {
+    @apply flex items-center justify-between gap-2 border-b border-gray-100 px-3 py-2.5 dark:border-gray-800;
+    cursor: move;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .calculator-panel.is-dragging .calculator-header {
+    cursor: grabbing;
+  }
+
+  .calculator-panel.is-dragging .calculator-key {
+    pointer-events: none;
+  }
+
+  .calculator-display {
+    @apply flex min-h-[88px] flex-col items-end justify-end gap-1 bg-gray-50 px-4 py-3 dark:bg-gray-950/60;
+  }
+
+  .calculator-expression {
+    @apply h-4 max-w-full truncate text-xs text-gray-400;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .calculator-value {
+    @apply max-w-full truncate text-right text-3xl font-semibold leading-none tracking-tight text-gray-900 dark:text-white;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .calculator-key {
+    @apply flex h-11 select-none items-center justify-center rounded-xl border border-gray-200 bg-white text-base font-medium text-gray-700 shadow-theme-sm transition hover:bg-gray-50 active:scale-95 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700;
+  }
+
+  [data-calculator-toggle][aria-expanded="true"] {
+    @apply border-brand-300 bg-brand-50 text-brand-600 dark:border-brand-500/40 dark:bg-brand-500/10 dark:text-brand-300;
+  }
+
+  .calculator-key-action {
+    @apply bg-gray-50 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:bg-gray-900 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200;
+  }
+
+  .calculator-key-clear {
+    @apply text-error-600 hover:bg-error-50 hover:text-error-700 dark:text-error-400 dark:hover:bg-error-500/10 dark:hover:text-error-300;
+  }
+
+  .calculator-key-operator {
+    @apply border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-300 dark:hover:bg-brand-500/20;
+  }
+
+  .calculator-key-equals {
+    @apply border-navy-900 bg-navy-900 text-white hover:bg-navy-800 dark:border-brand-500 dark:bg-brand-500 dark:text-gray-950 dark:hover:bg-brand-400;
+  }
+
   .badge {
     @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset;
   }

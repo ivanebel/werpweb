@@ -40,6 +40,10 @@
       >
     </form>
 
+    <button type="button" data-calculator-toggle class="btn-icon" aria-controls="erp-calculator" aria-expanded="false" aria-label="<%= t('Calculator') %>" title="<%= t('Calculator') %>">
+      <%- include('/partials/icon', { name: 'calculator', className: 'h-4 w-4' }) %>
+    </button>
+
     <a href="<%= gameUrl %>" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" title="<%= t('Open the gamified ERP') %>">
       GAME
     </a>
@@ -110,3 +114,4 @@
     </div>
   </div>
 </header>
+<%- include('/partials/calculator') %>

@@ -1,0 +1,56 @@
+<div
+  id="erp-calculator"
+  data-calculator
+  class="calculator-panel hidden focus:outline-none"
+  role="dialog"
+  aria-label="<%= t('Calculator') %>"
+  tabindex="-1">
+  <div class="calculator-header" data-calculator-drag title="<%= t('Drag to move') %>">
+    <div class="flex min-w-0 items-center gap-2">
+      <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300">
+        <%- include('/partials/icon', { name: 'calculator', className: 'h-4 w-4' }) %>
+      </span>
+      <span class="truncate text-sm font-semibold text-gray-800 dark:text-white/90"><%= t('Calculator') %></span>
+    </div>
+    <button
+      type="button"
+      data-calculator-close
+      class="rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-white/10 dark:hover:text-white"
+      aria-label="<%= t('Close calculator') %>"
+      title="<%= t('Close calculator') %>">
+      <%- include('/partials/icon', { name: 'x', className: 'h-4 w-4' }) %>
+    </button>
+  </div>
+
+  <div class="calculator-display">
+    <div class="calculator-expression" data-calculator-expression aria-hidden="true"></div>
+    <div class="calculator-value" data-calculator-display aria-live="polite">0</div>
+  </div>
+
+  <div class="grid grid-cols-4 gap-2 p-3">
+    <button type="button" class="calculator-key calculator-key-action calculator-key-clear" data-calc-action="clear" aria-label="<%= t('Clear calculator') %>">C</button>
+    <button type="button" class="calculator-key calculator-key-action" data-calc-action="backspace" aria-label="<%= t('Backspace') %>">⌫</button>
+    <button type="button" class="calculator-key calculator-key-operator" data-calc-action="percent" aria-label="<%= t('Percent') %>">%</button>
+    <button type="button" class="calculator-key calculator-key-operator" data-calc-action="operator" data-calc-value="/" aria-label="<%= t('Divide') %>">÷</button>
+
+    <button type="button" class="calculator-key" data-calc-action="digit" data-calc-value="7">7</button>
+    <button type="button" class="calculator-key" data-calc-action="digit" data-calc-value="8">8</button>
+    <button type="button" class="calculator-key" data-calc-action="digit" data-calc-value="9">9</button>
+    <button type="button" class="calculator-key calculator-key-operator" data-calc-action="operator" data-calc-value="*" aria-label="<%= t('Multiply') %>">×</button>
+
+    <button type="button" class="calculator-key" data-calc-action="digit" data-calc-value="4">4</button>
+    <button type="button" class="calculator-key" data-calc-action="digit" data-calc-value="5">5</button>
+    <button type="button" class="calculator-key" data-calc-action="digit" data-calc-value="6">6</button>
+    <button type="button" class="calculator-key calculator-key-operator" data-calc-action="operator" data-calc-value="-" aria-label="<%= t('Subtract') %>">−</button>
+
+    <button type="button" class="calculator-key" data-calc-action="digit" data-calc-value="1">1</button>
+    <button type="button" class="calculator-key" data-calc-action="digit" data-calc-value="2">2</button>
+    <button type="button" class="calculator-key" data-calc-action="digit" data-calc-value="3">3</button>
+    <button type="button" class="calculator-key calculator-key-operator" data-calc-action="operator" data-calc-value="+" aria-label="<%= t('Add') %>">+</button>
+
+    <button type="button" class="calculator-key calculator-key-action" data-calc-action="negate" aria-label="<%= t('Toggle sign') %>">±</button>
+    <button type="button" class="calculator-key" data-calc-action="digit" data-calc-value="0">0</button>
+    <button type="button" class="calculator-key" data-calc-action="decimal" aria-label="<%= t('Decimal separator') %>">,</button>
+    <button type="button" class="calculator-key calculator-key-equals" data-calc-action="equals" aria-label="<%= t('Equals') %>">=</button>
+  </div>
+</div>

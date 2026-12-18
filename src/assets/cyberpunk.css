@@ -935,3 +935,70 @@ html[data-palette="cyberpunk"].dark .form-input-error,
 html[data-palette="cyberpunk"].dark .form-input-error:focus {
   border-color: rgb(255 59 107 / 0.7);
 }
+
+/* ------------------------------------------------------------- calculator */
+html[data-palette="cyberpunk"].dark .calculator-panel {
+  border-color: rgb(0 229 255 / 0.18);
+  background-color: rgb(11 8 24 / 0.98);
+  background-image: linear-gradient(180deg, rgb(19 13 38 / 0.96), rgb(11 8 24 / 0.98));
+  box-shadow: 0 0 30px rgb(139 92 246 / 0.18), 0 0 50px rgb(0 229 255 / 0.06);
+}
+
+html[data-palette="cyberpunk"].dark .calculator-header {
+  border-color: var(--cp-line);
+}
+
+html[data-palette="cyberpunk"].dark .calculator-display {
+  background-color: rgb(5 3 10 / 0.65);
+}
+
+html[data-palette="cyberpunk"].dark .calculator-expression {
+  color: var(--cp-muted-2);
+}
+
+html[data-palette="cyberpunk"].dark .calculator-value {
+  color: var(--cp-ink-strong);
+  text-shadow: 0 0 14px rgb(0 229 255 / 0.22);
+}
+
+html[data-palette="cyberpunk"].dark .calculator-key {
+  border-color: var(--cp-line);
+  background-color: var(--cp-surface-2);
+  color: var(--cp-ink);
+}
+
+html[data-palette="cyberpunk"].dark .calculator-key:hover {
+  border-color: var(--cp-line-strong);
+  background-color: var(--cp-surface-3);
+}
+
+html[data-palette="cyberpunk"].dark .calculator-key-action {
+  background-color: var(--cp-surface);
+  color: var(--cp-muted);
+}
+
+html[data-palette="cyberpunk"].dark .calculator-key-clear {
+  color: var(--cp-red);
+}
+
+html[data-palette="cyberpunk"].dark .calculator-key-clear:hover {
+  background-color: rgb(255 59 107 / 0.12);
+  color: #ff8fa6;
+}
+
+html[data-palette="cyberpunk"].dark .calculator-key-operator {
+  border-color: rgb(0 229 255 / 0.35);
+  background-color: rgb(0 229 255 / 0.08);
+  color: var(--cp-cyan);
+}
+
+html[data-palette="cyberpunk"].dark .calculator-key-operator:hover {
+  background-color: rgb(0 229 255 / 0.16);
+}
+
+html[data-palette="cyberpunk"].dark .calculator-key-equals {
+  border-color: transparent;
+  background-color: var(--cp-violet);
+  background-image: linear-gradient(135deg, var(--cp-magenta), var(--cp-violet) 55%, var(--cp-cyan));
+  color: #fff;
+}

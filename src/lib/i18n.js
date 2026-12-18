@@ -5718,6 +5718,21 @@ const ES = {
   'Stock quantity is too large.': 'La cantidad de stock es demasiado grande.',
   'Product not found.': 'Producto no encontrado.',
 
+  // -------------------------------------------------------------- calculator
+  'Calculator': 'Calculadora',
+  'Drag to move': 'Arrastrar para mover',
+  'Close calculator': 'Cerrar calculadora',
+  'Clear calculator': 'Limpiar calculadora',
+  'Backspace': 'Borrar último dígito',
+  'Toggle sign': 'Cambiar signo',
+  'Decimal separator': 'Separador decimal',
+  'Percent': 'Porcentaje',
+  'Divide': 'Dividir',
+  'Multiply': 'Multiplicar',
+  'Subtract': 'Restar',
+  'Add': 'Sumar',
+  'Equals': 'Igual',
+
   // --------------------------------------------------------------- POS weights
   'Unusual weight': 'Peso inusual',
   'Extremely high weight': 'Peso extremadamente alto',
