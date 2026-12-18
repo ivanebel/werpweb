@@ -5718,6 +5718,16 @@ const ES = {
   'Stock quantity is too large.': 'La cantidad de stock es demasiado grande.',
   'Product not found.': 'Producto no encontrado.',
 
+  // --------------------------------------------------------------- POS weights
+  'Unusual weight': 'Peso inusual',
+  'Extremely high weight': 'Peso extremadamente alto',
+  'Unusual quantity: {qty} kg ({grams} g). Check before saving.': 'Cantidad inusual: {qty} kg ({grams} g). Revisá antes de guardar.',
+  'Extremely high quantity: {qty} kg ({grams} g). Check carefully before saving.':
+    'Cantidad extremadamente alta: {qty} kg ({grams} g). Revisá con cuidado antes de guardar.',
+  'Do you confirm these quantities are correct?': '¿Confirmás que estas cantidades son correctas?',
+  'Additional confirmation required for extremely high quantities:': 'Confirmación adicional requerida para cantidades extremadamente altas:',
+  'Do you confirm again that this is correct?': '¿Confirmás nuevamente que es correcto?',
+
   // ------------------------------------------------------------------ ARBA COT
   'COT settings': 'Configuración COT',
   'generated': 'generado',

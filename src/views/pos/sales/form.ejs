@@ -243,4 +243,112 @@
     </div>
   </main>
   <script src="/js/orders.js"></script>
+  <script>
+    (function () {
+      const form = document.getElementById('document-form');
+      const container = document.getElementById('line-items');
+      if (!form || !container) return;
+
+      const WEIGHT_WARNING_KG = 20;
+      const WEIGHT_EXTREME_KG = 100;
+      const qtyFormatter = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 3 });
+      const gramsFormatter = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 });
+      const messages = {
+        unusualTitle: <%- JSON.stringify(t('Unusual weight')) %>,
+        extremeTitle: <%- JSON.stringify(t('Extremely high weight')) %>,
+        review: <%- JSON.stringify(t('Unusual quantity: {qty} kg ({grams} g). Check before saving.')) %>,
+        extremeReview: <%- JSON.stringify(t('Extremely high quantity: {qty} kg ({grams} g). Check carefully before saving.')) %>,
+        confirm: <%- JSON.stringify(t('Do you confirm these quantities are correct?')) %>,
+        secondConfirm: <%- JSON.stringify(t('Additional confirmation required for extremely high quantities:')) %>,
+        secondQuestion: <%- JSON.stringify(t('Do you confirm again that this is correct?')) %>,
+      };
+
+      const formatKg = (value) => qtyFormatter.format(Number(value) || 0);
+      const formatGrams = (value) => gramsFormatter.format(Math.round((Number(value) || 0) * 1000));
+      const interpolate = (template, values) => String(template).replace(/\{(\w+)\}/g, (match, key) => (
+        values[key] !== undefined ? values[key] : match
+      ));
+
+      function lineWeight(row) {
+        const select = row.querySelector('[data-product-select]');
+        const option = select && select.selectedOptions ? select.selectedOptions[0] : null;
+        const qtyInput = row.querySelector('[data-qty]');
+        const weighted = option && option.dataset.weighted === '1';
+        const kg = Number(qtyInput && qtyInput.value || 0);
+        return {
+          row,
+          option,
+          qtyInput,
+          weighted,
+          kg: Number.isFinite(kg) ? kg : 0,
+          productName: (option && (option.dataset.name || option.textContent || '')) || '',
+        };
+      }
+
+      function updateRowWarning(row) {
+        const info = lineWeight(row);
+        const cell = info.qtyInput ? info.qtyInput.closest('td') : null;
+        if (!cell) return;
+        let warning = cell.querySelector('[data-weight-warning]');
+        if (!info.weighted || info.kg <= WEIGHT_WARNING_KG) {
+          if (warning) warning.remove();
+          return;
+        }
+        if (!warning) {
+          warning = document.createElement('p');
+          warning.dataset.weightWarning = '';
+          cell.appendChild(warning);
+        }
+        const extreme = info.kg > WEIGHT_EXTREME_KG;
+        warning.className = extreme
+          ? 'mt-1 text-[11px] font-medium leading-snug text-error-600 dark:text-error-400'
+          : 'mt-1 text-[11px] leading-snug text-warning-600 dark:text-warning-400';
+        warning.textContent = interpolate(extreme ? messages.extremeReview : messages.review, {
+          qty: formatKg(info.kg),
+          grams: formatGrams(info.kg),
+        });
+      }
+
+      function unusualLines() {
+        return Array.from(container.querySelectorAll('[data-line]'))
+          .map(lineWeight)
+          .filter((info) => info.weighted && info.kg > WEIGHT_WARNING_KG);
+      }
+
+      container.addEventListener('input', (event) => {
+        const row = event.target.closest('[data-line]');
+        if (row) updateRowWarning(row);
+      });
+      container.addEventListener('change', (event) => {
+        const row = event.target.closest('[data-line]');
+        if (row) updateRowWarning(row);
+      });
+
+      form.addEventListener('submit', (event) => {
+        const flagged = unusualLines();
+        if (!flagged.length) return;
+        const extreme = flagged.filter((info) => info.kg > WEIGHT_EXTREME_KG);
+        const describe = (info) => `${info.productName}: ${formatKg(info.kg)} kg (${formatGrams(info.kg)} g)`;
+        const message = [
+          extreme.length ? messages.extremeTitle : messages.unusualTitle,
+          ...flagged.map(describe),
+          messages.confirm,
+        ].join('\n');
+        if (!window.confirm(message)) {
+          event.preventDefault();
+          return;
+        }
+        if (extreme.length) {
+          const secondMessage = [
+            messages.secondConfirm,
+            ...extreme.map(describe),
+            messages.secondQuestion,
+          ].join('\n');
+          if (!window.confirm(secondMessage)) {
+            event.preventDefault();
+          }
+        }
+      });
+    })();
+  </script>
   <%- include('/layouts/footer') %>
