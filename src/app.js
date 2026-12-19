@@ -22,6 +22,7 @@ const payrollRoutes = require('./routes/payroll');
 const employeePayrollRoutes = require('./routes/employeePayroll');
 const shiftRoutes = require('./routes/shifts');
 const attendanceRoutes = require('./routes/attendance');
+const vacationRoutes = require('./routes/vacations');
 const productRoutes = require('./routes/products');
 const categoryRoutes = require('./routes/categories');
 const brandRoutes = require('./routes/brands');
@@ -165,6 +166,7 @@ async function createApp() {
   app.use('/payroll/employees', managementOnly, employeePayrollRoutes);
   app.use('/shifts', managementOnly, shiftRoutes);
   app.use('/attendance', managementOnly, attendanceRoutes);
+  app.use('/vacations', managementOnly, vacationRoutes);
   app.use('/products', productRoutes);
   app.use('/product-categories', categoryRoutes);
   app.use('/brands', brandRoutes);

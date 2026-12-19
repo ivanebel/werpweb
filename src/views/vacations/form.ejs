@@ -1,0 +1,88 @@
+<%- include('/layouts/head') %>
+<%- include('/layouts/sidebar') %>
+<div class="flex min-h-screen flex-col lg:pl-[290px]">
+  <%- include('/layouts/header') %>
+  <main class="flex-1 p-4 md:p-6">
+    <div class="mx-auto max-w-[760px]">
+      <%
+        const errorMessages = [...new Set(Object.values(errors || {}).filter(Boolean))];
+      %>
+      <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+        <div>
+          <h1 class="page-title"><%= t('Edit vacation') %></h1>
+          <p class="page-subtitle"><%= t('Update the employee, dates or notes for this vacation.') %></p>
+        </div>
+        <a href="<%= cancelUrl %>" class="btn btn-secondary btn-sm">
+          <%- include('/partials/icon', { name: 'arrow-left', className: 'h-4 w-4' }) %>
+          <%= t('Back') %>
+        </a>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title"><%= t('Vacation dates') %></h2>
+        </div>
+        <div class="p-5 md:p-6">
+          <% if (errorMessages.length) { %>
+            <div class="mb-4 rounded-xl border border-error-200 bg-error-50 p-4 dark:border-error-500/30 dark:bg-error-500/10">
+              <div class="flex items-start gap-3">
+                <span class="mt-0.5 text-error-500"><%- include('/partials/icon', { name: 'exclamation-triangle', className: 'h-5 w-5' }) %></span>
+                <ul class="list-inside list-disc text-sm text-error-700 dark:text-error-300">
+                  <% errorMessages.forEach((message) => { %><li><%= message %></li><% }) %>
+                </ul>
+              </div>
+            </div>
+          <% } %>
+          <form method="POST" action="<%= action %>" class="space-y-5">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input type="hidden" name="return_month" value="<%= returnMonth %>">
+            <div>
+              <label for="employee_id" class="form-label"><%= t('Employee') %> <span class="text-error-500">*</span></label>
+              <select id="employee_id" name="employee_id" class="form-select <%= errors.employee_id ? 'form-input-error' : '' %>" required>
+                <option value=""><%= t('Select an employee') %>…</option>
+                <% employees.forEach((employee) => { %>
+                  <option value="<%= employee.id %>" <%= String(row.employee_id || '') === String(employee.id) ? 'selected' : '' %>>
+                    <%= employee.last_name %>, <%= employee.first_name %> — <%= employee.employee_no %><%= employee.status === 'inactive' ? ` (${t('Inactive')})` : '' %>
+                  </option>
+                <% }) %>
+              </select>
+            </div>
+            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+              <div>
+                <label for="start_date" class="form-label"><%= t('Start date') %> <span class="text-error-500">*</span></label>
+                <input id="start_date" type="date" name="start_date" value="<%= row.start_date || '' %>" class="form-input <%= errors.start_date ? 'form-input-error' : '' %>" required>
+              </div>
+              <div>
+                <label for="end_date" class="form-label"><%= t('End date') %> <span class="text-error-500">*</span></label>
+                <input id="end_date" type="date" name="end_date" value="<%= row.end_date || '' %>" class="form-input <%= errors.end_date ? 'form-input-error' : '' %>" required>
+              </div>
+            </div>
+            <div>
+              <label for="notes" class="form-label"><%= t('Notes') %></label>
+              <textarea id="notes" name="notes" rows="3" maxlength="500" class="form-textarea" placeholder="<%= t('Optional notes about the vacation.') %>"><%= row.notes || '' %></textarea>
+            </div>
+            <div class="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
+              <a href="<%= cancelUrl %>" class="btn btn-secondary"><%= t('Cancel') %></a>
+              <button type="submit" class="btn btn-primary">
+                <%- include('/partials/icon', { name: 'check', className: 'h-4 w-4' }) %>
+                <%= t('Save changes') %>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </main>
+  <%- include('/layouts/footer') %>
+</div>
+<script>
+  (function () {
+    const start = document.getElementById('start_date');
+    const end = document.getElementById('end_date');
+    if (!start || !end) return;
+    start.addEventListener('change', () => {
+      if (!start.value) return;
+      if (!end.value || end.value < start.value) end.value = start.value;
+    });
+  })();
+</script>

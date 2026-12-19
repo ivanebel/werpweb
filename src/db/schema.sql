@@ -191,6 +191,24 @@ CREATE TABLE IF NOT EXISTS employees (
   KEY idx_employees_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS employee_vacations (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  employee_id INT UNSIGNED NOT NULL,
+  start_date  DATE NOT NULL,
+  end_date    DATE NOT NULL,
+  notes       VARCHAR(500) NULL,
+  created_by  INT UNSIGNED NULL,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_employee_vacations_employee (employee_id),
+  KEY idx_employee_vacations_dates (start_date, end_date),
+  CONSTRAINT fk_employee_vacations_employee FOREIGN KEY (employee_id)
+    REFERENCES employees (id) ON DELETE CASCADE,
+  CONSTRAINT fk_employee_vacations_user FOREIGN KEY (created_by)
+    REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS contractor_payrolls (
   id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
   payroll_no   VARCHAR(30) NOT NULL,

@@ -5718,6 +5718,33 @@ const ES = {
   'Stock quantity is too large.': 'La cantidad de stock es demasiado grande.',
   'Product not found.': 'Producto no encontrado.',
 
+  // ---------------------------------------------------------------- vacations
+  'Vacations': 'Vacaciones',
+  'vacation': 'vacación',
+  'vacations': 'vacaciones',
+  'Plan and track employee vacation dates.': 'Planificá y seguí las fechas de vacaciones de los empleados.',
+  'Select the employee and the vacation date range.': 'Seleccioná el empleado y el rango de fechas de vacaciones.',
+  'Update the employee, dates or notes for this vacation.': 'Actualizá el empleado, las fechas o las notas de estas vacaciones.',
+  'Vacation dates': 'Fechas de vacaciones',
+  'Delete vacation for {name}?': '¿Eliminar las vacaciones de {name}?',
+  'Vacation calendar': 'Calendario de vacaciones',
+  'Add vacation': 'Agregar vacaciones',
+  'Edit vacation': 'Editar vacaciones',
+  'Vacations in {month}': 'Vacaciones en {month}',
+  'No vacations scheduled in this month.': 'No hay vacaciones cargadas en este mes.',
+  'Select an employee.': 'Seleccioná un empleado.',
+  'Select a valid employee.': 'Seleccioná un empleado válido.',
+  'Enter a valid start date.': 'Ingresá una fecha de inicio válida.',
+  'Enter a valid end date.': 'Ingresá una fecha de fin válida.',
+  'End date cannot be before start date.': 'La fecha de fin no puede ser anterior a la fecha de inicio.',
+  'This employee already has a vacation overlapping those dates.':
+    'Este empleado ya tiene vacaciones que se superponen con esas fechas.',
+  'Vacation saved.': 'Vacaciones guardadas.',
+  'Vacation updated.': 'Vacaciones actualizadas.',
+  'Vacation deleted.': 'Vacaciones eliminadas.',
+  'Vacation not found.': 'No se encontraron las vacaciones.',
+  'Optional notes about the vacation.': 'Notas opcionales sobre las vacaciones.',
+
   // ----------------------------------------------------------- sales orders
   'Finalized': 'Finalizada',
   'Finalize order': 'Finalizar orden',

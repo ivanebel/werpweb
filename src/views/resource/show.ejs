@@ -307,6 +307,9 @@
                 <a href="/attendance?employee_id=<%= row.id %>" class="btn btn-secondary w-full justify-start">
                   <%- include('/partials/icon', { name: 'calendar', className: 'h-4 w-4' }) %> <%= t('Weekly attendance') %>
                 </a>
+                <a href="/vacations?employee_id=<%= row.id %>" class="btn btn-secondary w-full justify-start">
+                  <%- include('/partials/icon', { name: 'calendar', className: 'h-4 w-4' }) %> <%= t('Vacations') %>
+                </a>
                 <a href="/shifts" class="btn btn-secondary w-full justify-start">
                   <%- include('/partials/icon', { name: 'user-group', className: 'h-4 w-4' }) %> <%= t('Shift assignments') %>
                 </a>

@@ -1,0 +1,250 @@
+<%- include('/layouts/head') %>
+<%- include('/layouts/sidebar') %>
+<div class="flex min-h-screen flex-col lg:pl-[290px]">
+  <%- include('/layouts/header') %>
+  <main class="flex-1 p-4 md:p-6">
+    <div class="mx-auto max-w-[1500px]">
+      <%
+        const errorMessages = [...new Set(Object.values(errors || {}).filter(Boolean))];
+        const palette = [
+          {
+            chip: 'border-blue-light-200 bg-blue-light-50 text-blue-light-700 dark:border-blue-light-500/30 dark:bg-blue-light-500/15 dark:text-blue-light-300',
+            dot: 'bg-blue-light-500',
+          },
+          {
+            chip: 'border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-500/30 dark:bg-brand-500/15 dark:text-brand-300',
+            dot: 'bg-brand-500',
+          },
+          {
+            chip: 'border-success-200 bg-success-50 text-success-700 dark:border-success-500/30 dark:bg-success-500/15 dark:text-success-300',
+            dot: 'bg-success-500',
+          },
+          {
+            chip: 'border-warning-200 bg-warning-50 text-warning-700 dark:border-warning-500/30 dark:bg-warning-500/15 dark:text-warning-300',
+            dot: 'bg-warning-500',
+          },
+          {
+            chip: 'border-error-200 bg-error-50 text-error-700 dark:border-error-500/30 dark:bg-error-500/15 dark:text-error-300',
+            dot: 'bg-error-500',
+          },
+          {
+            chip: 'border-navy-200 bg-navy-50 text-navy-700 dark:border-navy-500/30 dark:bg-navy-500/15 dark:text-navy-300',
+            dot: 'bg-navy-500',
+          },
+        ];
+        const colorFor = (employeeId) => palette[(Number(employeeId) || 0) % palette.length];
+      %>
+
+      <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+        <div>
+          <h1 class="page-title"><%= t('Vacations') %></h1>
+          <p class="page-subtitle"><%= t('Plan and track employee vacation dates.') %></p>
+        </div>
+        <a href="/employees" class="btn btn-secondary btn-sm">
+          <%- include('/partials/icon', { name: 'user-group', className: 'h-4 w-4' }) %>
+          <%= t('Employees') %>
+        </a>
+      </div>
+
+      <div class="card mb-5">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title"><%= t('Add vacation') %></h2>
+            <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('Select the employee and the vacation date range.') %></p>
+          </div>
+        </div>
+        <div class="p-5 md:p-6">
+          <% if (errorMessages.length) { %>
+            <div class="mb-4 rounded-xl border border-error-200 bg-error-50 p-4 dark:border-error-500/30 dark:bg-error-500/10">
+              <div class="flex items-start gap-3">
+                <span class="mt-0.5 text-error-500"><%- include('/partials/icon', { name: 'exclamation-triangle', className: 'h-5 w-5' }) %></span>
+                <ul class="list-inside list-disc text-sm text-error-700 dark:text-error-300">
+                  <% errorMessages.forEach((message) => { %><li><%= message %></li><% }) %>
+                </ul>
+              </div>
+            </div>
+          <% } %>
+          <form method="POST" action="/vacations">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input type="hidden" name="return_month" value="<%= month %>">
+            <input type="hidden" name="return_employee_id" value="<%= employeeFilterId || '' %>">
+            <div class="grid grid-cols-1 items-end gap-3 md:grid-cols-12">
+              <div class="md:col-span-3">
+                <label for="employee_id" class="form-label"><%= t('Employee') %> <span class="text-error-500">*</span></label>
+                <select id="employee_id" name="employee_id" class="form-select <%= errors.employee_id ? 'form-input-error' : '' %>" required>
+                  <option value=""><%= t('Select an employee') %>…</option>
+                  <% employees.forEach((employee) => { %>
+                    <option value="<%= employee.id %>" <%= String(form.employee_id || '') === String(employee.id) ? 'selected' : '' %>>
+                      <%= employee.last_name %>, <%= employee.first_name %> — <%= employee.employee_no %><%= employee.status === 'inactive' ? ` (${t('Inactive')})` : '' %>
+                    </option>
+                  <% }) %>
+                </select>
+              </div>
+              <div class="md:col-span-2">
+                <label for="start_date" class="form-label"><%= t('Start date') %> <span class="text-error-500">*</span></label>
+                <input id="start_date" type="date" name="start_date" value="<%= form.start_date %>" class="form-input <%= errors.start_date ? 'form-input-error' : '' %>" required>
+              </div>
+              <div class="md:col-span-2">
+                <label for="end_date" class="form-label"><%= t('End date') %> <span class="text-error-500">*</span></label>
+                <input id="end_date" type="date" name="end_date" value="<%= form.end_date %>" class="form-input <%= errors.end_date ? 'form-input-error' : '' %>" required>
+              </div>
+              <div class="md:col-span-3">
+                <label for="notes" class="form-label"><%= t('Notes') %></label>
+                <input id="notes" type="text" name="notes" maxlength="500" value="<%= form.notes || '' %>" class="form-input" placeholder="<%= t('Optional notes about the vacation.') %>">
+              </div>
+              <div class="md:col-span-2">
+                <button type="submit" class="btn btn-primary w-full">
+                  <%- include('/partials/icon', { name: 'plus', className: 'h-4 w-4' }) %>
+                  <%= t('Add vacation') %>
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-5 xl:grid-cols-3">
+        <div class="card overflow-hidden xl:col-span-2">
+          <div class="card-header flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div>
+              <h2 class="card-title"><%= monthLabel %></h2>
+              <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('Vacation calendar') %></p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <a href="<%= prevUrl %>" class="btn btn-secondary btn-sm" title="<%= t('Previous month') %>">
+                <%- include('/partials/icon', { name: 'arrow-left', className: 'h-4 w-4' }) %>
+                <span class="hidden sm:inline"><%= t('Previous month') %></span>
+              </a>
+              <a href="<%= nextUrl %>" class="btn btn-secondary btn-sm" title="<%= t('Next month') %>">
+                <span class="hidden sm:inline"><%= t('Next month') %></span>
+                <%- include('/partials/icon', { name: 'arrow-right', className: 'h-4 w-4' }) %>
+              </a>
+              <% if (month !== currentMonth) { %>
+                <a href="<%= currentUrl %>" class="btn btn-ghost btn-sm"><%= t('This month') %></a>
+              <% } %>
+            </div>
+          </div>
+
+          <form method="GET" action="/vacations" class="flex flex-wrap items-end gap-3 border-b border-gray-100 px-5 py-4 dark:border-gray-800 md:px-6">
+            <div>
+              <label for="calendar_month" class="form-label"><%= t('Month') %></label>
+              <input id="calendar_month" type="month" name="month" value="<%= month %>" class="form-input sm:w-44">
+            </div>
+            <div class="min-w-0 flex-1 sm:min-w-[220px]">
+              <label for="calendar_employee" class="form-label"><%= t('Employee') %></label>
+              <select id="calendar_employee" name="employee_id" class="form-select">
+                <option value=""><%= t('All employees') %></option>
+                <% employees.forEach((employee) => { %>
+                  <option value="<%= employee.id %>" <%= String(employeeFilterId || '') === String(employee.id) ? 'selected' : '' %>>
+                    <%= employee.last_name %>, <%= employee.first_name %> — <%= employee.employee_no %>
+                  </option>
+                <% }) %>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-secondary"><%= t('Apply') %></button>
+            <% if (employeeFilterId || month !== currentMonth) { %>
+              <a href="/vacations?month=<%= month %>" class="btn btn-ghost"><%= t('Reset') %></a>
+            <% } %>
+          </form>
+
+          <div class="table-wrap">
+            <table class="w-full min-w-[860px] table-fixed border-collapse">
+              <thead>
+                <tr class="bg-gray-50 dark:bg-white/[0.02]">
+                  <% weekdayLabels.forEach((label) => { %>
+                    <th class="border-b border-gray-100 px-2 py-3 text-center text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400"><%= label %></th>
+                  <% }) %>
+                </tr>
+              </thead>
+              <tbody>
+                <% for (let week = 0; week < calendar.weeks; week += 1) { %>
+                  <tr>
+                    <% for (let col = 0; col < 7; col += 1) { const day = calendar.days[week * 7 + col]; %>
+                      <td class="h-[124px] border border-gray-100 p-2 align-top dark:border-gray-800 <%= day.inMonth ? 'bg-white dark:bg-transparent' : 'bg-gray-50/70 dark:bg-white/[0.015]' %> <%= day.isToday ? 'ring-1 ring-inset ring-brand-400' : '' %>">
+                        <div class="flex items-center justify-between gap-1">
+                          <span class="flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold <%= day.isToday ? 'bg-brand-500 text-white' : day.inMonth ? 'text-gray-700 dark:text-gray-200' : 'text-gray-300 dark:text-gray-600' %>"><%= day.day %></span>
+                          <% if (day.isToday) { %><span class="text-[10px] font-semibold uppercase tracking-wide text-brand-600 dark:text-brand-400"><%= t('Today') %></span><% } %>
+                        </div>
+                        <% if (day.vacations.length) { %>
+                          <div class="mt-1.5 space-y-1">
+                            <% day.vacations.forEach((vacation) => { const tone = colorFor(vacation.employee_id); %>
+                              <a
+                                href="/vacations/<%= vacation.id %>/edit?month=<%= month %>"
+                                class="block truncate rounded-md border px-1.5 py-1 text-[11px] font-medium transition hover:opacity-80 <%= tone.chip %>"
+                                title="<%= vacation.full_name %>: <%= h.formatDate(vacation.start_date) %> - <%= h.formatDate(vacation.end_date) %>">
+                                <%= vacation.last_name %>, <%= vacation.first_name %>
+                              </a>
+                            <% }) %>
+                          </div>
+                        <% } %>
+                      </td>
+                    <% } %>
+                  </tr>
+                <% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card overflow-hidden">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title"><%= t('Vacations in {month}', { month: monthLabel }) %></h2>
+              <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= h.pluralize(vacations.length, 'vacation') %></p>
+            </div>
+          </div>
+          <% if (vacations.length) { %>
+            <div class="divide-y divide-gray-100 dark:divide-gray-800">
+              <% vacations.forEach((vacation) => { const tone = colorFor(vacation.employee_id); %>
+                <div class="flex items-start justify-between gap-3 p-4">
+                  <div class="min-w-0">
+                    <p class="flex items-center gap-2 text-sm font-medium text-gray-800 dark:text-gray-200">
+                      <span class="h-2.5 w-2.5 shrink-0 rounded-full <%= tone.dot %>"></span>
+                      <span class="truncate"><%= vacation.last_name %>, <%= vacation.first_name %></span>
+                    </p>
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      <%= h.formatDate(vacation.start_date) %> - <%= h.formatDate(vacation.end_date) %> · <%= h.pluralize(vacation.days, 'day') %>
+                    </p>
+                    <% if (vacation.notes) { %>
+                      <p class="mt-1 text-xs text-gray-400"><%= vacation.notes %></p>
+                    <% } %>
+                  </div>
+                  <div class="flex shrink-0 items-center gap-1">
+                    <a href="/vacations/<%= vacation.id %>/edit?month=<%= month %>" class="btn-icon h-8 w-8" title="<%= t('Edit vacation') %>" aria-label="<%= t('Edit vacation') %>">
+                      <%- include('/partials/icon', { name: 'pencil', className: 'h-4 w-4' }) %>
+                    </a>
+                    <form method="POST" action="/vacations/<%= vacation.id %>/delete?month=<%= month %>" data-confirm="<%= t('Delete vacation for {name}?', { name: vacation.full_name }) %>">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <button type="submit" class="btn-icon h-8 w-8 text-error-500 hover:bg-error-50 hover:text-error-600 dark:text-error-400 dark:hover:bg-error-500/10" title="<%= t('Delete') %>" aria-label="<%= t('Delete') %>">
+                        <%- include('/partials/icon', { name: 'trash', className: 'h-4 w-4' }) %>
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              <% }) %>
+            </div>
+          <% } else { %>
+            <div class="px-6 py-12 text-center">
+              <span class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-gray-400 dark:bg-gray-800">
+                <%- include('/partials/icon', { name: 'calendar', className: 'h-6 w-6' }) %>
+              </span>
+              <p class="text-sm text-gray-500 dark:text-gray-400"><%= t('No vacations scheduled in this month.') %></p>
+            </div>
+          <% } %>
+        </div>
+      </div>
+    </div>
+  </main>
+  <%- include('/layouts/footer') %>
+</div>
+<script>
+  (function () {
+    const start = document.getElementById('start_date');
+    const end = document.getElementById('end_date');
+    if (!start || !end) return;
+    start.addEventListener('change', () => {
+      if (!start.value) return;
+      if (!end.value || end.value < start.value) end.value = start.value;
+    });
+  })();
+</script>
