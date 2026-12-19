@@ -51,10 +51,21 @@
                   <label for="sales_order_ids" class="form-label"><%= t('Sales orders') %></label>
                   <select id="sales_order_ids" name="sales_order_ids[]" multiple class="form-input h-auto min-h-[150px]">
                     <% salesOrders.forEach(opt => { %>
-                      <option value="<%= opt.id %>" <%= selectedSalesOrderIds.includes(String(opt.id)) ? 'selected' : '' %>><%= opt.order_no %> — <%= opt.company_name %></option>
+                      <option value="<%= opt.id %>" <%= selectedSalesOrderIds.includes(String(opt.id)) ? 'selected' : '' %>><%= opt.order_no %> — <%= opt.company_name %> — <%= opt.expected_date ? h.formatDate(opt.expected_date) : '-' %></option>
                     <% }) %>
                   </select>
                   <p class="form-help"><%= t('Optional reference for choosing BOMs. Hold Ctrl/Cmd to select more than one.') %></p>
+                  <div class="mt-2 flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      id="load-sales-order-boms"
+                      class="btn btn-secondary btn-sm"
+                      data-bom-suggestions-url="/manufacturing/production-orders/bom-suggestions">
+                      <%- include('/partials/icon', { name: 'download', className: 'h-4 w-4' }) %>
+                      <%= t('Load BOM lines from selected sales orders') %>
+                    </button>
+                    <span id="load-sales-order-boms-status" class="text-xs text-gray-500 dark:text-gray-400" role="status" aria-live="polite"></span>
+                  </div>
                 </div>
                 <div>
                   <label for="start_date" class="form-label"><%= t('Start date') %> <span class="text-error-500">*</span></label>
@@ -187,7 +198,23 @@
       const body = document.getElementById('line-rows');
       const addButton = document.getElementById('add-line');
       const count = document.getElementById('line-count');
+      const salesOrdersSelect = document.getElementById('sales_order_ids');
+      const loadBomsButton = document.getElementById('load-sales-order-boms');
+      const loadBomsStatus = document.getElementById('load-sales-order-boms-status');
       if (!start || !body || !addButton) return;
+
+      const messages = {
+        selectOrders: <%- JSON.stringify(t('Select at least one sales order to load BOM lines.')) %>,
+        loading: <%- JSON.stringify(t('Loading BOM lines from sales orders…')) %>,
+        noMatches: <%- JSON.stringify(t('No active BOM matches the selected sales order products.')) %>,
+        loaded: <%- JSON.stringify(t('{count} BOM lines loaded from sales orders.')) %>,
+        noBom: <%- JSON.stringify(t('No BOM found for: {products}')) %>,
+        confirmReplace: <%- JSON.stringify(t('This will replace the current BOM lines with the ones loaded from the selected sales orders. Continue?')) %>,
+        error: <%- JSON.stringify(t('Could not load BOM lines from sales orders.')) %>,
+      };
+      const interpolate = (template, values) => String(template).replace(/\{(\w+)\}/g, (match, key) => (
+        values[key] !== undefined ? values[key] : match
+      ));
 
       const lotFromISO = (value) => {
         const raw = String(value || '').trim();
@@ -236,14 +263,114 @@
         updateLineInfo(row);
       }
 
-      addButton.addEventListener('click', () => {
+      function createLineRow() {
         const rows = body.querySelectorAll('[data-line-row]');
-        if (!rows.length) return;
+        if (!rows.length) return null;
         const clone = rows[rows.length - 1].cloneNode(true);
         prepareRow(clone);
+        return clone;
+      }
+
+      addButton.addEventListener('click', () => {
+        const clone = createLineRow();
+        if (!clone) return;
         body.appendChild(clone);
         updateCount();
       });
+
+      function setLoadStatus(message, tone) {
+        if (!loadBomsStatus) return;
+        loadBomsStatus.textContent = message || '';
+        const tones = {
+          warning: 'text-xs text-warning-600 dark:text-warning-400',
+          error: 'text-xs text-error-600 dark:text-error-400',
+          success: 'text-xs text-success-600 dark:text-success-400',
+          muted: 'text-xs text-gray-500 dark:text-gray-400',
+        };
+        loadBomsStatus.className = tones[tone] || tones.muted;
+      }
+
+      async function loadBomsFromSalesOrders() {
+        if (!salesOrdersSelect || !loadBomsButton) return;
+        const ids = Array.from(salesOrdersSelect.selectedOptions)
+          .map((option) => option.value)
+          .filter(Boolean);
+        if (!ids.length) {
+          setLoadStatus(messages.selectOrders, 'warning');
+          return;
+        }
+        const hasSelectedBom = Array.from(body.querySelectorAll('select[name="line_bom_id"]'))
+          .some((select) => select.value);
+        if (hasSelectedBom && !window.confirm(messages.confirmReplace)) return;
+
+        const url = new URL(
+          loadBomsButton.dataset.bomSuggestionsUrl || '/manufacturing/production-orders/bom-suggestions',
+          window.location.origin,
+        );
+        url.searchParams.set('ids', ids.join(','));
+        setLoadStatus(messages.loading, 'muted');
+        loadBomsButton.disabled = true;
+        try {
+          const response = await fetch(url.toString(), { headers: { Accept: 'application/json' } });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const payload = await response.json();
+          const suggestions = Array.isArray(payload.suggestions) ? payload.suggestions : [];
+          const unmatched = Array.isArray(payload.unmatched) ? payload.unmatched : [];
+          const unmatchedText = unmatched
+            .map((item) => `${item.product_name}${item.sku ? ` (${item.sku})` : ''}`)
+            .join(', ');
+          if (!suggestions.length) {
+            const noMatchMessage = unmatchedText
+              ? `${messages.noMatches} ${interpolate(messages.noBom, { products: unmatchedText })}`
+              : messages.noMatches;
+            setLoadStatus(noMatchMessage, 'warning');
+            return;
+          }
+
+          const sourceRow = body.querySelector('[data-line-row]');
+          if (!sourceRow) return;
+          const newRows = [];
+          for (const suggestion of suggestions) {
+            const row = sourceRow.cloneNode(true);
+            prepareRow(row);
+            const select = row.querySelector('select[name="line_bom_id"]');
+            if (!select) continue;
+            select.value = String(suggestion.bom_id);
+            if (select.value !== String(suggestion.bom_id)) continue;
+            updateLineInfo(row);
+            const quantity = row.querySelector('input[name="line_quantity"]');
+            if (quantity) {
+              const value = Number(suggestion.quantity) || 1;
+              quantity.value = String(Math.round(value * 1000) / 1000);
+            }
+            newRows.push(row);
+          }
+          if (!newRows.length) {
+            setLoadStatus(messages.noMatches, 'warning');
+            return;
+          }
+
+          body.innerHTML = '';
+          newRows.forEach((row) => body.appendChild(row));
+          updateCount();
+          let status = interpolate(messages.loaded, { count: newRows.length });
+          if (unmatchedText) status += ` ${interpolate(messages.noBom, { products: unmatchedText })}`;
+          setLoadStatus(status, unmatched.length ? 'warning' : 'success');
+        } catch (error) {
+          setLoadStatus(messages.error, 'error');
+        } finally {
+          loadBomsButton.disabled = false;
+        }
+      }
+
+      if (loadBomsButton) {
+        loadBomsButton.addEventListener('click', loadBomsFromSalesOrders);
+      }
+      if (salesOrdersSelect) {
+        salesOrdersSelect.addEventListener('change', () => {
+          if (loadBomsStatus) loadBomsStatus.textContent = '';
+        });
+      }
 
       body.addEventListener('click', (event) => {
         const button = event.target.closest('[data-remove-line]');

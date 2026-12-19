@@ -5718,6 +5718,18 @@ const ES = {
   'Stock quantity is too large.': 'La cantidad de stock es demasiado grande.',
   'Product not found.': 'Producto no encontrado.',
 
+  // --------------------------------------------------- production order BOMs
+  'Load BOM lines from selected sales orders': 'Cargar líneas de BOM de las órdenes seleccionadas',
+  'Select at least one sales order to load BOM lines.': 'Seleccioná al menos una orden de venta para cargar las líneas de BOM.',
+  'This will replace the current BOM lines with the ones loaded from the selected sales orders. Continue?':
+    'Esto reemplazará las líneas de BOM actuales por las cargadas desde las órdenes de venta seleccionadas. ¿Continuar?',
+  'Loading BOM lines from sales orders…': 'Cargando líneas de BOM desde órdenes de venta…',
+  'No active BOM matches the selected sales order products.':
+    'Ninguna BOM activa coincide con los productos de las órdenes de venta seleccionadas.',
+  '{count} BOM lines loaded from sales orders.': '{count} líneas de BOM cargadas desde órdenes de venta.',
+  'No BOM found for: {products}': 'Sin BOM para: {products}',
+  'Could not load BOM lines from sales orders.': 'No se pudieron cargar las líneas de BOM desde órdenes de venta.',
+
   // -------------------------------------------------------------- calculator
   'Calculator': 'Calculadora',
   'Drag to move': 'Arrastrar para mover',

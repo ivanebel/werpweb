@@ -1352,6 +1352,60 @@ router.get('/production-orders', async (req, res, next) => {
   }
 });
 
+router.get('/production-orders/bom-suggestions', async (req, res, next) => {
+  try {
+    const ids = [...new Set(
+      String(req.query.ids || '')
+        .split(',')
+        .map((value) => Number.parseInt(value, 10))
+        .filter((id) => Number.isInteger(id) && id > 0),
+    )].slice(0, 250);
+    if (!ids.length) {
+      return res.json({ suggestions: [], unmatched: [] });
+    }
+
+    const placeholders = ids.map(() => '?').join(',');
+    const rows = await query(
+      `SELECT soi.product_id, p.name AS product_name, p.sku, p.unit,
+              SUM(GREATEST(COALESCE(soi.quantity, 0) - COALESCE(soi.delivered_qty, 0), 0)) AS pending_quantity,
+              (SELECT b.id
+                 FROM boms b
+                WHERE b.product_id = soi.product_id AND b.status = 'active'
+                ORDER BY b.id DESC
+                LIMIT 1) AS bom_id
+         FROM sales_order_items soi
+         JOIN sales_orders so ON so.id = soi.order_id
+         JOIN products p ON p.id = soi.product_id
+        WHERE so.id IN (${placeholders})
+          AND so.status IN ('confirmed', 'partially_delivered')
+        GROUP BY soi.product_id, p.name, p.sku, p.unit
+       HAVING pending_quantity > 0.0005
+        ORDER BY MIN(soi.id)`,
+      ids,
+    );
+
+    const suggestions = [];
+    const unmatched = [];
+    for (const row of rows) {
+      const item = {
+        product_id: Number(row.product_id),
+        product_name: row.product_name,
+        sku: row.sku || '',
+        unit: row.unit || '',
+        quantity: Number(row.pending_quantity) || 0,
+      };
+      if (row.bom_id) {
+        suggestions.push({ ...item, bom_id: Number(row.bom_id) });
+      } else {
+        unmatched.push(item);
+      }
+    }
+    return res.json({ suggestions, unmatched });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.get('/production-orders/new', async (req, res, next) => {
   try {
     const initialSalesOrderId = Number.parseInt(req.query.sales_order_id, 10);
