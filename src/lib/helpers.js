@@ -18,6 +18,7 @@ const STATUS = {
   partially_delivered: { label: 'Partially delivered', tone: 'warning' },
   partially_received: { label: 'Partially received', tone: 'warning' },
   delivered: { label: 'Delivered', tone: 'success' },
+  finalized: { label: 'Finalized', tone: 'gray' },
   received: { label: 'Received', tone: 'success' },
   cancelled: { label: 'Cancelled', tone: 'error' },
   exhausted: { label: 'Exhausted', tone: 'warning' },

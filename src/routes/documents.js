@@ -922,7 +922,10 @@ function actionsFor(config, row, locale) {
     if (['confirmed', 'partially_delivered'].includes(row.status)) {
       add('production', '', 'Generate production orders', 'secondary');
     }
-    if (!['delivered', 'cancelled'].includes(row.status)) add('status', 'cancelled', 'Cancel', 'danger', true);
+    if (row.status === 'partially_delivered') {
+      add('status', 'finalized', 'Finalize order', 'success', true);
+    }
+    if (!['delivered', 'cancelled', 'finalized'].includes(row.status)) add('status', 'cancelled', 'Cancel', 'danger', true);
   }
 
   if (config.kind === 'purchase_order') {
@@ -968,9 +971,10 @@ const TRANSITIONS = {
   sales_order: {
     draft: ['confirmed', 'cancelled'],
     confirmed: ['partially_delivered', 'delivered', 'cancelled'],
-    partially_delivered: ['delivered', 'cancelled'],
+    partially_delivered: ['delivered', 'finalized', 'cancelled'],
     delivered: [],
     cancelled: [],
+    finalized: [],
   },
   purchase_order: {
     draft: ['confirmed', 'cancelled'],

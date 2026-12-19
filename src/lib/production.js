@@ -213,7 +213,7 @@ async function createProductionFromSalesOrder(salesOrderId, userId) {
     const [orderRows] = await conn.query('SELECT * FROM sales_orders WHERE id = ?', [salesOrderId]);
     if (!orderRows.length) throw Object.assign(new Error('Sales order not found'), { status: 404 });
     const order = orderRows[0];
-    if (['cancelled', 'delivered'].includes(order.status)) {
+    if (['cancelled', 'delivered', 'finalized'].includes(order.status)) {
       throw Object.assign(new Error('This sales order can no longer be produced.'), { status: 422 });
     }
 

@@ -95,7 +95,9 @@
                     ? t('Mark this purchase invoice as received without posting stock? Use this for historical invoices.')
                     : (doc.kind === 'purchase_invoice' && a.value === 'received'
                       ? t('Receive stock for this purchase invoice? Stock will be posted for its lines.')
-                      : t('Are you sure you want to continue?')));
+                      : (doc.kind === 'sales_order' && a.action === 'status' && a.value === 'finalized'
+                        ? t('Finalize this partially delivered sales order? Remaining quantities will no longer be available for delivery.')
+                        : t('Are you sure you want to continue?'))));
               %>
               <form method="POST" action="<%= a.action === 'production' ? `${doc.basePath}/${row.id}/production` : `${doc.basePath}/${row.id}/status` %>" class="inline"<% if (a.confirm) { %> data-confirm="<%= confirmText %>"<% } %>>
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">

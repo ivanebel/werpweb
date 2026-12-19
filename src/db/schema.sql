@@ -594,7 +594,7 @@ CREATE TABLE IF NOT EXISTS sales_orders (
   expected_date  DATE NULL,
   docking_station VARCHAR(60) NULL,
   reception_at   DATETIME NULL,
-  status         ENUM('draft','confirmed','partially_delivered','delivered','cancelled') NOT NULL DEFAULT 'draft',
+  status         ENUM('draft','confirmed','partially_delivered','delivered','cancelled','finalized') NOT NULL DEFAULT 'draft',
   subtotal       DECIMAL(14,2) NOT NULL DEFAULT 0,
   discount_total DECIMAL(14,2) NOT NULL DEFAULT 0,
   tax_total      DECIMAL(14,2) NOT NULL DEFAULT 0,

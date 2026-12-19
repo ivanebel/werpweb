@@ -5718,6 +5718,12 @@ const ES = {
   'Stock quantity is too large.': 'La cantidad de stock es demasiado grande.',
   'Product not found.': 'Producto no encontrado.',
 
+  // ----------------------------------------------------------- sales orders
+  'Finalized': 'Finalizada',
+  'Finalize order': 'Finalizar orden',
+  'Finalize this partially delivered sales order? Remaining quantities will no longer be available for delivery.':
+    '¿Finalizar esta orden de venta parcialmente entregada? Las cantidades pendientes ya no estarán disponibles para entregar.',
+
   // --------------------------------------------------- production order BOMs
   'Load BOM lines from selected sales orders': 'Cargar líneas de BOM de las órdenes seleccionadas',
   'Select at least one sales order to load BOM lines.': 'Seleccioná al menos una orden de venta para cargar las líneas de BOM.',

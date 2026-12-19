@@ -941,6 +941,16 @@ async function upgradeSchema(conn, dbName) {
   }
   await addColumn(conn, dbName, 'cot_batches', 'sent_at', 'DATETIME NULL AFTER error_message');
   await conn.query('INSERT IGNORE INTO cot_settings (id) VALUES (1)');
+
+  // Sales orders that were partially delivered can be finalized manually.
+  await ensureEnumValue(
+    conn,
+    dbName,
+    'sales_orders',
+    'status',
+    'finalized',
+    "ENUM('draft','confirmed','partially_delivered','delivered','cancelled','finalized') NOT NULL DEFAULT 'draft'",
+  );
 }
 
 async function main() {

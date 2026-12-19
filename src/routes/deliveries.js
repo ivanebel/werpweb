@@ -298,7 +298,7 @@ async function refreshSalesOrderStatus(conn, salesOrderId) {
   );
   const { qty, delivered } = rows[0];
   const [orders] = await conn.query('SELECT status FROM sales_orders WHERE id = ?', [salesOrderId]);
-  if (!orders.length || orders[0].status === 'cancelled') return;
+  if (!orders.length || ['cancelled', 'finalized'].includes(orders[0].status)) return;
   let status = 'confirmed';
   if (Number(delivered) <= 0) status = 'confirmed';
   else if (Number(delivered) >= Number(qty) - 0.0001) status = 'delivered';
