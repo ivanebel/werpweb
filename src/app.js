@@ -33,6 +33,7 @@ const purchaseInvoiceRoutes = require('./routes/purchaseInvoices');
 const paymentRoutes = require('./routes/payments');
 const checkRoutes = require('./routes/checks');
 const deliveryRoutes = require('./routes/deliveries');
+const palletVoucherRoutes = require('./routes/palletVouchers');
 const carrierRoutes = require('./routes/carriers');
 const bankAccountRoutes = require('./routes/bankAccounts');
 const manufacturingRoutes = require('./routes/manufacturing');
@@ -178,6 +179,7 @@ async function createApp() {
   app.use('/payments', managementOnly, paymentRoutes);
   app.use('/checks', managementOnly, checkRoutes);
   app.use('/deliveries', deliveryRoutes);
+  app.use('/pallet-vouchers', palletVoucherRoutes);
   app.use('/carriers', requireRole('admin', 'manager'), carrierRoutes);
   app.use('/bank-accounts', requireRole('admin', 'manager'), bankAccountRoutes);
   app.use('/manufacturing', manufacturingRoutes);

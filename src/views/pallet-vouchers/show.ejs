@@ -1,0 +1,227 @@
+<%- include('/layouts/head') %>
+<%- include('/layouts/sidebar') %>
+<div class="flex min-h-screen flex-col lg:pl-[290px]">
+  <%- include('/layouts/header') %>
+  <main class="flex-1 p-4 md:p-6">
+    <div class="mx-auto max-w-[1400px]">
+      <%
+        const badge = voucher.status === 'returned'
+          ? `<span class="badge bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-500/15 dark:text-success-400">${t('Returned')}</span>`
+          : (voucher.status === 'partial'
+            ? `<span class="badge bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-500/15 dark:text-warning-400">${t('Partially returned')}</span>`
+            : `<span class="badge bg-blue-light-50 text-blue-light-700 ring-blue-light-600/20 dark:bg-blue-light-500/15 dark:text-blue-light-400">${t('Pending')}</span>`);
+      %>
+
+      <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="page-title"><%= voucher.voucher_no %></h1>
+            <%- badge %>
+          </div>
+          <p class="page-subtitle">
+            <%= voucher.customer_name %>
+            <% if (voucher.warehouse_name) { %> · <%= voucher.warehouse_name %><% if (voucher.warehouse_code) { %> (<%= voucher.warehouse_code %>)<% } %><% } %>
+            · <%= h.formatDate(voucher.voucher_date) %>
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <a href="/pallet-vouchers" class="btn btn-secondary btn-sm">
+            <%- include('/partials/icon', { name: 'arrow-left', className: 'h-4 w-4' }) %>
+            <%= t('Back') %>
+          </a>
+          <a href="/pallet-vouchers/<%= voucher.id %>/print" target="_blank" rel="noopener" class="btn btn-primary btn-sm">
+            <%- include('/partials/icon', { name: 'printer', className: 'h-4 w-4' }) %>
+            <%= t('Print') %>
+          </a>
+          <a href="/pallet-vouchers/<%= voucher.id %>/edit" class="btn btn-secondary btn-sm">
+            <%- include('/partials/icon', { name: 'pencil', className: 'h-4 w-4' }) %>
+            <%= t('Edit') %>
+          </a>
+          <% if (voucher.returned_qty === 0) { %>
+            <form method="POST" action="/pallet-vouchers/<%= voucher.id %>/delete" data-confirm="<%= t('Delete pallet voucher {number}? This cannot be undone.', { number: voucher.voucher_no }) %>">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button type="submit" class="btn btn-danger btn-sm">
+                <%- include('/partials/icon', { name: 'trash', className: 'h-4 w-4' }) %>
+                <%= t('Delete') %>
+              </button>
+            </form>
+          <% } %>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-5 xl:grid-cols-3">
+        <div class="space-y-5 xl:col-span-2">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title"><%= t('Voucher details') %></h2>
+            </div>
+            <div class="p-5 md:p-6">
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div class="rounded-xl border border-blue-light-200 bg-blue-light-50/70 p-4 dark:border-blue-light-500/30 dark:bg-blue-light-500/10">
+                  <p class="text-xs font-medium uppercase tracking-wide text-blue-light-600 dark:text-blue-light-400"><%= t('Total pallets') %></p>
+                  <p class="mt-1 text-3xl font-bold text-gray-900 dark:text-white"><%= h.formatNumber(voucher.pallet_qty, 0) %></p>
+                </div>
+                <div class="rounded-xl border border-success-200 bg-success-50/70 p-4 dark:border-success-500/30 dark:bg-success-500/10">
+                  <p class="text-xs font-medium uppercase tracking-wide text-success-600 dark:text-success-400"><%= t('Returned pallets') %></p>
+                  <p class="mt-1 text-3xl font-bold text-gray-900 dark:text-white"><%= h.formatNumber(voucher.returned_qty, 0) %></p>
+                </div>
+                <div class="rounded-xl border border-warning-200 bg-warning-50/70 p-4 dark:border-warning-500/30 dark:bg-warning-500/10">
+                  <p class="text-xs font-medium uppercase tracking-wide text-warning-600 dark:text-warning-400"><%= t('Pending pallets') %></p>
+                  <p class="mt-1 text-3xl font-bold text-gray-900 dark:text-white"><%= h.formatNumber(voucher.remaining_qty, 0) %></p>
+                </div>
+              </div>
+
+              <div class="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
+                <div>
+                  <p class="text-xs font-semibold uppercase tracking-wide text-gray-400"><%= t('Customer') %></p>
+                  <p class="mt-2 text-sm font-semibold text-gray-800 dark:text-gray-200"><%= voucher.customer_name %></p>
+                  <% if (voucher.customer_tax_id) { %><p class="mt-1 text-sm text-gray-500 dark:text-gray-400"><%= voucher.customer_tax_id_type || 'CUIT' %>: <%= voucher.customer_tax_id %></p><% } %>
+                  <% if (voucher.customer_address) { %><p class="mt-1 text-sm text-gray-500 dark:text-gray-400"><%= voucher.customer_address %></p><% } %>
+                  <% if (voucher.customer_city) { %><p class="text-sm text-gray-500 dark:text-gray-400"><%= voucher.customer_city %><%= voucher.customer_state ? ', ' + voucher.customer_state : '' %> <%= voucher.customer_postal || '' %></p><% } %>
+                  <% if (voucher.customer_contact) { %><p class="mt-1 text-sm text-gray-500 dark:text-gray-400"><%= voucher.customer_contact %></p><% } %>
+                </div>
+                <div>
+                  <p class="text-xs font-semibold uppercase tracking-wide text-gray-400"><%= t('Warehouse') %></p>
+                  <p class="mt-2 text-sm font-semibold text-gray-800 dark:text-gray-200">
+                    <%= voucher.warehouse_name || t('No warehouse assigned') %>
+                    <% if (voucher.warehouse_code) { %><span class="ml-1 font-mono text-xs font-normal text-gray-400"><%= voucher.warehouse_code %></span><% } %>
+                  </p>
+                  <% if (voucher.warehouse_address) { %><p class="mt-1 text-sm text-gray-500 dark:text-gray-400"><%= voucher.warehouse_address %></p><% } %>
+                  <% if (voucher.warehouse_city) { %><p class="text-sm text-gray-500 dark:text-gray-400"><%= voucher.warehouse_city %><%= voucher.warehouse_state ? ', ' + voucher.warehouse_state : '' %> <%= voucher.warehouse_postal || '' %></p><% } %>
+                  <% if (voucher.warehouse_contact) { %><p class="mt-1 text-sm text-gray-500 dark:text-gray-400"><%= voucher.warehouse_contact %></p><% } %>
+                  <% if (voucher.warehouse_phone) { %><p class="text-sm text-gray-500 dark:text-gray-400"><%= voucher.warehouse_phone %></p><% } %>
+                </div>
+              </div>
+
+              <dl class="mt-6 grid grid-cols-1 gap-4 border-t border-gray-100 pt-5 text-sm dark:border-gray-800 sm:grid-cols-2">
+                <div>
+                  <dt class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Voucher date') %></dt>
+                  <dd class="mt-1 font-medium text-gray-700 dark:text-gray-300"><%= h.formatDate(voucher.voucher_date) %></dd>
+                </div>
+                <div>
+                  <dt class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Delivery') %></dt>
+                  <dd class="mt-1 font-medium text-gray-700 dark:text-gray-300">
+                    <% if (voucher.delivery_id) { %>
+                      <a href="/deliveries/<%= voucher.delivery_id %>" class="link"><%= voucher.packing_slip_no || voucher.delivery_no %></a>
+                      <% if (voucher.packing_slip_no && voucher.delivery_no) { %><span class="ml-1 font-mono text-xs text-gray-400"><%= voucher.delivery_no %></span><% } %>
+                    <% } else { %>
+                      -
+                    <% } %>
+                  </dd>
+                </div>
+                <% if (voucher.order_no) { %>
+                  <div>
+                    <dt class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Sales order') %></dt>
+                    <dd class="mt-1 font-medium text-gray-700 dark:text-gray-300"><%= voucher.order_no %></dd>
+                  </div>
+                <% } %>
+                <% if (voucher.customer_order_no) { %>
+                  <div>
+                    <dt class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Customer order no.') %></dt>
+                    <dd class="mt-1 font-medium text-gray-700 dark:text-gray-300"><%= voucher.customer_order_no %></dd>
+                  </div>
+                <% } %>
+                <% if (voucher.notes) { %>
+                  <div class="sm:col-span-2">
+                    <dt class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Notes') %></dt>
+                    <dd class="mt-1 whitespace-pre-line text-gray-600 dark:text-gray-400"><%= voucher.notes %></dd>
+                  </div>
+                <% } %>
+              </dl>
+            </div>
+          </div>
+
+          <div class="card overflow-hidden">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title"><%= t('Pallet returns') %></h2>
+                <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= h.pluralize(returns.length, 'return') %></p>
+              </div>
+            </div>
+            <% if (returns.length) { %>
+              <div class="table-wrap">
+                <table class="table-base min-w-[620px]">
+                  <thead>
+                    <tr>
+                      <th class="table-th"><%= t('Return date') %></th>
+                      <th class="table-th text-right"><%= t('Quantity') %></th>
+                      <th class="table-th"><%= t('Notes') %></th>
+                      <th class="table-th"><%= t('Created by') %></th>
+                      <th class="table-th text-right"><%= t('Actions') %></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <% returns.forEach((entry) => { %>
+                      <tr class="table-row">
+                        <td class="table-td text-gray-600 dark:text-gray-300"><%= h.formatDate(entry.return_date) %></td>
+                        <td class="table-td text-right font-semibold"><%= h.formatNumber(entry.quantity, 0) %></td>
+                        <td class="table-td text-gray-500 dark:text-gray-400"><%= entry.notes || '-' %></td>
+                        <td class="table-td text-gray-500 dark:text-gray-400"><%= entry.created_by_name || '-' %></td>
+                        <td class="table-td text-right">
+                          <form method="POST" action="/pallet-vouchers/<%= voucher.id %>/returns/<%= entry.id %>/delete" data-confirm="<%= t('Delete this pallet return?') %>" class="inline">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <button type="submit" class="btn-icon h-8 w-8 text-error-500" title="<%= t('Delete') %>" aria-label="<%= t('Delete') %>">
+                              <%- include('/partials/icon', { name: 'trash', className: 'h-4 w-4' }) %>
+                            </button>
+                          </form>
+                        </td>
+                      </tr>
+                    <% }) %>
+                  </tbody>
+                </table>
+              </div>
+            <% } else { %>
+              <p class="px-6 py-10 text-center text-sm text-gray-500 dark:text-gray-400"><%= t('No pallet returns recorded yet.') %></p>
+            <% } %>
+          </div>
+        </div>
+
+        <div class="space-y-5">
+          <div class="card p-5 md:p-6">
+            <h2 class="card-title"><%= t('Register return') %></h2>
+            <% if (voucher.remaining_qty > 0) { %>
+              <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                <%= t('Pending pallets') %>: <strong class="text-warning-600 dark:text-warning-400"><%= h.formatNumber(voucher.remaining_qty, 0) %></strong>
+              </p>
+              <form method="POST" action="/pallet-vouchers/<%= voucher.id %>/returns" class="mt-4 space-y-4">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label for="return_date" class="form-label"><%= t('Return date') %></label>
+                    <input id="return_date" type="date" name="return_date" value="<%= today %>" class="form-input" required>
+                  </div>
+                  <div>
+                    <label for="return_quantity" class="form-label"><%= t('Returned quantity') %></label>
+                    <input id="return_quantity" type="number" name="quantity" min="1" max="<%= voucher.remaining_qty %>" step="1" value="<%= voucher.remaining_qty %>" class="form-input text-right" required>
+                  </div>
+                </div>
+                <div>
+                  <label for="return_notes" class="form-label"><%= t('Return notes') %></label>
+                  <input id="return_notes" type="text" name="notes" maxlength="500" class="form-input" placeholder="<%= t('Optional') %>">
+                </div>
+                <button type="submit" class="btn btn-primary w-full">
+                  <%- include('/partials/icon', { name: 'check', className: 'h-4 w-4' }) %>
+                  <%= t('Register return') %>
+                </button>
+              </form>
+            <% } else { %>
+              <div class="mt-4 rounded-xl border border-success-200 bg-success-50 p-4 text-sm font-medium text-success-700 dark:border-success-500/30 dark:bg-success-500/10 dark:text-success-400">
+                <%= t('All pallets from this voucher have been returned.') %>
+              </div>
+            <% } %>
+          </div>
+
+          <div class="card p-5 md:p-6">
+            <h2 class="card-title"><%= t('Document') %></h2>
+            <p class="mt-2 text-sm text-gray-500 dark:text-gray-400"><%= t('Print the voucher to collect the recipient signature.') %></p>
+            <a href="/pallet-vouchers/<%= voucher.id %>/print" target="_blank" rel="noopener" class="btn btn-primary mt-4 w-full">
+              <%- include('/partials/icon', { name: 'printer', className: 'h-4 w-4' }) %>
+              <%= t('Print / Save PDF') %>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+  <%- include('/layouts/footer') %>
+</div>

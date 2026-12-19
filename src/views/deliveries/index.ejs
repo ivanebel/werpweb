@@ -173,6 +173,11 @@
                         <a href="/deliveries/<%= row.id %>/pallet-slips" class="btn-icon" title="<%= t('Print pallet slips') %>">
                           <%- include('/partials/icon', { name: 'tag', className: 'h-4 w-4' }) %>
                         </a>
+                        <% if (row.customer_id && !row.supplier_id) { %>
+                          <a href="/deliveries/<%= row.id %>/pallet-voucher" class="btn-icon" title="<%= t('Pallet voucher') %>">
+                            <%- include('/partials/icon', { name: 'clipboard-list', className: 'h-4 w-4' }) %>
+                          </a>
+                        <% } %>
                       <% } %>
                     </div>
                   </td>

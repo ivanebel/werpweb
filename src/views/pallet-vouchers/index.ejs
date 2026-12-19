@@ -1,0 +1,207 @@
+<%- include('/layouts/head') %>
+<%- include('/layouts/sidebar') %>
+<div class="flex min-h-screen flex-col lg:pl-[290px]">
+  <%- include('/layouts/header') %>
+  <main class="flex-1 p-4 md:p-6">
+    <div class="mx-auto max-w-[1500px]">
+      <%
+        const statusBadge = (status) => {
+          if (status === 'returned') {
+            return `<span class="badge bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-500/15 dark:text-success-400">${t('Returned')}</span>`;
+          }
+          if (status === 'partial') {
+            return `<span class="badge bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-500/15 dark:text-warning-400">${t('Partially returned')}</span>`;
+          }
+          return `<span class="badge bg-blue-light-50 text-blue-light-700 ring-blue-light-600/20 dark:bg-blue-light-500/15 dark:text-blue-light-400">${t('Pending')}</span>`;
+        };
+      %>
+
+      <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+        <div>
+          <h1 class="page-title"><%= t('Pallet vouchers') %></h1>
+          <p class="page-subtitle"><%= t('Track physical pallets delivered to customers and pending returns by warehouse.') %></p>
+        </div>
+        <a href="/deliveries" class="btn btn-secondary btn-sm">
+          <%- include('/partials/icon', { name: 'truck', className: 'h-4 w-4' }) %>
+          <%= t('Deliveries') %>
+        </a>
+      </div>
+
+      <div class="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div class="card flex items-center gap-4 p-5">
+          <span class="kpi-icon bg-warning-50 text-warning-600 dark:bg-warning-500/15 dark:text-warning-400">
+            <%- include('/partials/icon', { name: 'tag', className: 'h-6 w-6' }) %>
+          </span>
+          <div>
+            <p class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Pending pallets') %></p>
+            <p class="mt-1 text-2xl font-bold text-gray-900 dark:text-white"><%= h.formatNumber(stats.pendingPallets, 0) %></p>
+          </div>
+        </div>
+        <div class="card flex items-center gap-4 p-5">
+          <span class="kpi-icon bg-blue-light-50 text-blue-light-600 dark:bg-blue-light-500/15 dark:text-blue-light-400">
+            <%- include('/partials/icon', { name: 'clipboard-list', className: 'h-6 w-6' }) %>
+          </span>
+          <div>
+            <p class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Pending vouchers') %></p>
+            <p class="mt-1 text-2xl font-bold text-gray-900 dark:text-white"><%= h.formatNumber(stats.pendingVouchers, 0) %></p>
+          </div>
+        </div>
+        <div class="card flex items-center gap-4 p-5">
+          <span class="kpi-icon bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">
+            <%- include('/partials/icon', { name: 'building', className: 'h-6 w-6' }) %>
+          </span>
+          <div>
+            <p class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Customers / warehouses') %></p>
+            <p class="mt-1 text-2xl font-bold text-gray-900 dark:text-white"><%= h.formatNumber(stats.locations, 0) %></p>
+          </div>
+        </div>
+        <div class="card flex items-center gap-4 p-5">
+          <span class="kpi-icon bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+            <%- include('/partials/icon', { name: 'list', className: 'h-6 w-6' }) %>
+          </span>
+          <div>
+            <p class="text-xs font-medium uppercase tracking-wide text-gray-400"><%= t('Total vouchers') %></p>
+            <p class="mt-1 text-2xl font-bold text-gray-900 dark:text-white"><%= h.formatNumber(stats.totalVouchers, 0) %></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mb-5 overflow-hidden">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title"><%= t('Pending pallets by customer and warehouse') %></h2>
+            <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= t('Use this summary to plan pallet returns.') %></p>
+          </div>
+        </div>
+        <% if (summary.length) { %>
+          <div class="table-wrap">
+            <table class="table-base min-w-[760px]">
+              <thead>
+                <tr>
+                  <th class="table-th"><%= t('Customer') %></th>
+                  <th class="table-th"><%= t('Warehouse') %></th>
+                  <th class="table-th text-right"><%= t('Vouchers') %></th>
+                  <th class="table-th text-right"><%= t('Total pallets') %></th>
+                  <th class="table-th text-right"><%= t('Returned pallets') %></th>
+                  <th class="table-th text-right"><%= t('Pending pallets') %></th>
+                </tr>
+              </thead>
+              <tbody>
+                <% summary.forEach((item) => { %>
+                  <tr class="table-row">
+                    <td class="table-td font-medium text-gray-800 dark:text-gray-200"><%= item.customer_name %></td>
+                    <td class="table-td text-gray-600 dark:text-gray-300">
+                      <%= item.warehouse_name || t('No warehouse assigned') %>
+                      <% if (item.warehouse_code) { %><span class="ml-1 font-mono text-xs text-gray-400"><%= item.warehouse_code %></span><% } %>
+                    </td>
+                    <td class="table-td text-right"><%= h.formatNumber(item.voucher_count, 0) %></td>
+                    <td class="table-td text-right"><%= h.formatNumber(item.total_pallets, 0) %></td>
+                    <td class="table-td text-right text-success-600 dark:text-success-400"><%= h.formatNumber(item.returned_pallets, 0) %></td>
+                    <td class="table-td text-right font-semibold text-warning-600 dark:text-warning-400"><%= h.formatNumber(item.pending_pallets, 0) %></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <div class="px-6 py-10 text-center text-sm text-gray-500 dark:text-gray-400"><%= t('No pallets pending return.') %></div>
+        <% } %>
+      </div>
+
+      <div class="card overflow-hidden">
+        <div class="card-header flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <h2 class="card-title"><%= t('Pallet vouchers') %></h2>
+            <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= h.pluralize(pagination.total, 'voucher') %></p>
+          </div>
+        </div>
+        <form method="GET" action="/pallet-vouchers" class="flex flex-wrap items-end gap-3 border-b border-gray-100 px-5 py-4 dark:border-gray-800 md:px-6">
+          <div class="min-w-0 flex-1 sm:min-w-[240px]">
+            <label for="q" class="form-label"><%= t('Search') %></label>
+            <input id="q" type="search" name="q" value="<%= search %>" class="form-input" placeholder="<%= t('Search voucher, delivery, customer or warehouse…') %>">
+          </div>
+          <div class="w-full sm:w-52">
+            <label for="status" class="form-label"><%= t('Status') %></label>
+            <select id="status" name="status" class="form-select">
+              <option value=""><%= t('All statuses') %></option>
+              <option value="pending" <%= activeStatus === 'pending' ? 'selected' : '' %>><%= t('Pending') %></option>
+              <option value="returned" <%= activeStatus === 'returned' ? 'selected' : '' %>><%= t('Returned') %></option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-secondary"><%= t('Apply') %></button>
+          <% if (search || activeStatus) { %><a href="/pallet-vouchers" class="btn btn-ghost"><%= t('Reset') %></a><% } %>
+        </form>
+
+        <div class="table-wrap">
+          <table class="table-base min-w-[1080px]">
+            <thead>
+              <tr>
+                <th class="table-th"><%= t('Voucher') %></th>
+                <th class="table-th"><%= t('Date') %></th>
+                <th class="table-th"><%= t('Customer') %></th>
+                <th class="table-th"><%= t('Warehouse') %></th>
+                <th class="table-th"><%= t('Delivery') %></th>
+                <th class="table-th text-right"><%= t('Total pallets') %></th>
+                <th class="table-th text-right"><%= t('Returned pallets') %></th>
+                <th class="table-th text-right"><%= t('Pending pallets') %></th>
+                <th class="table-th"><%= t('Status') %></th>
+                <th class="table-th text-right"><%= t('Actions') %></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% rows.forEach((row) => { %>
+                <tr class="table-row">
+                  <td class="table-td">
+                    <a href="/pallet-vouchers/<%= row.id %>" class="font-mono font-medium text-gray-900 hover:text-brand-600 dark:text-white/90 dark:hover:text-brand-400"><%= row.voucher_no %></a>
+                  </td>
+                  <td class="table-td text-gray-500 dark:text-gray-400"><%= h.formatDate(row.voucher_date) %></td>
+                  <td class="table-td font-medium text-gray-700 dark:text-gray-300"><%= row.customer_name %></td>
+                  <td class="table-td text-gray-600 dark:text-gray-300">
+                    <%= row.warehouse_name || t('No warehouse assigned') %>
+                    <% if (row.warehouse_code) { %><span class="ml-1 font-mono text-xs text-gray-400"><%= row.warehouse_code %></span><% } %>
+                  </td>
+                  <td class="table-td text-gray-600 dark:text-gray-300">
+                    <% if (row.delivery_id) { %>
+                      <a href="/deliveries/<%= row.delivery_id %>" class="link"><%= row.packing_slip_no || row.delivery_no %></a>
+                      <% if (row.packing_slip_no && row.delivery_no) { %><span class="mt-0.5 block font-mono text-[11px] text-gray-400"><%= row.delivery_no %></span><% } %>
+                    <% } else { %>
+                      <span class="text-gray-400">-</span>
+                    <% } %>
+                  </td>
+                  <td class="table-td text-right font-medium"><%= h.formatNumber(row.pallet_qty, 0) %></td>
+                  <td class="table-td text-right text-success-600 dark:text-success-400"><%= h.formatNumber(row.returned_qty, 0) %></td>
+                  <td class="table-td text-right font-semibold <%= row.remaining_qty > 0 ? 'text-warning-600 dark:text-warning-400' : 'text-gray-500 dark:text-gray-400' %>"><%= h.formatNumber(row.remaining_qty, 0) %></td>
+                  <td class="table-td"><%- statusBadge(row.status) %></td>
+                  <td class="table-td">
+                    <div class="flex items-center justify-end gap-1">
+                      <a href="/pallet-vouchers/<%= row.id %>" class="btn-icon" title="<%= t('View') %>">
+                        <%- include('/partials/icon', { name: 'eye', className: 'h-4 w-4' }) %>
+                      </a>
+                      <a href="/pallet-vouchers/<%= row.id %>/print" target="_blank" rel="noopener" class="btn-icon" title="<%= t('Print') %>">
+                        <%- include('/partials/icon', { name: 'printer', className: 'h-4 w-4' }) %>
+                      </a>
+                    </div>
+                  </td>
+                </tr>
+              <% }) %>
+              <% if (!rows.length) { %>
+                <tr>
+                  <td colspan="10" class="px-6 py-16 text-center">
+                    <span class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-gray-400 dark:bg-gray-800">
+                      <%- include('/partials/icon', { name: 'clipboard-list', className: 'h-6 w-6' }) %>
+                    </span>
+                    <p class="text-sm font-medium text-gray-700 dark:text-gray-300"><%= t('No pallet vouchers found.') %></p>
+                    <p class="mt-1 text-sm text-gray-400"><%= t('Create a pallet voucher from a customer delivery.') %></p>
+                  </td>
+                </tr>
+              <% } %>
+            </tbody>
+          </table>
+        </div>
+
+        <%- include('/partials/pagination', { pagination, basePath: '/pallet-vouchers', query: { q: search, status: activeStatus } }) %>
+      </div>
+    </div>
+  </main>
+  <%- include('/layouts/footer') %>
+</div>

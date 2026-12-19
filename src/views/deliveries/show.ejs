@@ -225,6 +225,15 @@
               <a href="/deliveries/<%= delivery.id %>/pallet-slips" target="_blank" rel="noopener" class="btn btn-secondary btn-sm col-span-2">
                 <%- include('/partials/icon', { name: 'tag', className: 'h-4 w-4' }) %> <%= t('Print pallet slips') %>
               </a>
+              <% if (typeof palletVoucher !== 'undefined' && palletVoucher) { %>
+                <a href="/pallet-vouchers/<%= palletVoucher.id %>" class="btn btn-secondary btn-sm col-span-2">
+                  <%- include('/partials/icon', { name: 'clipboard-list', className: 'h-4 w-4' }) %> <%= t('Pallet voucher {number}', { number: palletVoucher.voucher_no }) %>
+                </a>
+              <% } else if (delivery.customer_id && !delivery.supplier_id && delivery.status !== 'cancelled') { %>
+                <a href="/deliveries/<%= delivery.id %>/pallet-voucher" class="btn btn-secondary btn-sm col-span-2">
+                  <%- include('/partials/icon', { name: 'clipboard-list', className: 'h-4 w-4' }) %> <%= t('Create pallet voucher') %>
+                </a>
+              <% } %>
               <% if (delivery.status === 'pending') { %>
                 <a href="/deliveries/<%= delivery.id %>/edit" class="btn btn-secondary btn-sm">
                   <%- include('/partials/icon', { name: 'pencil', className: 'h-4 w-4' }) %> Edit

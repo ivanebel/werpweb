@@ -818,6 +818,49 @@ CREATE TABLE IF NOT EXISTS delivery_items (
     REFERENCES products (id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS pallet_vouchers (
+  id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  voucher_no   VARCHAR(30) NOT NULL,
+  delivery_id  INT UNSIGNED NULL,
+  customer_id  INT UNSIGNED NOT NULL,
+  warehouse_id INT UNSIGNED NULL,
+  voucher_date DATE NOT NULL,
+  pallet_qty   INT UNSIGNED NOT NULL DEFAULT 0,
+  notes        VARCHAR(500) NULL,
+  created_by   INT UNSIGNED NULL,
+  created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_pallet_vouchers_no (voucher_no),
+  UNIQUE KEY uq_pallet_vouchers_delivery (delivery_id),
+  KEY idx_pallet_vouchers_customer_warehouse (customer_id, warehouse_id),
+  KEY idx_pallet_vouchers_date (voucher_date),
+  CONSTRAINT fk_pallet_vouchers_delivery FOREIGN KEY (delivery_id)
+    REFERENCES deliveries (id) ON DELETE SET NULL,
+  CONSTRAINT fk_pallet_vouchers_customer FOREIGN KEY (customer_id)
+    REFERENCES customers (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_pallet_vouchers_warehouse FOREIGN KEY (warehouse_id)
+    REFERENCES customer_warehouses (id) ON DELETE SET NULL,
+  CONSTRAINT fk_pallet_vouchers_user FOREIGN KEY (created_by)
+    REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pallet_voucher_returns (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  voucher_id  INT UNSIGNED NOT NULL,
+  return_date DATE NOT NULL,
+  quantity    INT UNSIGNED NOT NULL DEFAULT 0,
+  notes       VARCHAR(500) NULL,
+  created_by  INT UNSIGNED NULL,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_pallet_voucher_returns_voucher (voucher_id),
+  CONSTRAINT fk_pallet_voucher_returns_voucher FOREIGN KEY (voucher_id)
+    REFERENCES pallet_vouchers (id) ON DELETE CASCADE,
+  CONSTRAINT fk_pallet_voucher_returns_user FOREIGN KEY (created_by)
+    REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS sales_invoices (
   id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
   invoice_no     VARCHAR(30) NOT NULL,

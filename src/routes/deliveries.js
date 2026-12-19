@@ -20,6 +20,7 @@ const {
   activeCai,
 } = require('../lib/packingSlips');
 const cotService = require('../lib/cot/service');
+const { suggestedPalletCount, loadVoucherByDelivery } = require('../lib/palletVouchers');
 
 const router = express.Router();
 const basePath = '/deliveries';
@@ -1189,6 +1190,7 @@ router.get('/:id(\\d+)', async (req, res, next) => {
     const delivery = await loadDelivery(req.params.id);
     if (!delivery) { return next(Object.assign(new Error(req.t('{item} not found.', { item: req.t('Delivery') })), { status: 404 })); }
     const items = await loadDeliveryItems(delivery, true);
+    const palletVoucher = await loadVoucherByDelivery(delivery.id);
     const standalone = !delivery.sales_order_id;
     const actions = [];
     if (delivery.status === 'pending') {
@@ -1228,6 +1230,7 @@ router.get('/:id(\\d+)', async (req, res, next) => {
       delivery,
       items,
       actions,
+      palletVoucher,
     });
   } catch (err) {
     next(err);
@@ -2017,6 +2020,129 @@ router.get('/:id(\\d+)/pallet-slips', async (req, res, next) => {
     });
   } catch (err) {
     next(err);
+  }
+});
+
+function voucherEligible(delivery) {
+  return Boolean(delivery && delivery.customer_id && !delivery.supplier_id);
+}
+
+async function renderPalletVoucherForm(req, res, status, { delivery, row, errors = {}, items = [] }) {
+  const pageNumber = delivery.packing_slip_no || delivery.delivery_no;
+  return res.status(status).render('pallet-vouchers/form', {
+    title: req.t('Create pallet voucher'),
+    active: 'pallet-vouchers',
+    breadcrumbs: [
+      { label: req.t('Deliveries'), href: basePath },
+      { label: pageNumber, href: `${basePath}/${delivery.id}` },
+      { label: req.t('Create pallet voucher') },
+    ],
+    mode: 'create',
+    action: `${basePath}/${delivery.id}/pallet-voucher`,
+    cancelUrl: `${basePath}/${delivery.id}`,
+    delivery,
+    row,
+    errors,
+    returnedQty: 0,
+    suggestedPallets: suggestedPalletCount(items),
+  });
+}
+
+router.get('/:id(\\d+)/pallet-voucher', async (req, res, next) => {
+  try {
+    const delivery = await loadDelivery(req.params.id);
+    if (!delivery) {
+      return next(Object.assign(new Error(req.t('{item} not found.', { item: req.t('Delivery') })), { status: 404 }));
+    }
+    if (!voucherEligible(delivery)) {
+      req.flash('error', req.t('Pallet vouchers are available for customer deliveries only.'));
+      return res.redirect(`${basePath}/${delivery.id}`);
+    }
+    const existing = await loadVoucherByDelivery(delivery.id);
+    if (existing) {
+      return res.redirect(`/pallet-vouchers/${existing.id}`);
+    }
+    const items = await loadDeliveryItems(delivery, false);
+    const suggested = suggestedPalletCount(items);
+    return await renderPalletVoucherForm(req, res, 200, {
+      delivery,
+      items,
+      row: {
+        voucher_date: delivery.delivery_date,
+        pallet_qty: suggested || 1,
+        notes: delivery.customer_order_no ? `${req.t('Customer order no.')}: ${delivery.customer_order_no}` : '',
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/:id(\\d+)/pallet-voucher', async (req, res, next) => {
+  try {
+    const delivery = await loadDelivery(req.params.id);
+    if (!delivery) {
+      return next(Object.assign(new Error(req.t('{item} not found.', { item: req.t('Delivery') })), { status: 404 }));
+    }
+    if (!voucherEligible(delivery)) {
+      req.flash('error', req.t('Pallet vouchers are available for customer deliveries only.'));
+      return res.redirect(`${basePath}/${delivery.id}`);
+    }
+    const existing = await loadVoucherByDelivery(delivery.id);
+    if (existing) {
+      req.flash('error', req.t('This delivery already has a pallet voucher.'));
+      return res.redirect(`/pallet-vouchers/${existing.id}`);
+    }
+    const items = await loadDeliveryItems(delivery, false);
+    const row = {
+      voucher_date: String(req.body.voucher_date || '').trim().slice(0, 10),
+      pallet_qty: String(req.body.pallet_qty === undefined || req.body.pallet_qty === null ? '' : req.body.pallet_qty).trim(),
+      notes: String(req.body.notes || '').trim().slice(0, 500),
+    };
+    const errors = {};
+    const voucherDate = parseDateInput(row.voucher_date);
+    if (!voucherDate) errors.voucher_date = req.t('Enter a valid voucher date.');
+    const palletQty = /^\d+$/.test(row.pallet_qty) ? Number.parseInt(row.pallet_qty, 10) : 0;
+    if (!Number.isInteger(palletQty) || palletQty <= 0 || palletQty > 99999) {
+      errors.pallet_qty = req.t('Enter a pallet quantity greater than zero.');
+    }
+    if (Object.keys(errors).length) {
+      return await renderPalletVoucherForm(req, res, 422, { delivery, items, row, errors });
+    }
+
+    const voucherId = await withTransaction(async (conn) => {
+      const voucherNo = await nextNumber({
+        prefix: 'PAL',
+        table: 'pallet_vouchers',
+        column: 'voucher_no',
+        date: voucherDate,
+        conn,
+      });
+      const [result] = await conn.query(
+        `INSERT INTO pallet_vouchers
+           (voucher_no, delivery_id, customer_id, warehouse_id, voucher_date, pallet_qty, notes, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          voucherNo,
+          delivery.id,
+          delivery.customer_id,
+          delivery.warehouse_id || null,
+          voucherDate,
+          palletQty,
+          row.notes || null,
+          req.session.user.id,
+        ],
+      );
+      return result.insertId;
+    });
+    req.flash('success', req.t('Pallet voucher saved.'));
+    return res.redirect(`/pallet-vouchers/${voucherId}`);
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') {
+      req.flash('error', req.t('This delivery already has a pallet voucher.'));
+      return res.redirect(`${basePath}/${req.params.id}`);
+    }
+    return next(err);
   }
 });
 
