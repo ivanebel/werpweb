@@ -1,10 +1,13 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const express = require('express');
 const { query, one, withTransaction } = require('../db');
 const { todayISO, formatMoney } = require('../lib/helpers');
 const { requireRole } = require('../middleware/web');
 const taxes = require('../lib/taxes');
+const taxBooks = require('../lib/taxBooks');
+const { renderTaxBookExcel } = require('../lib/taxBookExcel');
 
 const router = express.Router();
 const adminOnly = requireRole('admin');
@@ -1556,6 +1559,100 @@ router.post('/jurisdictions/:id(\\d+)/delete', adminOnly, async (req, res, next)
     return res.redirect(`${basePath}/settings`);
   } catch (error) {
     next(error);
+  }
+});
+
+// ------------------------------------------------------------------ IVA books
+function shiftPeriod(period, offset) {
+  const [year, month] = String(period).split('-').map(Number);
+  const shifted = new Date(Date.UTC(year, month - 1 + offset, 1));
+  return shifted.toISOString().slice(0, 7);
+}
+
+function periodLabel(period) {
+  const [year, month] = String(period).split('-').map(Number);
+  const names = [
+    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+  ];
+  return `${names[month - 1] || month} ${year}`;
+}
+
+const BOOK_DESCRIPTIONS = {
+  purchases: 'Comprobantes de compra recibidos, con IVA por alícuota y percepciones.',
+  sales: 'Facturas, notas de crédito y débito emitidas desde el ERP.',
+  pos: 'Tickets y notas de crédito del punto de venta, sin documentos no fiscales ni recibos.',
+  withholdings: 'Retenciones aplicadas por clientes, agrupadas por tipo.',
+};
+
+router.get('/books', manageTaxes, async (req, res, next) => {
+  try {
+    const parsed = taxBooks.parsePeriod(req.query.period);
+    const books = await taxBooks.buildAllTaxBooks(parsed.period);
+    const list = taxBooks.BOOK_TYPES.map((type) => books[type]);
+    res.render('finance/taxes/books/index', {
+      title: 'Libros de IVA',
+      active: 'finance-taxes',
+      breadcrumbs: [
+        { label: req.t('Taxes'), href: basePath },
+        { label: 'Libros de IVA' },
+      ],
+      period: parsed.period,
+      periodLabel: periodLabel(parsed.period),
+      previousPeriod: shiftPeriod(parsed.period, -1),
+      nextPeriod: shiftPeriod(parsed.period, 1),
+      books: list,
+      descriptions: BOOK_DESCRIPTIONS,
+      money: moneyFor(req, res),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/books/:book/export', manageTaxes, async (req, res, next) => {
+  try {
+    const bookType = String(req.params.book || '');
+    if (!taxBooks.BOOK_TYPES.includes(bookType)) {
+      return next(Object.assign(new Error('Unknown tax book.'), { status: 404 }));
+    }
+    const parsed = taxBooks.parsePeriod(req.query.period);
+    const book = await taxBooks.buildTaxBook(bookType, parsed.period);
+    if (book.errors && book.errors.length) {
+      req.flash('error', 'El libro tiene errores pendientes de corrección y no se puede descargar.');
+      return res.redirect(`${basePath}/books?period=${encodeURIComponent(parsed.period)}`);
+    }
+    const { buffer, fileName } = await renderTaxBookExcel(book);
+    const hash = crypto.createHash('sha256').update(buffer).digest('hex');
+    await query(
+      `INSERT INTO tax_book_exports
+         (book_type, period, file_name, row_count, totals_json, warnings_json,
+          template_version, file_sha256, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, 'v1', ?, ?)`,
+      [
+        book.book,
+        book.period,
+        fileName,
+        book.rows.length,
+        JSON.stringify(book.totals || {}),
+        JSON.stringify(book.warnings || []),
+        hash,
+        req.session.user.id,
+      ],
+    );
+    const safeName = fileName.replace(/["\r\n]/g, '_');
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+    );
+    res.setHeader('Content-Length', String(buffer.length));
+    return res.send(buffer);
+  } catch (error) {
+    return next(error);
   }
 });
 

@@ -1364,6 +1364,9 @@ router.post('/locations', async (req, res, next) => {
       legacy_pos_number: Number.parseInt(req.body.legacy_pos_number, 10) > 0
         ? Number.parseInt(req.body.legacy_pos_number, 10)
         : null,
+      fiscal_point_of_sale: Number.parseInt(req.body.fiscal_point_of_sale, 10) > 0
+        ? Number.parseInt(req.body.fiscal_point_of_sale, 10)
+        : null,
       address_line1: String(req.body.address_line1 || '').trim().slice(0, 190) || null,
       city: String(req.body.city || '').trim().slice(0, 100) || null,
       state: String(req.body.state || '').trim().slice(0, 100) || null,
@@ -1407,12 +1410,13 @@ router.post('/locations', async (req, res, next) => {
 
     const result = await query(
       `INSERT INTO pos_locations
-         (code, name, legacy_pos_number, address_line1, city, state, postal_code, phone, status, notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (code, name, legacy_pos_number, fiscal_point_of_sale, address_line1, city, state, postal_code, phone, status, notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         data.code,
         data.name,
         data.legacy_pos_number,
+        data.fiscal_point_of_sale,
         data.address_line1,
         data.city,
         data.state,
@@ -1510,6 +1514,9 @@ router.post('/locations/:id(\\d+)', async (req, res, next) => {
       legacy_pos_number: Number.parseInt(req.body.legacy_pos_number, 10) > 0
         ? Number.parseInt(req.body.legacy_pos_number, 10)
         : null,
+      fiscal_point_of_sale: Number.parseInt(req.body.fiscal_point_of_sale, 10) > 0
+        ? Number.parseInt(req.body.fiscal_point_of_sale, 10)
+        : null,
       address_line1: String(req.body.address_line1 || '').trim().slice(0, 190) || null,
       city: String(req.body.city || '').trim().slice(0, 100) || null,
       state: String(req.body.state || '').trim().slice(0, 100) || null,
@@ -1557,13 +1564,14 @@ router.post('/locations/:id(\\d+)', async (req, res, next) => {
 
     await query(
       `UPDATE pos_locations
-          SET code = ?, name = ?, legacy_pos_number = ?, address_line1 = ?, city = ?, state = ?,
-              postal_code = ?, phone = ?, status = ?, notes = ?
+          SET code = ?, name = ?, legacy_pos_number = ?, fiscal_point_of_sale = ?,
+              address_line1 = ?, city = ?, state = ?, postal_code = ?, phone = ?, status = ?, notes = ?
         WHERE id = ?`,
       [
         data.code,
         data.name,
         data.legacy_pos_number,
+        data.fiscal_point_of_sale,
         data.address_line1,
         data.city,
         data.state,

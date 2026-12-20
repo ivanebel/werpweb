@@ -33,6 +33,10 @@
           <p class="mt-1 text-xs text-gray-400"><%= t('Based on issued sales invoices, POS sales when enabled, received purchase invoices and customer payment withholdings. Not a statutory tax return.') %></p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          <a href="/finance/taxes/books" class="btn btn-primary btn-sm">
+            <%- include('/partials/icon', { name: 'clipboard-list', className: 'h-4 w-4' }) %>
+            Libros de IVA
+          </a>
           <a href="/finance/taxes/perceptions?<%= `from=${range.from}&to=${range.to}` %>" class="btn btn-secondary btn-sm">
             <%- include('/partials/icon', { name: 'receipt', className: 'h-4 w-4' }) %>
             <%= t('IIBB perceptions') %>

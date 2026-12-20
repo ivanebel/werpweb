@@ -501,6 +501,11 @@ async function upgradeSchema(conn, dbName) {
   }
 
   // --------------------------------------------------------------- VAT rates
+  if (await indexExists(conn, dbName, 'vat_rates', 'uq_vat_rates_rate')) {
+    await conn.query('ALTER TABLE vat_rates DROP INDEX uq_vat_rates_rate');
+    console.log('[migrate] dropped unique vat_rates.rate (multiple VAT treatments share 0%)');
+  }
+  await addIndex(conn, dbName, 'vat_rates', 'idx_vat_rates_rate', 'KEY `idx_vat_rates_rate` (`rate`)');
   const {
     VAT_RATES,
     DEFAULT_VAT_CODE,
@@ -950,6 +955,39 @@ async function upgradeSchema(conn, dbName) {
     'status',
     'finalized',
     "ENUM('draft','confirmed','partially_delivered','delivered','cancelled','finalized') NOT NULL DEFAULT 'draft'",
+  );
+
+  // ------------------------------------------------------------ VAT books
+  await addColumn(
+    conn,
+    dbName,
+    'purchase_invoices',
+    'currency_code',
+    "CHAR(3) NOT NULL DEFAULT 'ARS' AFTER total",
+  );
+  await addColumn(
+    conn,
+    dbName,
+    'purchase_invoices',
+    'exchange_rate',
+    'DECIMAL(14,6) NOT NULL DEFAULT 1.000000 AFTER currency_code',
+  );
+  await addColumn(
+    conn,
+    dbName,
+    'pos_locations',
+    'fiscal_point_of_sale',
+    'INT UNSIGNED NULL AFTER legacy_pos_number',
+  );
+  await addColumn(conn, dbName, 'pos_sales', 'customer_doc_type', 'VARCHAR(10) NULL AFTER customer_name');
+  await addColumn(conn, dbName, 'pos_sales', 'customer_doc_number', 'VARCHAR(60) NULL AFTER customer_doc_type');
+  await addColumn(conn, dbName, 'pos_sales', 'customer_vat_situation', 'VARCHAR(10) NULL AFTER customer_doc_number');
+  await addColumn(
+    conn,
+    dbName,
+    'payment_adjustments',
+    'withholding_date',
+    'DATE NULL AFTER reference',
   );
 }
 

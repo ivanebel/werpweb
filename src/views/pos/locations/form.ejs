@@ -60,6 +60,12 @@
               <p class="form-help"><%= t('Number used by the old POS system. Required to import historical sales into this shop.') %></p>
               <% if (errors.legacy_pos_number) { %><p class="form-error"><%= errors.legacy_pos_number %></p><% } %>
             </div>
+            <div>
+              <label for="fiscal_point_of_sale" class="form-label">Punto de venta fiscal</label>
+              <input id="fiscal_point_of_sale" name="fiscal_point_of_sale" type="number" min="1" step="1" value="<%= row.fiscal_point_of_sale || '' %>" class="form-input" placeholder="Ej. 5">
+              <p class="form-help">Punto de venta que se informa en el Libro de Ventas POS (no usar el número legacy).</p>
+              <% if (errors.fiscal_point_of_sale) { %><p class="form-error"><%= errors.fiscal_point_of_sale %></p><% } %>
+            </div>
             <div class="md:col-span-2">
               <label for="address_line1" class="form-label"><%= t('Address') %></label>
               <input id="address_line1" name="address_line1" value="<%= row.address_line1 || '' %>" maxlength="190" class="form-input" placeholder="<%= t('Street address') %>">

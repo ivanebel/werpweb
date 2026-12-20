@@ -5,7 +5,7 @@ const config = require('../config');
 const { getSettings } = require('../lib/settings');
 const helpers = require('../lib/helpers');
 const i18n = require('../lib/i18n');
-const { VAT_RATE_OPTIONS } = require('../lib/vatRates');
+const { VAT_RATE_OPTIONS, VAT_TREATMENT_OPTIONS } = require('../lib/vatRates');
 
 function locale(req, res, next) {
   const selected = i18n.getRequestLocale(req);
@@ -65,6 +65,7 @@ async function webLocals(req, res, next) {
       : (localHost ? 'http://127.0.0.1:3100/game/' : '/game/');
     res.locals.query = req.query || {};
     res.locals.vatRateOptions = VAT_RATE_OPTIONS;
+    res.locals.vatTreatmentOptions = VAT_TREATMENT_OPTIONS;
     res.locals.money = (v) => h.formatMoney(v, currency);
     res.locals.compactMoney = (v) => h.compactMoney(v, currency);
     res.locals.statusBadge = h.statusBadge;

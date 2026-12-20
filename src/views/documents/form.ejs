@@ -15,10 +15,16 @@
         const supportsPackUnits = doc.kind === 'purchase_order' || doc.kind === 'sales_order';
         const isPurchaseOrder = doc.kind === 'purchase_order';
         const filterProductsBySupplier = doc.kind === 'purchase_order' || doc.kind === 'purchase_invoice';
-        const standardVatValues = (vatRateOptions || []).map((option) => String(option.value));
-        const defaultVatValue = standardVatValues.includes(Number(defaultTaxRate || 0).toFixed(2))
-          ? Number(defaultTaxRate || 0).toFixed(2)
-          : '21.00';
+        const vatOptions = vatTreatmentOptions || [];
+        const vatCodeForRate = (rate) => {
+          const value = Number(rate || 0);
+          const match = vatOptions.find((option) => Math.abs(Number(option.rate) - value) < 0.005
+            && String(option.code || option.value) === '0003')
+            || vatOptions.find((option) => Math.abs(Number(option.rate) - value) < 0.005);
+          return match ? String(match.code || match.value) : '';
+        };
+        const defaultVatCode = vatCodeForRate(defaultTaxRate) || '0005';
+        const defaultVatValue = Number(defaultTaxRate || 0).toFixed(2);
         const qtyWidthClass = supportsPackUnits ? 'w-44' : (doc.isInvoice ? 'w-36' : (doc.kind === 'purchase_order' ? 'w-28' : 'w-24'));
         const displayDateInput = (value) => {
           const raw = String(value || '').trim();
@@ -127,10 +133,23 @@
                 <% }) %>
               </select>
             </div>
-            <div>
-              <label class="form-label">Currency</label>
-              <div class="flex h-11 items-center rounded-lg border border-gray-200 bg-gray-50 px-4 text-sm text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400"><%= currency %></div>
-            </div>
+            <% if (doc.kind === 'purchase_invoice') { %>
+              <div>
+                <label for="currency_code" class="form-label"><%= t('Currency') %></label>
+                <input id="currency_code" name="currency_code" type="text" maxlength="3" value="<%= row.currency_code || 'ARS' %>" class="form-input font-mono uppercase <%= errors.currency_code ? 'form-input-error' : '' %>" placeholder="ARS">
+                <% if (errors.currency_code) { %><p class="form-error"><%= errors.currency_code %></p><% } %>
+              </div>
+              <div>
+                <label for="exchange_rate" class="form-label"><%= t('Exchange rate') %></label>
+                <input id="exchange_rate" name="exchange_rate" type="number" min="0" step="0.000001" value="<%= row.exchange_rate !== undefined && row.exchange_rate !== null && row.exchange_rate !== '' ? Number(row.exchange_rate) : 1 %>" class="form-input text-right <%= errors.exchange_rate ? 'form-input-error' : '' %>">
+                <% if (errors.exchange_rate) { %><p class="form-error"><%= errors.exchange_rate %></p><% } %>
+              </div>
+            <% } else { %>
+              <div>
+                <label class="form-label">Currency</label>
+                <div class="flex h-11 items-center rounded-lg border border-gray-200 bg-gray-50 px-4 text-sm text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400"><%= currency %></div>
+              </div>
+            <% } %>
             <div>
               <label for="doc-date" class="form-label"><%= doc.dateLabel %> <span class="text-error-500">*</span></label>
               <input id="doc-date" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}" placeholder="dd/mm/yyyy" name="<%= doc.dateField %>" value="<%= displayDateInput(row[doc.dateField]) %>" class="form-input" required>
@@ -337,7 +356,8 @@
                     const p = productById[String(item.product_id || '')];
                     const itemTax = item.tax_rate !== undefined ? Number(item.tax_rate) : Number(defaultTaxRate);
                     const itemTaxValue = itemTax.toFixed(2);
-                    const itemHasStandardVat = standardVatValues.includes(itemTaxValue);
+                    const itemVatCode = item.vat_code || vatCodeForRate(itemTax);
+                    const itemHasStandardVat = Boolean(vatCodeForRate(itemTax));
                     const itemGross = item.unit_price !== undefined ? Number(item.unit_price) : 0;
                     const itemNet = item.net_unit_price !== undefined ? Number(item.net_unit_price) : (itemTax > 0 ? itemGross / (1 + itemTax / 100) : itemGross);
                     const itemUnit = String(item.unit || p?.unit || '');
@@ -398,11 +418,11 @@
                       <% if (!isPurchaseOrder) { %>
                         <td class="table-td">
                           <select name="item_tax_rate[<%= i %>]" data-tax class="form-select text-right">
-                            <% (vatRateOptions || []).forEach((option) => { %>
-                              <option value="<%= option.value %>" <%= itemTaxValue === String(option.value) ? 'selected' : '' %>><%= option.label %></option>
+                            <% vatOptions.forEach((option) => { %>
+                              <option value="<%= option.value %>" data-rate="<%= option.rate %>" <%= itemVatCode === String(option.value) ? 'selected' : '' %>><%= option.label %></option>
                             <% }) %>
                             <% if (!itemHasStandardVat) { %>
-                              <option value="<%= itemTaxValue %>" selected><%= itemTaxValue %>% (<%= t('legacy') %>)</option>
+                              <option value="<%= itemTaxValue %>" data-rate="<%= itemTaxValue %>" selected><%= itemTaxValue %>% (<%= t('legacy') %>)</option>
                             <% } %>
                           </select>
                         </td>
@@ -478,8 +498,8 @@
                 <% if (!isPurchaseOrder) { %>
                   <td class="table-td">
                     <select name="item_tax_rate[__INDEX__]" data-tax class="form-select text-right">
-                      <% (vatRateOptions || []).forEach((option) => { %>
-                        <option value="<%= option.value %>" <%= defaultVatValue === String(option.value) ? 'selected' : '' %>><%= option.label %></option>
+                      <% vatOptions.forEach((option) => { %>
+                        <option value="<%= option.value %>" data-rate="<%= option.rate %>" <%= defaultVatCode === String(option.value) ? 'selected' : '' %>><%= option.label %></option>
                       <% }) %>
                     </select>
                   </td>

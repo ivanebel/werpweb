@@ -294,6 +294,7 @@ function parseAdjustmentRows(body) {
   const taxTypes = asArray(body.adjustment_tax_type);
   const jurisdictionIds = asArray(body.adjustment_jurisdiction_id);
   const percentages = asArray(body.adjustment_percentage);
+  const withholdingDates = asArray(body.adjustment_withholding_date);
   const count = Math.max(
     kinds.length,
     amounts.length,
@@ -304,6 +305,7 @@ function parseAdjustmentRows(body) {
     taxTypes.length,
     jurisdictionIds.length,
     percentages.length,
+    withholdingDates.length,
   );
   const rows = [];
   for (let i = 0; i < count; i += 1) {
@@ -317,6 +319,7 @@ function parseAdjustmentRows(body) {
       tax_type: taxTypes[i] === undefined ? '' : taxTypes[i],
       jurisdiction_id: jurisdictionIds[i] === undefined ? '' : jurisdictionIds[i],
       percentage: percentages[i] === undefined ? '' : percentages[i],
+      withholding_date: withholdingDates[i] === undefined ? '' : withholdingDates[i],
     });
   }
   return rows;
@@ -373,12 +376,16 @@ function validateAdjustments(rows, cfg, t, { conceptsById = new Map(), jurisdict
     const certificateNumber = textValue(row.certificate_number, 60);
     const notes = textValue(row.notes, 255);
     if (amount === 0 && !reference && !certificateNumber && !notes) continue;
-    if (amount <= 0) {
+    if (!cfg.adjustmentKinds.includes(row.kind)) {
+      errors.push(t('This adjustment type cannot be used on this payment.'));
+      continue;
+    }
+    if (row.kind !== 'withholding' && amount <= 0) {
       errors.push(t('Enter an amount greater than zero for every adjustment line.'));
       continue;
     }
-    if (!cfg.adjustmentKinds.includes(row.kind)) {
-      errors.push(t('This adjustment type cannot be used on this payment.'));
+    if (row.kind === 'withholding' && amount === 0) {
+      errors.push(t('Enter a withholding amount different from zero.'));
       continue;
     }
 
@@ -393,7 +400,15 @@ function validateAdjustments(rows, cfg, t, { conceptsById = new Map(), jurisdict
         tax_type: 'none',
         jurisdiction_id: null,
         percentage: 0,
+        withholding_date: null,
       });
+      continue;
+    }
+
+    const withholdingDateRaw = String(row.withholding_date || '').trim();
+    const withholdingDate = withholdingDateRaw ? normalizeDate(withholdingDateRaw) : null;
+    if (withholdingDateRaw && !withholdingDate) {
+      errors.push(t('Enter a valid withholding date.'));
       continue;
     }
 
@@ -443,6 +458,7 @@ function validateAdjustments(rows, cfg, t, { conceptsById = new Map(), jurisdict
       tax_type: taxType,
       jurisdiction_id: jurisdictionId,
       percentage,
+      withholding_date: withholdingDate,
     });
   }
   return { lines, errors };
@@ -989,8 +1005,8 @@ router.post('/', async (req, res, next) => {
         await conn.query(
           `INSERT INTO payment_adjustments
              (payment_id, kind, tax_type, jurisdiction_id, tax_levy_id,
-              amount, percentage, reference, certificate_number, notes, sort_order)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              amount, percentage, reference, withholding_date, certificate_number, notes, sort_order)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             id,
             line.kind,
@@ -1000,6 +1016,7 @@ router.post('/', async (req, res, next) => {
             line.amount,
             line.percentage || 0,
             line.reference,
+            line.withholding_date || null,
             line.certificate_number || null,
             line.notes,
             i,

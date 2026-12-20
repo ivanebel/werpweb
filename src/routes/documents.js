@@ -15,7 +15,7 @@ const {
   isRegularInvoiceCode,
   invoiceTypeCodes,
 } = require('../lib/fiscalDocumentTypes');
-const { codeForRate } = require('../lib/vatRates');
+const { resolveVatInput } = require('../lib/vatRates');
 
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 const round3 = (n) => Math.round((Number(n) + Number.EPSILON) * 1000) / 1000;
@@ -104,7 +104,10 @@ async function parseItems(body, config, defaultTaxRate) {
     const fallbackTaxRate = productTaxRate === null || productTaxRate === undefined
       ? Number(defaultTaxRate || 0)
       : Number(productTaxRate);
-    const taxRate = taxes[i] === undefined || taxes[i] === '' ? fallbackTaxRate : toNumber(taxes[i], 0);
+    const vatInput = resolveVatInput(
+      taxes[i] === undefined || taxes[i] === '' ? fallbackTaxRate : taxes[i],
+    );
+    const taxRate = vatInput.rate;
     if (quantity <= 0) continue;
     const effectiveQuantity = weightPerUnit > 0 ? quantity * weightPerUnit : quantity;
     let grossUnitPrice = enteredPrice;
@@ -126,7 +129,7 @@ async function parseItems(body, config, defaultTaxRate) {
       unit_price: round2(grossUnitPrice),
       net_unit_price: round2(netUnitPrice),
       tax_rate: taxRate,
-      vat_code: codeForRate(taxRate),
+      vat_code: vatInput.code,
       line_total: round2(effectiveQuantity * grossUnitPrice),
     });
   }
@@ -296,6 +299,31 @@ async function validatePurchaseLevies(body, req) {
 function validDateValue(value) {
   const raw = String(value || '').slice(0, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(raw) && !Number.isNaN(new Date(`${raw}T00:00:00Z`).getTime());
+}
+
+function parsePurchaseCurrency(body, req) {
+  const hasCurrency = body.currency_code !== undefined || body.exchange_rate !== undefined;
+  const code = String(hasCurrency ? (body.currency_code || 'ARS') : 'ARS').trim().toUpperCase();
+  const errors = {};
+  if (!/^[A-Z]{3}$/.test(code)) {
+    errors.currency_code = req.t('Enter a 3-letter currency code, for example ARS or USD.');
+  }
+  const rawRate = String(hasCurrency ? (body.exchange_rate === undefined ? '' : body.exchange_rate) : '').trim();
+  let rate = rawRate === '' ? 1 : Number(rawRate);
+  if (code === 'ARS') {
+    rate = 1;
+  } else if (!Number.isFinite(rate) || rate <= 0) {
+    errors.exchange_rate = req.t('Enter an exchange rate greater than zero.');
+  } else {
+    rate = Math.round((rate + Number.EPSILON) * 1e6) / 1e6;
+  }
+  return {
+    values: {
+      currency_code: code,
+      exchange_rate: code === 'ARS' ? 1 : (Number.isFinite(rate) ? rate : 1),
+    },
+    errors,
+  };
 }
 
 function parseDateInput(value) {
@@ -1448,6 +1476,10 @@ function makeDocumentRouter(config) {
         levyResult = await validatePurchaseLevies(req.body, req);
         if (levyResult.error) errors.levies = levyResult.error;
       }
+      const purchaseCurrency = config.kind === 'purchase_invoice'
+        ? parsePurchaseCurrency(req.body, req)
+        : { values: { currency_code: 'ARS', exchange_rate: 1 }, errors: {} };
+      Object.assign(errors, purchaseCurrency.errors);
       const date = parseDateInput(req.body[config.dateField]);
       const dueRaw = String(req.body[config.dueField] || '').trim();
       const dueDate = dueRaw ? parseDateInput(req.body[config.dueField]) : null;
@@ -1583,10 +1615,12 @@ function makeDocumentRouter(config) {
           : '';
         const levyColumns = config.kind === 'purchase_invoice' ? ', levy_total' : '';
         const levyPlaceholders = config.kind === 'purchase_invoice' ? ', ?' : '';
+        const currencyColumns = config.kind === 'purchase_invoice' ? ', currency_code, exchange_rate' : '';
+        const currencyPlaceholders = config.kind === 'purchase_invoice' ? ', ?, ?' : '';
 
         const [result] = await conn.query(
-          `INSERT INTO \`${config.table}\` (\`${config.numberField}\`, \`${config.party.field}\`, \`${config.dateField}\`, \`${config.dueField}\`, status, subtotal, discount_total, tax_total${levyColumns}, total, notes, created_by${config.hasAmountPaid ? ', amount_paid' : ''}${config.linkOrder ? `, \`${config.linkOrder.field}\`` : ''}${customerOrderColumns}${fiscalColumns})
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?${levyPlaceholders}, ?, ?, ?${config.hasAmountPaid ? ', ?' : ''}${config.linkOrder ? ', ?' : ''}${customerOrderPlaceholders}${fiscalPlaceholders})`,
+          `INSERT INTO \`${config.table}\` (\`${config.numberField}\`, \`${config.party.field}\`, \`${config.dateField}\`, \`${config.dueField}\`, status, subtotal, discount_total, tax_total${levyColumns}, total${currencyColumns}, notes, created_by${config.hasAmountPaid ? ', amount_paid' : ''}${config.linkOrder ? `, \`${config.linkOrder.field}\`` : ''}${customerOrderColumns}${fiscalColumns})
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?${levyPlaceholders}, ?${currencyPlaceholders}, ?, ?${config.hasAmountPaid ? ', ?' : ''}${config.linkOrder ? ', ?' : ''}${customerOrderPlaceholders}${fiscalPlaceholders})`,
           [
             number,
             partyId,
@@ -1598,6 +1632,9 @@ function makeDocumentRouter(config) {
             totals.tax_total,
             ...(config.kind === 'purchase_invoice' ? [totals.levy_total || 0] : []),
             totals.total,
+            ...(config.kind === 'purchase_invoice'
+              ? [purchaseCurrency.values.currency_code, purchaseCurrency.values.exchange_rate]
+              : []),
             (req.body.notes || '').slice(0, 5000) || null,
             req.session.user.id,
             ...(config.hasAmountPaid ? [status === 'paid' ? totals.total : amountPaid] : []),
@@ -1944,6 +1981,10 @@ function makeDocumentRouter(config) {
         levyResult = await validatePurchaseLevies(req.body, req);
         if (levyResult.error) errors.levies = levyResult.error;
       }
+      const purchaseCurrency = config.kind === 'purchase_invoice'
+        ? parsePurchaseCurrency(req.body, req)
+        : { values: { currency_code: existing.currency_code || 'ARS', exchange_rate: existing.exchange_rate || 1 }, errors: {} };
+      Object.assign(errors, purchaseCurrency.errors);
       const date = parseDateInput(req.body[config.dateField]);
       const dueRaw = String(req.body[config.dueField] || '').trim();
       const dueDate = dueRaw ? parseDateInput(req.body[config.dueField]) : null;
@@ -2076,8 +2117,9 @@ function makeDocumentRouter(config) {
           ? `, document_type_code = ?${config.kind === 'sales_invoice' ? ', cae = ?, cae_expiry_date = ?, cbu = ?, transfer_option = ?, payment_expiry_date = ?' : ''}${config.kind === 'purchase_invoice' ? ', packing_slip_no = ?, concept_id = ?' : ''}`
           : '';
         const levySet = config.kind === 'purchase_invoice' ? ', levy_total = ?' : '';
+        const currencySet = config.kind === 'purchase_invoice' ? ', currency_code = ?, exchange_rate = ?' : '';
         await conn.query(
-          `UPDATE \`${config.table}\` SET \`${config.party.field}\` = ?, \`${config.dateField}\` = ?, \`${config.dueField}\` = ?, status = ?, subtotal = ?, discount_total = ?, tax_total = ?${levySet}, total = ?, notes = ?${config.hasAmountPaid ? ', amount_paid = ?' : ''}${numberSet}${customerOrderSet}${fiscalSet} WHERE id = ?`,
+          `UPDATE \`${config.table}\` SET \`${config.party.field}\` = ?, \`${config.dateField}\` = ?, \`${config.dueField}\` = ?, status = ?, subtotal = ?, discount_total = ?, tax_total = ?${levySet}, total = ?${currencySet}, notes = ?${config.hasAmountPaid ? ', amount_paid = ?' : ''}${numberSet}${customerOrderSet}${fiscalSet} WHERE id = ?`,
           [
             partyId,
             date,
@@ -2088,6 +2130,9 @@ function makeDocumentRouter(config) {
             totals.tax_total,
             ...(config.kind === 'purchase_invoice' ? [totals.levy_total || 0] : []),
             totals.total,
+            ...(config.kind === 'purchase_invoice'
+              ? [purchaseCurrency.values.currency_code, purchaseCurrency.values.exchange_rate]
+              : []),
             (req.body.notes || '').slice(0, 5000) || null,
             ...(config.hasAmountPaid
               ? [

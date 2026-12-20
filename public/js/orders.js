@@ -20,25 +20,39 @@
   const defaultTax = Number(form.getAttribute('data-default-tax') || 0);
   const defaultTaxValue = Number(defaultTax || 0).toFixed(2);
   const packUnits = form.getAttribute('data-pack-units') === '1';
+  const optionTaxRate = (option) => {
+    if (!option) return 0;
+    if (option.dataset && option.dataset.rate !== undefined) return Number(option.dataset.rate) || 0;
+    return Number(option.value) || 0;
+  };
+  const fieldTaxRate = (field) => {
+    if (!field) return 0;
+    if (field.tagName !== 'SELECT') return Number(field.value || 0) || 0;
+    return optionTaxRate(field.selectedOptions && field.selectedOptions[0]);
+  };
   const applyTaxRate = (field, rate) => {
-    if (!field) return Number(rate) || 0;
+    const target = Number(rate) || 0;
+    if (!field) return target;
     if (field.tagName !== 'SELECT') {
-      const value = Number(rate || 0).toFixed(2);
+      const value = target.toFixed(2);
       field.value = value;
       return Number(value);
     }
-    const value = Number(rate || 0).toFixed(2);
-    if ([...field.options].some((option) => option.value === value)) {
-      field.value = value;
-      return Number(value);
+    const options = [...field.options];
+    let option = options.find((item) => Math.abs(optionTaxRate(item) - target) < 0.005
+      && (target !== 0 || item.value === '0003'))
+      || options.find((item) => Math.abs(optionTaxRate(item) - target) < 0.005);
+    if (!option) {
+      option = options.find((item) => Math.abs(optionTaxRate(item) - defaultTax) < 0.005)
+        || options.find((item) => item.value === '0005')
+        || options.find((item) => Math.abs(optionTaxRate(item) - 21) < 0.005)
+        || options[0];
     }
-    const preferred = [...field.options].find((option) => option.value === defaultTaxValue);
-    const fallback = preferred || [...field.options].find((option) => option.value === '21.00') || field.options[0];
-    if (fallback) {
-      field.value = fallback.value;
-      return Number(fallback.value);
+    if (option) {
+      field.value = option.value;
+      return optionTaxRate(option);
     }
-    return Number(rate) || 0;
+    return target;
   };
   const selectedProductOption = (row) => row.querySelector('[data-product-select]')?.selectedOptions?.[0] || null;
   const packSizeFor = (row) => Math.max(1, Number(selectedProductOption(row)?.dataset.unitsPerPack || 1));
@@ -370,7 +384,7 @@
   function recalcRow(row) {
     const qty = baseQuantityFor(row);
     const price = Number(row.querySelector('input[data-price]')?.value || 0);
-    const tax = Number(row.querySelector('[data-tax]')?.value || 0);
+    const tax = fieldTaxRate(row.querySelector('[data-tax]'));
     const weightInput = row.querySelector('[data-weight-unit]');
     const weight = weightInput ? Number(weightInput.value || 0) : 0;
     const effectiveQty = weight > 0 ? qty * weight : qty;
@@ -407,7 +421,7 @@
     container.querySelectorAll('[data-line]').forEach((row) => {
       const qty = baseQuantityFor(row);
       const price = Number(row.querySelector('input[data-price]')?.value || 0);
-      const tax = Number(row.querySelector('[data-tax]')?.value || 0);
+      const tax = fieldTaxRate(row.querySelector('[data-tax]'));
       const weightInput = row.querySelector('[data-weight-unit]');
       const weight = weightInput ? Number(weightInput.value || 0) : 0;
       const effectiveQty = weight > 0 ? qty * weight : qty;
@@ -582,7 +596,7 @@
     const tax = row.querySelector('[data-tax]');
     const optionTax = option && option.dataset.taxRate !== undefined
       ? Number(option.dataset.taxRate || 0)
-      : Number(tax?.value || 0);
+      : fieldTaxRate(tax);
     const effectiveTax = option && tax ? applyTaxRate(tax, optionTax) : optionTax;
     syncPackOptions(row);
     if (option && option.dataset.price !== undefined) {

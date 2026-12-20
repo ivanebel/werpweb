@@ -151,7 +151,7 @@ CREATE TABLE IF NOT EXISTS vat_rates (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (code),
-  UNIQUE KEY uq_vat_rates_rate (rate)
+  KEY idx_vat_rates_rate (rate)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS employees (
@@ -1123,6 +1123,8 @@ CREATE TABLE IF NOT EXISTS purchase_invoices (
   tax_total         DECIMAL(14,2) NOT NULL DEFAULT 0,
   levy_total        DECIMAL(14,2) NOT NULL DEFAULT 0,
   total             DECIMAL(14,2) NOT NULL DEFAULT 0,
+  currency_code     CHAR(3) NOT NULL DEFAULT 'ARS',
+  exchange_rate     DECIMAL(14,6) NOT NULL DEFAULT 1.000000,
   amount_paid       DECIMAL(14,2) NOT NULL DEFAULT 0,
   stock_posted      TINYINT(1) NOT NULL DEFAULT 0,
   stock_skipped     TINYINT(1) NOT NULL DEFAULT 0,
@@ -1453,6 +1455,7 @@ CREATE TABLE IF NOT EXISTS payment_adjustments (
   amount          DECIMAL(14,2) NOT NULL DEFAULT 0,
   percentage      DECIMAL(7,4) NOT NULL DEFAULT 0,
   reference       VARCHAR(120) NULL,
+  withholding_date DATE NULL,
   certificate_number VARCHAR(60) NULL,
   notes           VARCHAR(255) NULL,
   sort_order      INT NOT NULL DEFAULT 0,
@@ -2221,6 +2224,7 @@ CREATE TABLE IF NOT EXISTS pos_locations (
   code          VARCHAR(20) NOT NULL,
   name          VARCHAR(120) NOT NULL,
   legacy_pos_number INT UNSIGNED NULL,
+  fiscal_point_of_sale INT UNSIGNED NULL,
   address_line1 VARCHAR(190) NULL,
   city          VARCHAR(100) NULL,
   state         VARCHAR(100) NULL,
@@ -2249,6 +2253,9 @@ CREATE TABLE IF NOT EXISTS pos_sales (
   sale_date       DATETIME NOT NULL,
   payment_method  ENUM('cash','card','transfer','other') NOT NULL DEFAULT 'cash',
   customer_name   VARCHAR(180) NULL,
+  customer_doc_type VARCHAR(10) NULL,
+  customer_doc_number VARCHAR(60) NULL,
+  customer_vat_situation VARCHAR(10) NULL,
   legacy_customer_id INT UNSIGNED NULL,
   subtotal        DECIMAL(14,2) NOT NULL DEFAULT 0,
   discount_total  DECIMAL(14,2) NOT NULL DEFAULT 0,
@@ -2830,4 +2837,26 @@ CREATE TABLE IF NOT EXISTS task_occurrences (
     REFERENCES users (id) ON DELETE SET NULL,
   CONSTRAINT fk_task_occurrences_completed_employee FOREIGN KEY (completed_by_employee_id)
     REFERENCES employees (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- Statutory VAT book exports. A row is kept for every generated workbook so a
+-- filed book can be reproduced and audited later.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS tax_book_exports (
+  id               BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  book_type        ENUM('purchases','sales','pos','withholdings') NOT NULL,
+  period           CHAR(7) NOT NULL,
+  file_name        VARCHAR(255) NOT NULL,
+  row_count        INT UNSIGNED NOT NULL DEFAULT 0,
+  totals_json      JSON NULL,
+  warnings_json    JSON NULL,
+  template_version VARCHAR(40) NOT NULL DEFAULT 'v1',
+  file_sha256      CHAR(64) NULL,
+  created_by       INT UNSIGNED NULL,
+  created_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_tax_book_exports_period (period, book_type),
+  CONSTRAINT fk_tax_book_exports_user FOREIGN KEY (created_by)
+    REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
