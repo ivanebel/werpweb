@@ -23,9 +23,9 @@
       </div>
 
       <!-- KPI cards -->
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 <%= showFinancials ? 'xl:grid-cols-4' : 'xl:grid-cols-3' %>">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 <%= showFinancials ? 'min-[1700px]:grid-cols-4' : 'xl:grid-cols-3' %>">
         <% if (showFinancials) { %>
-        <div class="card p-5 md:p-6">
+        <div class="card min-w-0 p-5 md:p-6">
           <div class="flex items-start justify-between">
             <span class="kpi-icon bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">
               <%- include('/partials/icon', { name: 'chart', className: 'h-6 w-6' }) %>
@@ -36,12 +36,12 @@
             </span>
           </div>
           <p class="mt-5 stat-label">Revenue this month</p>
-          <p class="mt-1 stat-value"><%= money(stats.revenue) %></p>
+          <p class="mt-1 stat-value whitespace-nowrap min-[1700px]:text-2xl min-[2200px]:text-3xl"><%= money(stats.revenue) %></p>
           <p class="mt-2 text-xs text-gray-500 dark:text-gray-400"><%= t('Sales this month: {count} · vs last month', { count: stats.revenueCount }) %></p>
         </div>
         <% } %>
 
-        <div class="card p-5 md:p-6">
+        <div class="card min-w-0 p-5 md:p-6">
           <div class="flex items-start justify-between">
             <span class="kpi-icon bg-blue-light-50 text-blue-light-600 dark:bg-blue-light-500/15 dark:text-blue-light-400">
               <%- include('/partials/icon', { name: 'clipboard-list', className: 'h-6 w-6' }) %>
@@ -49,13 +49,13 @@
             <a href="/sales-orders" class="text-xs font-medium text-gray-400 hover:text-brand-500">View all</a>
           </div>
           <p class="mt-5 stat-label">Open sales orders</p>
-          <p class="mt-1 stat-value"><%= h.formatNumber(stats.openOrders, 0) %></p>
+          <p class="mt-1 stat-value whitespace-nowrap min-[1700px]:text-2xl min-[2200px]:text-3xl"><%= h.formatNumber(stats.openOrders, 0) %></p>
           <% if (showFinancials) { %>
             <p class="mt-2 text-xs text-gray-500 dark:text-gray-400"><%= t('{amount} in the pipeline', { amount: money(stats.openOrderValue) }) %></p>
           <% } %>
         </div>
 
-        <div class="card p-5 md:p-6">
+        <div class="card min-w-0 p-5 md:p-6">
           <div class="flex items-start justify-between">
             <span class="kpi-icon bg-purple-50 text-purple-600 dark:bg-purple-500/15 dark:text-purple-400">
               <%- include('/partials/icon', { name: 'factory', className: 'h-6 w-6' }) %>
@@ -63,11 +63,11 @@
             <a href="/manufacturing/production-orders" class="text-xs font-medium text-gray-400 hover:text-brand-500">View all</a>
           </div>
           <p class="mt-5 stat-label">Active production</p>
-          <p class="mt-1 stat-value"><%= h.formatNumber(stats.activeProduction, 0) %></p>
+          <p class="mt-1 stat-value whitespace-nowrap min-[1700px]:text-2xl min-[2200px]:text-3xl"><%= h.formatNumber(stats.activeProduction, 0) %></p>
           <p class="mt-2 text-xs text-gray-500 dark:text-gray-400"><%= t('{count} deliveries waiting to ship', { count: stats.pendingDeliveries }) %></p>
         </div>
 
-        <div class="card p-5 md:p-6">
+        <div class="card min-w-0 p-5 md:p-6">
           <div class="flex items-start justify-between">
             <span class="kpi-icon bg-warning-50 text-warning-600 dark:bg-warning-500/15 dark:text-warning-400">
               <%- include('/partials/icon', { name: 'exclamation-triangle', className: 'h-6 w-6' }) %>
@@ -75,7 +75,7 @@
             <a href="/products" class="text-xs font-medium text-gray-400 hover:text-brand-500">Review</a>
           </div>
           <p class="mt-5 stat-label">Low stock items</p>
-          <p class="mt-1 stat-value"><%= h.formatNumber(stats.lowStock, 0) %></p>
+          <p class="mt-1 stat-value whitespace-nowrap min-[1700px]:text-2xl min-[2200px]:text-3xl"><%= h.formatNumber(stats.lowStock, 0) %></p>
           <% if (showFinancials) { %>
             <p class="mt-2 text-xs text-gray-500 dark:text-gray-400"><%= t('{amount} stock on hand', { amount: money(stats.stockValue) }) %></p>
           <% } %>
