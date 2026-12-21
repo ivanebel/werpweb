@@ -49,9 +49,29 @@
     saleNet.value = round2(grossSale + (grossSale * vatSale) / 100).toFixed(2);
   }
 
+  function calculateGrossFromNet(kind) {
+    if (kind === 'cost') {
+      const net = Math.max(0, num(costNet.value));
+      const factor = 1 + (num(costVat.value) + num(costLevy.value)) / 100;
+      const gross = factor > 0 ? net / factor : net;
+      costNet.value = round2(net).toFixed(2);
+      costGross.value = round2(gross).toFixed(2);
+      return;
+    }
+    const net = Math.max(0, num(saleNet.value));
+    const factor = 1 + num(saleVat.value) / 100;
+    const gross = factor > 0 ? net / factor : net;
+    saleNet.value = round2(net).toFixed(2);
+    saleGross.value = round2(gross).toFixed(2);
+  }
+
   [costGross, costVat, costLevy, saleGross, saleVat].forEach((input) => {
     input.addEventListener('input', recalc);
     input.addEventListener('change', recalc);
+  });
+
+  dialog.querySelectorAll('[data-price-back]').forEach((button) => {
+    button.addEventListener('click', () => calculateGrossFromNet(button.dataset.priceBack));
   });
 
   document.querySelectorAll('[data-price-open]').forEach((button) => {
@@ -65,7 +85,12 @@
       costLevy.value = num(button.dataset.costLevy).toFixed(2);
       saleGross.value = num(button.dataset.saleGross).toFixed(2);
       setVatValue(saleVat, button.dataset.saleVat);
-      recalc();
+      if (button.dataset.costNet !== undefined && button.dataset.saleNet !== undefined) {
+        costNet.value = num(button.dataset.costNet).toFixed(2);
+        saleNet.value = num(button.dataset.saleNet).toFixed(2);
+      } else {
+        recalc();
+      }
 
       dialog.showModal();
       costGross.focus();

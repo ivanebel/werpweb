@@ -464,19 +464,54 @@ router.post('/:id(\\d+)/prices', requireRole('admin', 'manager'), async (req, re
       return value;
     };
 
-    const costGross = readValue('cost_gross_price', 'Cost gross price');
+    const readOptionalValue = (name, label) => {
+      const raw = String(req.body[name] ?? '').trim();
+      if (!raw) return null;
+      const value = Number(raw.replace(/,/g, ''));
+      if (!Number.isFinite(value)) {
+        errors.push(req.t('{label} must be a valid number.', { label: req.t(label) }));
+        return null;
+      }
+      if (value < 0) {
+        errors.push(req.t('{label} must be at least {min}.', { label: req.t(label), min: 0 }));
+        return null;
+      }
+      return round2(value);
+    };
+
+    let costGross = readValue('cost_gross_price', 'Cost gross price');
     const costVat = readValue('cost_vat_rate', 'Cost VAT rate (%)', { max: 100 });
     const costLevy = readValue('cost_levy_rate', 'Supplier levy rate (%)', { max: 100 });
-    const saleGross = readValue('sale_gross_price', 'Sale gross price');
+    let saleGross = readValue('sale_gross_price', 'Sale gross price');
     const saleVat = readValue('sale_vat_rate', 'Sale VAT rate (%)', { max: 100 });
+    const costNet = readOptionalValue('cost_price', 'Net cost price');
+    const saleNet = readOptionalValue('sale_price', 'Net sale price (incl. VAT)');
 
     if (errors.length) {
       req.flash('error', errors[0]);
       return res.redirect(returnTo);
     }
 
-    const costPrice = netCost(costGross, costVat, costLevy);
-    const salePrice = netSale(saleGross, saleVat);
+    // When the user edits a net price, it is authoritative. If the gross input
+    // was not refreshed with the back-calculation button, derive it backwards
+    // from the net price using the selected VAT and levy rates.
+    const resolvePrice = (gross, computedNet, submittedNet, totalRate) => {
+      if (submittedNet === null) return { gross, net: computedNet };
+      if (Math.abs(submittedNet - computedNet) <= 0.011) {
+        return { gross, net: submittedNet };
+      }
+      const factor = 1 + (Number(totalRate) || 0) / 100;
+      const derivedGross = factor > 0 ? round2(submittedNet / factor) : round2(submittedNet);
+      return { gross: derivedGross, net: submittedNet };
+    };
+    const computedCost = netCost(costGross, costVat, costLevy);
+    const computedSale = netSale(saleGross, saleVat);
+    const resolvedCost = resolvePrice(costGross, computedCost, costNet, costVat + costLevy);
+    const resolvedSale = resolvePrice(saleGross, computedSale, saleNet, saleVat);
+    costGross = resolvedCost.gross;
+    saleGross = resolvedSale.gross;
+    const costPrice = resolvedCost.net;
+    const salePrice = resolvedSale.net;
 
     await getPool().query(
       `UPDATE products
