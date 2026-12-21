@@ -319,6 +319,13 @@ const ES = {
   // ------------------------------------------------------------- dashboard
   'New delivery': 'Nueva entrega',
   'New sales order': 'Nueva orden de venta',
+  'Last 6 months': 'Últimos 6 meses',
+  'Last 3 months': 'Últimos 3 meses',
+  'Current month': 'Mes actual',
+  'Chart period': 'Período del gráfico',
+  'Sales and purchases': 'Ventas y compras',
+  'Sales in period': 'Ventas del período',
+  'Purchases in period': 'Compras del período',
   'Revenue this month': 'Ingresos de este mes',
   'Sales this month: {count} · vs last month': 'Ventas de este mes: {count} · vs mes anterior',
   'invoices · vs last month': 'facturas · vs mes anterior',

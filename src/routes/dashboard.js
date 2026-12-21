@@ -21,7 +21,17 @@ router.get(['/', '/dashboard'], async (req, res, next) => {
     const thisMonth = iso(monthStart(0));
     const nextMonth = iso(monthStart(1));
     const prevMonth = iso(monthStart(-1));
-    const chartStart = iso(monthStart(-5));
+    const revenueRangeOffsets = {
+      '6m': [-5, -4, -3, -2, -1, 0],
+      '3m': [-2, -1, 0],
+      prev: [-1],
+      current: [0],
+    };
+    const revenueRange = Object.prototype.hasOwnProperty.call(revenueRangeOffsets, req.query.chart)
+      ? req.query.chart
+      : '6m';
+    const chartOffsets = revenueRangeOffsets[revenueRange];
+    const chartStart = iso(monthStart(Math.min(...chartOffsets)));
     const ninetyDaysAgo = iso(new Date(Date.now() - 90 * 86400000));
     const stockType = req.query.stock === 'for_sale' ? 'for_sale' : 'raw_material';
 
@@ -159,11 +169,7 @@ router.get(['/', '/dashboard'], async (req, res, next) => {
       ),
     ]);
 
-    const monthKeys = [];
-    for (let i = -5; i <= 0; i++) {
-      const d = monthStart(i);
-      monthKeys.push(d.toISOString().slice(0, 7));
-    }
+    const monthKeys = chartOffsets.map((offset) => monthStart(offset).toISOString().slice(0, 7));
     const salesMap = {};
     for (const row of monthlySales) {
       salesMap[row.ym] = (salesMap[row.ym] || 0) + Number(row.v);
@@ -176,8 +182,8 @@ router.get(['/', '/dashboard'], async (req, res, next) => {
       new Intl.DateTimeFormat(req.locale, { month: 'short', timeZone: 'UTC' }).format(new Date(`${k}-01T00:00:00Z`)),
     );
 
-    const totalRevenue = Object.values(salesMap).reduce((sum, value) => sum + value, 0);
-    const totalPurchases = monthlyPurchases.reduce((s, r) => s + Number(r.v), 0);
+    const totalRevenue = monthKeys.reduce((sum, key) => sum + (salesMap[key] || 0), 0);
+    const totalPurchases = monthKeys.reduce((sum, key) => sum + (purchasesMap[key] || 0), 0);
     const currentRevenue = Number(revenueMonth.v) + Number(posMonth.v);
     const previousRevenue = Number(revenuePrev.v) + Number(posPrev.v);
 
@@ -234,6 +240,15 @@ router.get(['/', '/dashboard'], async (req, res, next) => {
       charts.topProducts = [];
     }
 
+    const revenueRangeOptions = [
+      { value: '6m', label: req.t('Last 6 months') },
+      { value: '3m', label: req.t('Last 3 months') },
+      { value: 'prev', label: req.t('Previous month') },
+      { value: 'current', label: req.t('Current month') },
+    ];
+    const selectedRevenueRange = revenueRangeOptions.find((option) => option.value === revenueRange)
+      || revenueRangeOptions[0];
+
     res.render('dashboard', {
       title: req.t('Dashboard'),
       active: 'dashboard',
@@ -241,6 +256,9 @@ router.get(['/', '/dashboard'], async (req, res, next) => {
       stats,
       charts,
       showFinancials,
+      revenueRange,
+      revenueRangeOptions,
+      revenueRangeLabel: selectedRevenueRange.label,
       recentOrders: showFinancials ? recentOrders : [],
       lowStock,
       stockType,
