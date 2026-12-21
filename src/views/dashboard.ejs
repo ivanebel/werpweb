@@ -97,6 +97,7 @@
             </div>
             <form method="GET" action="/dashboard" class="shrink-0">
               <input type="hidden" name="stock" value="<%= stockType %>">
+              <input type="hidden" name="mix" value="<%= mixRange %>">
               <select
                 name="chart"
                 class="form-select h-9 w-auto py-1.5 pl-3 pr-9 text-xs"
@@ -129,12 +130,27 @@
           </div>
         </div>
 
-        <div class="card xl:col-span-4">
+        <div class="card min-w-0 xl:col-span-4">
           <div class="card-header">
-            <div>
+            <div class="min-w-0">
               <h2 class="card-title">Manufacturing vs POS sales</h2>
-              <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">Invoiced sales vs shop sales, last 90 days</p>
+              <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400"><%= mixRangeLabel %></p>
             </div>
+            <form method="GET" action="/dashboard" class="shrink-0">
+              <input type="hidden" name="stock" value="<%= stockType %>">
+              <input type="hidden" name="chart" value="<%= revenueRange %>">
+              <select
+                name="mix"
+                class="form-select h-9 w-auto py-1.5 pl-3 pr-9 text-xs"
+                aria-label="<%= t('Chart period') %>"
+                onchange="this.form.submit()"
+              >
+                <% revenueRangeOptions.forEach((option) => { %>
+                  <option value="<%= option.value %>" <%= mixRange === option.value ? 'selected' : '' %>><%= option.label %></option>
+                <% }) %>
+              </select>
+              <noscript><button type="submit" class="btn btn-secondary btn-sm ml-1"><%= t('Apply') %></button></noscript>
+            </form>
           </div>
           <div class="flex flex-col items-center px-4 py-4">
             <div id="revenue-mix-chart" class="w-full"></div>
@@ -335,6 +351,7 @@
   const locale = document.body.dataset.locale || document.documentElement.lang || 'en-US';
   const messages = <%- JSON.stringify(jsMessages || {}) %>;
   const charts = <%- JSON.stringify(charts) %>;
+  const mixRangeLabel = <%- JSON.stringify(mixRangeLabel) %>;
   const chartColors = () => (window.werpChartColors ? window.werpChartColors() : {
     fore: '#667085',
     grid: '#F2F4F7',
@@ -408,7 +425,7 @@
         show: true,
         name: { show: false },
         value: { show: true, fontSize: '20px', fontWeight: 600, color: chartColors().ink, formatter: (v) => money(v) },
-        total: { show: true, showAlways: true, label: messages.sales90 || '90-day sales', fontSize: '12px', color: chartColors().fore, formatter: () => money(charts.revenueMix.values.reduce((a, b) => a + b, 0)) }
+        total: { show: true, showAlways: true, label: mixRangeLabel, fontSize: '12px', color: chartColors().fore, formatter: () => money(charts.revenueMix.values.reduce((a, b) => a + b, 0)) }
       } } } },
       tooltip: { theme: themeAxis().tooltipTheme, y: { formatter: money } }
     });

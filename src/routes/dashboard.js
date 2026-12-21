@@ -31,7 +31,11 @@ router.get(['/', '/dashboard'], async (req, res, next) => {
       ? req.query.chart
       : '6m';
     const chartOffsets = revenueRangeOffsets[revenueRange];
-    const chartStart = iso(monthStart(Math.min(...chartOffsets)));
+    const mixRange = Object.prototype.hasOwnProperty.call(revenueRangeOffsets, req.query.mix)
+      ? req.query.mix
+      : '3m';
+    const mixOffsets = revenueRangeOffsets[mixRange];
+    const chartStart = iso(monthStart(-5));
     const ninetyDaysAgo = iso(new Date(Date.now() - 90 * 86400000));
     const stockType = req.query.stock === 'for_sale' ? 'for_sale' : 'raw_material';
 
@@ -51,8 +55,6 @@ router.get(['/', '/dashboard'], async (req, res, next) => {
       monthlySales,
       monthlyPosSales,
       monthlyPurchases,
-      invoice90,
-      pos90,
       topProducts,
       productionByStatus,
       recentOrders,
@@ -126,16 +128,6 @@ router.get(['/', '/dashboard'], async (req, res, next) => {
           GROUP BY ym ORDER BY ym`,
         [chartStart],
       ),
-      one(
-        `SELECT COALESCE(SUM(total),0) v FROM sales_invoices
-          WHERE status IN ('sent','paid','overdue') AND invoice_date >= ?`,
-        [ninetyDaysAgo],
-      ),
-      one(
-        `SELECT COALESCE(SUM(total),0) v FROM pos_sales
-          WHERE sale_date >= ?`,
-        [ninetyDaysAgo],
-      ),
       query(
         `SELECT p.id, p.sku, p.name, SUM(ii.quantity) AS qty, SUM(ii.line_total) AS revenue
            FROM sales_invoice_items ii
@@ -170,12 +162,19 @@ router.get(['/', '/dashboard'], async (req, res, next) => {
     ]);
 
     const monthKeys = chartOffsets.map((offset) => monthStart(offset).toISOString().slice(0, 7));
+    const mixMonthKeys = mixOffsets.map((offset) => monthStart(offset).toISOString().slice(0, 7));
+    const invoiceSalesMap = {};
+    const posSalesMap = {};
     const salesMap = {};
     for (const row of monthlySales) {
-      salesMap[row.ym] = (salesMap[row.ym] || 0) + Number(row.v);
+      const value = Number(row.v);
+      invoiceSalesMap[row.ym] = (invoiceSalesMap[row.ym] || 0) + value;
+      salesMap[row.ym] = (salesMap[row.ym] || 0) + value;
     }
     for (const row of monthlyPosSales) {
-      salesMap[row.ym] = (salesMap[row.ym] || 0) + Number(row.v);
+      const value = Number(row.v);
+      posSalesMap[row.ym] = (posSalesMap[row.ym] || 0) + value;
+      salesMap[row.ym] = (salesMap[row.ym] || 0) + value;
     }
     const purchasesMap = Object.fromEntries(monthlyPurchases.map((r) => [r.ym, Number(r.v)]));
     const monthLabels = monthKeys.map((k) =>
@@ -184,6 +183,8 @@ router.get(['/', '/dashboard'], async (req, res, next) => {
 
     const totalRevenue = monthKeys.reduce((sum, key) => sum + (salesMap[key] || 0), 0);
     const totalPurchases = monthKeys.reduce((sum, key) => sum + (purchasesMap[key] || 0), 0);
+    const mixInvoiceSales = mixMonthKeys.reduce((sum, key) => sum + (invoiceSalesMap[key] || 0), 0);
+    const mixPosSales = mixMonthKeys.reduce((sum, key) => sum + (posSalesMap[key] || 0), 0);
     const currentRevenue = Number(revenueMonth.v) + Number(posMonth.v);
     const previousRevenue = Number(revenuePrev.v) + Number(posPrev.v);
 
@@ -209,7 +210,7 @@ router.get(['/', '/dashboard'], async (req, res, next) => {
       purchases: monthKeys.map((k) => purchasesMap[k] || 0),
       revenueMix: {
         labels: [req.t('Manufacturing sales (invoices)'), req.t('POS sales')],
-        values: [Number(invoice90.v), Number(pos90.v)],
+        values: [mixInvoiceSales, mixPosSales],
       },
       production: {
         labels: productionByStatus.map((r) => statusInfo(r.status, req.locale).label),
@@ -248,6 +249,8 @@ router.get(['/', '/dashboard'], async (req, res, next) => {
     ];
     const selectedRevenueRange = revenueRangeOptions.find((option) => option.value === revenueRange)
       || revenueRangeOptions[0];
+    const selectedMixRange = revenueRangeOptions.find((option) => option.value === mixRange)
+      || revenueRangeOptions.find((option) => option.value === '3m');
 
     res.render('dashboard', {
       title: req.t('Dashboard'),
@@ -259,6 +262,8 @@ router.get(['/', '/dashboard'], async (req, res, next) => {
       revenueRange,
       revenueRangeOptions,
       revenueRangeLabel: selectedRevenueRange.label,
+      mixRange,
+      mixRangeLabel: selectedMixRange.label,
       recentOrders: showFinancials ? recentOrders : [],
       lowStock,
       stockType,
