@@ -62,6 +62,7 @@
               <div class="grid grid-cols-1 gap-5 p-5 md:grid-cols-2 md:p-6">
                 <% formFields.filter(f => canSeeField(f) && (f.section || defaultSection) === section).forEach(f => { %>
                   <% const value = row[f.name] === null || row[f.name] === undefined ? '' : row[f.name]; %>
+                  <% const isNetPriceField = resource.key === 'products' && (f.name === 'cost_price' || f.name === 'sale_price'); %>
                   <% if (f.type === 'checkbox') { %>
                     <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 p-4 transition hover:border-brand-300 dark:border-gray-700 dark:hover:border-brand-500/50">
                       <input id="field-<%= f.name %>" type="checkbox" name="<%= f.name %>" value="1" class="form-checkbox mt-0.5" <%= Number(value) === 1 ? 'checked' : '' %>>
@@ -91,12 +92,13 @@
                       <% } else if (f.type === 'date') { %>
                         <input id="field-<%= f.name %>" type="date" name="<%= f.name %>" value="<%= String(value).slice(0, 10) %>" class="form-input <%= errors[f.name] ? 'form-input-error' : '' %>" <%= f.readonly ? 'readonly' : '' %>>
                       <% } else { %>
+                        <% if (isNetPriceField) { %><div class="flex items-center gap-2"><% } %>
                         <input
                           id="field-<%= f.name %>"
                           type="<%= f.type === 'decimal' || f.type === 'number' ? 'number' : f.type %>"
                           name="<%= f.name %>"
-                          value="<%= value %>"
-                          class="form-input <%= errors[f.name] ? 'form-input-error' : '' %>"
+                          value="<%= isNetPriceField && value === '' ? '0' : value %>"
+                          class="form-input <%= isNetPriceField ? 'min-w-0 flex-1 ' : '' %><%= errors[f.name] ? 'form-input-error' : '' %>"
                           <% if (f.type === 'decimal') { %>step="0.01"<% } %>
                           <% if (f.type === 'number') { %>step="1"<% } %>
                           <% if (f.min !== undefined) { %>min="<%= f.min %>"<% } %>
@@ -106,6 +108,18 @@
                           <%= f.required ? 'required' : '' %>
                           <%= f.readonly ? 'readonly' : '' %>
                         >
+                        <% if (isNetPriceField) { %>
+                          <button
+                            type="button"
+                            class="btn-icon h-11 w-11 shrink-0"
+                            data-price-form-back="<%= f.name === 'cost_price' ? 'cost' : 'sale' %>"
+                            title="<%= t('Calculate gross without taxes') %>"
+                            aria-label="<%= t('Calculate gross without taxes') %>"
+                          >
+                            <%- include('/partials/icon', { name: 'calculator', className: 'h-4 w-4' }) %>
+                          </button>
+                        </div>
+                        <% } %>
                       <% } %>
                       <% if (errors[f.name]) { %><p class="form-error"><%= errors[f.name] %></p><% } %>
                       <% if (f.help) { %><p class="form-help"><%= f.help %></p><% } %>
@@ -348,12 +362,32 @@
     setValue('sale_price', round2(saleGross + (saleGross * saleVat) / 100));
   }
 
+  function calculateGrossFromNetForm(kind) {
+    if (kind === 'cost') {
+      const net = Math.max(0, num('cost_price'));
+      const factor = 1 + (num('cost_vat_rate') + num('cost_levy_rate')) / 100;
+      const gross = factor > 0 ? net / factor : net;
+      setValue('cost_price', round2(net));
+      setValue('cost_gross_price', round2(gross));
+      return;
+    }
+    const net = Math.max(0, num('sale_price'));
+    const factor = 1 + num('sale_vat_rate') / 100;
+    const gross = factor > 0 ? net / factor : net;
+    setValue('sale_price', round2(net));
+    setValue('sale_gross_price', round2(gross));
+  }
+
   ['cost_gross_price', 'cost_vat_rate', 'cost_levy_rate', 'sale_gross_price', 'sale_vat_rate'].forEach((name) => {
     const el = field(name);
     if (el) {
       el.addEventListener('input', recalcPricing);
       el.addEventListener('change', recalcPricing);
     }
+  });
+
+  document.querySelectorAll('[data-price-form-back]').forEach((button) => {
+    button.addEventListener('click', () => calculateGrossFromNetForm(button.dataset.priceFormBack));
   });
 
   const supplier = field('supplier_id');
@@ -379,7 +413,8 @@
     setSelectValue('sale_vat_rate', Number('<%= Number(settings.default_tax_rate || 0) %>'));
   }
 
-  recalcPricing();
+  // Prices already loaded (edit, duplicate, or a failed submit) stay as
+  // entered. Forward recalculation starts when a gross price or rate changes.
 })();
 </script>
 <% } %>

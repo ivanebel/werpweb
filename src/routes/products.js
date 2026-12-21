@@ -158,6 +158,14 @@ async function applyPricingAndRules(data, existing = null) {
     if (dup) errors.plu = 'Another product already uses this PLU.';
   }
 
+  const hasSubmittedNumber = (value) => value !== undefined && value !== null && value !== '';
+  const submittedCostNet = hasSubmittedNumber(data.cost_price)
+    ? round2(Math.max(0, Number(data.cost_price) || 0))
+    : null;
+  const submittedSaleNet = hasSubmittedNumber(data.sale_price)
+    ? round2(Math.max(0, Number(data.sale_price) || 0))
+    : null;
+
   data.cost_gross_price = round2(Math.max(0, Number(data.cost_gross_price || 0)));
   data.sale_gross_price = round2(Math.max(0, Number(data.sale_gross_price || 0)));
   data.cost_vat_rate = Math.min(100, Math.max(0, Number(data.cost_vat_rate || 0)));
@@ -177,8 +185,34 @@ async function applyPricingAndRules(data, existing = null) {
     }
   }
 
-  data.cost_price = netCost(data.cost_gross_price, data.cost_vat_rate, data.cost_levy_rate);
-  data.sale_price = netSale(data.sale_gross_price, data.sale_vat_rate);
+  const resolvePricing = (gross, computedNet, submittedNet, totalRate) => {
+    if (submittedNet === null) return { gross, net: computedNet };
+    if (Math.abs(submittedNet - computedNet) <= 0.011) {
+      return { gross, net: submittedNet };
+    }
+    const factor = 1 + (Number(totalRate) || 0) / 100;
+    const derivedGross = factor > 0 ? round2(submittedNet / factor) : round2(submittedNet);
+    return { gross: derivedGross, net: submittedNet };
+  };
+
+  const computedCost = netCost(data.cost_gross_price, data.cost_vat_rate, data.cost_levy_rate);
+  const computedSale = netSale(data.sale_gross_price, data.sale_vat_rate);
+  const resolvedCost = resolvePricing(
+    data.cost_gross_price,
+    computedCost,
+    submittedCostNet,
+    data.cost_vat_rate + data.cost_levy_rate,
+  );
+  const resolvedSale = resolvePricing(
+    data.sale_gross_price,
+    computedSale,
+    submittedSaleNet,
+    data.sale_vat_rate,
+  );
+  data.cost_gross_price = resolvedCost.gross;
+  data.cost_price = resolvedCost.net;
+  data.sale_gross_price = resolvedSale.gross;
+  data.sale_price = resolvedSale.net;
 
   if (data.type === 'raw_material') {
     data.is_sellable = 0;
@@ -224,10 +258,10 @@ const fields = [
   { name: 'cost_gross_price', label: 'Cost gross price', type: 'decimal', min: 0, default: 0, section: 'Pricing', roles: ['admin', 'manager'] },
   { name: 'cost_vat_rate', label: 'Cost VAT rate', type: 'select', options: VAT_RATE_OPTIONS, default: DEFAULT_VAT_RATE.toFixed(2), allowLegacy: true, required: true, section: 'Pricing', roles: ['admin', 'manager'] },
   { name: 'cost_levy_rate', label: 'Supplier levy rate (%)', type: 'decimal', min: 0, max: 100, default: 0, section: 'Pricing', help: 'Levies vary by supplier; the default comes from the selected supplier.', roles: ['admin', 'manager'] },
-  { name: 'cost_price', label: 'Net cost price', type: 'decimal', min: 0, default: 0, readonly: true, section: 'Pricing', help: 'Calculated as gross + VAT + levies. Used for stock valuation and purchasing.', roles: ['admin', 'manager'] },
+  { name: 'cost_price', label: 'Net cost price', type: 'decimal', min: 0, default: null, section: 'Pricing', help: 'Editable net cost. Use the button to calculate the gross price without taxes. Used for stock valuation and purchasing.', roles: ['admin', 'manager'] },
   { name: 'sale_gross_price', label: 'Sale gross price', type: 'decimal', min: 0, default: 0, section: 'Pricing', roles: ['admin', 'manager'] },
   { name: 'sale_vat_rate', label: 'Sale VAT rate', type: 'select', options: VAT_RATE_OPTIONS, default: DEFAULT_VAT_RATE.toFixed(2), allowLegacy: true, required: true, section: 'Pricing', roles: ['admin', 'manager'] },
-  { name: 'sale_price', label: 'Net sale price (incl. VAT)', type: 'decimal', min: 0, default: 0, readonly: true, section: 'Pricing', help: 'Calculated as gross + VAT. This is the tax-inclusive price used on documents.', roles: ['admin', 'manager'] },
+  { name: 'sale_price', label: 'Net sale price (incl. VAT)', type: 'decimal', min: 0, default: null, section: 'Pricing', help: 'Editable net sale price (incl. VAT). Use the button to calculate the gross price without taxes. This is the tax-inclusive price used on documents.', roles: ['admin', 'manager'] },
 
   { name: 'stock_qty', label: 'Stock on hand', type: 'decimal', default: 0, section: 'Inventory', help: 'Changing this value records a manual stock adjustment.' },
   { name: 'reorder_level', label: 'Reorder level', type: 'decimal', min: 0, default: 0, section: 'Inventory' },
