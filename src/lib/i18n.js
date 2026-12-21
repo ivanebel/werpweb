@@ -699,6 +699,7 @@ const ES = {
   'Update cost and sale prices. Edit net values and use the button to calculate gross without taxes.': 'Actualizá los precios de costo y venta. Podés editar los valores netos y usar el botón para calcular el bruto sin impuestos.',
   'Calculate gross without taxes': 'Calcular bruto sin impuestos',
   'Enter the net price and use the button to calculate the gross price without taxes.': 'Ingresá el precio neto y usá el botón para calcular el precio bruto sin impuestos.',
+  'On the net sale price': 'Sobre el precio neto de venta',
   'Deactivate product? It will no longer be available for new documents.': '¿Desactivar el producto? Ya no estará disponible para nuevos documentos.',
   'Product not found.': 'Producto no encontrado.',
   'Changing this value records a manual stock adjustment.': 'Cambiar este valor registra un ajuste manual de stock.',

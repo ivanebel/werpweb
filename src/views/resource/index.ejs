@@ -211,6 +211,8 @@
                           data-price-open
                           data-product-id="<%= row.id %>"
                           data-product-name="<%= row.name %>"
+                          data-product-brand="<%= row.brand_name || t('No brand') %>"
+                          data-product-sku="<%= row.sku %>"
                           data-cost-gross="<%= row.cost_gross_price %>"
                           data-cost-vat="<%= row.cost_vat_rate %>"
                           data-cost-levy="<%= row.cost_levy_rate %>"
@@ -277,12 +279,27 @@
       <form method="POST" action="/products" data-price-form autocomplete="off">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <input type="hidden" name="return_to" value="/products" data-price-return>
-        <div class="flex items-start justify-between gap-3 border-b border-gray-100 px-5 py-4 dark:border-gray-800">
-          <div>
-            <h2 class="text-base font-semibold text-gray-900 dark:text-white"><%= t('Edit prices') %></h2>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400" data-price-product>—</p>
+        <div class="flex items-start justify-between gap-3 border-b border-gray-100 bg-gradient-to-br from-brand-50 via-white to-blue-light-50 px-5 py-5 dark:border-gray-800 dark:from-brand-500/10 dark:via-gray-900 dark:to-blue-light-500/10">
+          <div class="flex min-w-0 items-start gap-3.5">
+            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-500 text-white shadow-theme-sm ring-1 ring-brand-400/40 dark:text-gray-950">
+              <%- include('/partials/icon', { name: 'cube', className: 'h-6 w-6' }) %>
+            </span>
+            <div class="min-w-0">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-brand-600 dark:text-brand-400"><%= t('Edit prices') %></p>
+              <h2 class="mt-0.5 truncate text-xl font-bold leading-tight text-gray-900 dark:text-white" data-price-product>—</h2>
+              <div class="mt-2 flex flex-wrap items-center gap-2">
+                <span class="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white/80 px-2.5 py-1 text-xs font-medium text-gray-700 dark:border-gray-700 dark:bg-gray-900/60 dark:text-gray-200">
+                  <span class="text-gray-400"><%= t('Brand') %>:</span>
+                  <span data-price-brand>—</span>
+                </span>
+                <span class="hidden items-center gap-1.5 rounded-full border border-gray-200 bg-white/80 px-2.5 py-1 font-mono text-[11px] font-medium text-gray-500 dark:border-gray-700 dark:bg-gray-900/60 dark:text-gray-400" data-price-sku-wrap>
+                  <span class="text-gray-400">SKU:</span>
+                  <span data-price-sku></span>
+                </span>
+              </div>
+            </div>
           </div>
-          <button type="button" class="btn-icon" data-price-close aria-label="<%= t('Close') %>">
+          <button type="button" class="btn-icon shrink-0" data-price-close aria-label="<%= t('Close') %>">
             <%- include('/partials/icon', { name: 'x', className: 'h-4 w-4' }) %>
           </button>
         </div>
@@ -343,7 +360,7 @@
                   <% }) %>
                 </select>
               </div>
-              <div class="sm:col-span-2 sm:w-1/2 sm:pr-2">
+              <div>
                 <label for="price-sale-net" class="form-label"><%= t('Net sale price (incl. VAT)') %></label>
                 <div class="flex items-center gap-2">
                   <input id="price-sale-net" name="sale_price" type="number" min="0" step="0.01" class="form-input min-w-0 flex-1 text-right" data-price-net="sale">
@@ -358,6 +375,23 @@
                   </button>
                 </div>
                 <p class="form-help"><%= t('Enter the net price and use the button to calculate the gross price without taxes.') %></p>
+              </div>
+              <div class="flex">
+                <div class="flex w-full flex-col justify-between rounded-xl border border-gray-200 bg-gray-50/80 p-4 shadow-theme-sm dark:border-gray-700 dark:bg-gray-800/40">
+                  <div>
+                    <div class="flex items-center justify-between gap-2">
+                      <p class="text-xs font-semibold uppercase tracking-wide text-gray-400"><%= t('Net margin') %></p>
+                      <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-white text-brand-600 ring-1 ring-gray-200 dark:bg-gray-900 dark:text-brand-400 dark:ring-gray-700">
+                        <%- include('/partials/icon', { name: 'chart', className: 'h-4 w-4' }) %>
+                      </span>
+                    </div>
+                    <p class="mt-2 text-3xl font-bold leading-none text-gray-400" data-price-margin>—</p>
+                    <p class="mt-2 text-xs text-gray-500 dark:text-gray-400"><%= t('On the net sale price') %></p>
+                  </div>
+                  <div class="mt-4 h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
+                    <div class="h-full rounded-full bg-gray-400 transition-all duration-300" style="width: 0%" data-price-margin-bar></div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
