@@ -2,6 +2,7 @@
 
 const express = require('express');
 const { query, one } = require('../db');
+const helpers = require('../lib/helpers');
 const { percentChange, statusInfo } = require('../lib/helpers');
 
 const router = express.Router();
@@ -17,6 +18,9 @@ function monthStart(offset = 0) {
 
 router.get(['/', '/dashboard'], async (req, res, next) => {
   try {
+    const wantsJson = req.query.format === 'json'
+      || String(req.get('accept') || '').includes('application/json');
+    const h = helpers.forLocale(req.locale);
     const showFinancials = ['admin', 'manager'].includes(req.session.user.role);
     const thisMonth = iso(monthStart(0));
     const nextMonth = iso(monthStart(1));
@@ -251,6 +255,45 @@ router.get(['/', '/dashboard'], async (req, res, next) => {
       || revenueRangeOptions[0];
     const selectedMixRange = revenueRangeOptions.find((option) => option.value === mixRange)
       || revenueRangeOptions.find((option) => option.value === '3m');
+
+    if (wantsJson) {
+      const stockEmptyMessage = stockType === 'for_sale'
+        ? req.t('No for-sale stock alerts.')
+        : req.t('No raw material stock alerts.');
+      res.set('Cache-Control', 'no-store');
+      return res.json({
+        params: { chart: revenueRange, mix: mixRange, stock: stockType },
+        revenue: showFinancials ? {
+          range: revenueRange,
+          rangeLabel: selectedRevenueRange.label,
+          months: monthLabels,
+          revenue: monthKeys.map((k) => salesMap[k] || 0),
+          purchases: monthKeys.map((k) => purchasesMap[k] || 0),
+          totals: {
+            revenue: totalRevenue,
+            purchases: totalPurchases,
+            grossContribution: totalRevenue - totalPurchases,
+          },
+        } : null,
+        mix: showFinancials ? {
+          range: mixRange,
+          rangeLabel: selectedMixRange.label,
+          labels: charts.revenueMix.labels,
+          values: charts.revenueMix.values,
+        } : null,
+        stock: {
+          type: stockType,
+          emptyMessage: stockEmptyMessage,
+          items: lowStock.map((p) => ({
+            id: p.id,
+            name: p.name,
+            sku: p.sku,
+            reorderLabel: req.t('reorder at {qty}', { qty: h.formatQty(p.reorder_level) }),
+            stockLabel: `${h.formatQty(p.stock_qty)} ${p.unit}`,
+          })),
+        },
+      });
+    }
 
     res.render('dashboard', {
       title: req.t('Dashboard'),
