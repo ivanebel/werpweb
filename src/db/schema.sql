@@ -243,6 +243,40 @@ CREATE TABLE IF NOT EXISTS contractor_payroll_items (
     REFERENCES employees (id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS employee_additional_payments (
+  id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  payment_no   VARCHAR(30) NOT NULL,
+  payment_date DATE NOT NULL,
+  notes        VARCHAR(500) NULL,
+  total_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+  created_by   INT UNSIGNED NULL,
+  created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_employee_additional_payments_no (payment_no),
+  KEY idx_employee_additional_payments_date (payment_date),
+  CONSTRAINT fk_employee_additional_payments_user FOREIGN KEY (created_by)
+    REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS employee_additional_payment_items (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  payment_id  INT UNSIGNED NOT NULL,
+  employee_id INT UNSIGNED NOT NULL,
+  amount      DECIMAL(14,2) NOT NULL DEFAULT 0,
+  concept     VARCHAR(255) NOT NULL,
+  sort_order  INT NOT NULL DEFAULT 0,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_employee_additional_payment_items_employee (payment_id, employee_id),
+  KEY idx_employee_additional_payment_items_payment (payment_id),
+  KEY idx_employee_additional_payment_items_employee (employee_id),
+  CONSTRAINT fk_employee_additional_payment_items_payment FOREIGN KEY (payment_id)
+    REFERENCES employee_additional_payments (id) ON DELETE CASCADE,
+  CONSTRAINT fk_employee_additional_payment_items_employee FOREIGN KEY (employee_id)
+    REFERENCES employees (id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS employee_payroll_receipts (
   id                INT UNSIGNED NOT NULL AUTO_INCREMENT,
   receipt_no        VARCHAR(60) NULL,
