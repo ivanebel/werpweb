@@ -168,6 +168,7 @@
             <td class="px-2 py-3 text-right align-top whitespace-nowrap">
               <%= h.formatQty(item.quantity) %> <span class="text-xs text-gray-400"><%= item.unit %></span>
               <% if (Number(item.total_weight) > 0) { %><span class="block text-[11px] text-gray-400"><%= h.formatQty(item.total_weight) %> kg</span><% } %>
+              <% if (doc.kind === 'sales_order' && packsFor(item) !== null) { %><span class="block text-[11px] text-gray-400"><%= h.formatQty(packsFor(item)) %> <%= packsFor(item) === 1 ? t('Pack') : t('Packs') %></span><% } %>
             </td>
             <td class="px-2 py-3 text-right align-top whitespace-nowrap">
               <%= money(isPurchaseOrder ? Number(item.unit_price) : (netPrices ? itemNetUnit : item.unit_price)) %>

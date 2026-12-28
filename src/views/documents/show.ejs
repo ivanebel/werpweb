@@ -17,6 +17,10 @@
         const customerOrder = doc.customerOrder
           ? row
           : (linkedOrder && linkedOrder.customer_order_no !== undefined ? linkedOrder : null);
+        const packsFor = (item) => {
+          const size = Math.max(1, Number(item.units_per_pack) || 1);
+          return size > 1 ? Number(item.quantity || 0) / size : null;
+        };
         const copySummary = doc.kind === 'purchase_order'
           ? items.map((item) => {
               const size = Math.max(1, Number(item.units_per_pack) || 1);
@@ -205,6 +209,7 @@
                     <td class="table-td text-right">
                       <%= h.formatQty(item.quantity) %> <span class="text-xs text-gray-400"><%= item.unit %></span>
                       <% if (Number(item.total_weight) > 0) { %><span class="mt-0.5 block text-[11px] text-gray-400"><%= h.formatQty(item.total_weight) %> kg</span><% } %>
+                      <% if (doc.kind === 'sales_order' && packsFor(item) !== null) { %><span class="mt-0.5 block text-[11px] text-gray-400"><%= h.formatQty(packsFor(item)) %> <%= packsFor(item) === 1 ? t('Pack') : t('Packs') %></span><% } %>
                     </td>
                     <% if (doc.showDelivered) { %><td class="table-td text-right"><%= h.formatQty(item[doc.qtyKey]) %></td><% } %>
                     <td class="table-td text-right">
