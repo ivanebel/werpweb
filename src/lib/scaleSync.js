@@ -160,6 +160,10 @@ async function runScaleSync({ trigger = 'auto', maxBatches = config.scale.maxBat
 }
 
 function startScaleSync() {
+  if (config.scale.ingestEnabled) {
+    console.log('[scale-sync] legacy MySQL sync disabled because SCALE_INGEST_ENABLED is true');
+    return;
+  }
   if (!config.scale.enabled) {
     console.log('[scale-sync] disabled');
     return;

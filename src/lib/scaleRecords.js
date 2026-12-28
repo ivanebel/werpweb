@@ -122,6 +122,12 @@ function statusValue(value) {
   return { legacyStatus: raw || null, inRange: null };
 }
 
+function dateOnlyValue(value) {
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  const raw = dateValue(value);
+  return raw ? raw.slice(0, 10) : null;
+}
+
 function labelValue(value) {
   if (value === undefined || value === null || value === '') return null;
   return String(value).trim().slice(0, 80) || null;
@@ -171,6 +177,47 @@ async function flagDuplicateLabels(db, labelIds) {
   );
 }
 
+async function resolveProductMapByPlu(db, plus) {
+  const values = [...new Set(plus.map((id) => intValue(id)).filter((id) => id !== null && id >= 0))];
+  if (!values.length) return new Map();
+  const placeholders = values.map(() => '?').join(',');
+  const [rows] = await db.query(
+    `SELECT p.id, p.plu AS plu
+       FROM products p
+      WHERE p.plu IN (${placeholders})
+     UNION ALL
+     SELECT pp.product_id AS id, pp.plu AS plu
+       FROM product_plu_codes pp
+      WHERE pp.plu IN (${placeholders})`,
+    [...values, ...values],
+  );
+  const map = new Map();
+  for (const row of rows) {
+    const plu = Number(row.plu);
+    const productId = Number(row.id);
+    if (Number.isFinite(productId) && !map.has(plu)) map.set(plu, productId);
+  }
+  return map;
+}
+
+async function relinkProductsByPlu(db = getPool()) {
+  await db.query(
+    `UPDATE scale_records sr
+       JOIN (
+         SELECT plu, MIN(product_id) AS product_id
+           FROM (
+             SELECT plu, id AS product_id FROM products WHERE plu IS NOT NULL
+             UNION ALL
+             SELECT plu, product_id FROM product_plu_codes
+           ) all_plus
+          GROUP BY plu
+       ) p ON p.plu = sr.plu
+        SET sr.product_id = p.product_id
+      WHERE sr.product_id IS NULL
+        AND sr.plu IS NOT NULL`,
+  );
+}
+
 async function relinkProducts(db = getPool()) {
   await db.query(
     `UPDATE scale_records sr
@@ -184,6 +231,7 @@ async function relinkProducts(db = getPool()) {
       WHERE sr.product_id IS NULL
         AND sr.legacy_product_id IS NOT NULL`,
   );
+  await relinkProductsByPlu(db);
 }
 
 /**
@@ -285,6 +333,28 @@ async function existingLegacyIds(db, legacyIds) {
     legacyIds,
   );
   return new Set(rows.map((row) => Number(row.legacy_id)));
+}
+
+async function existingSourceKeys(db, sourceKeys) {
+  if (!sourceKeys.length) return new Set();
+  const [rows] = await db.query(
+    `SELECT source_key FROM scale_records WHERE source_key IN (${sourceKeys.map(() => '?').join(',')})`,
+    sourceKeys,
+  );
+  return new Set(rows.map((row) => row.source_key));
+}
+
+async function newScaleRecordIdsBySourceKeys(db, sourceKeys, since) {
+  if (!sourceKeys.length) return [];
+  const [rows] = await db.query(
+    `SELECT id FROM scale_records
+      WHERE source_key IN (${sourceKeys.map(() => '?').join(',')})
+        AND imported_at >= ?
+        AND weighed_at >= ?
+      ORDER BY weighed_at ASC, id ASC`,
+    [...sourceKeys, since, since],
+  );
+  return rows.map((row) => Number(row.id));
 }
 
 async function newScaleRecordIds(db, legacyIds, since) {
@@ -407,19 +477,111 @@ async function importLegacyRows(rows, options = {}) {
   };
 }
 
+/**
+ * Import rows that arrived from the local scale monitor through scale_inbox.
+ * The source row key is supplied by the monitor and makes retries idempotent.
+ */
+async function importInboxRows(rows, options = {}) {
+  const db = options.db || getPool();
+  const list = Array.isArray(rows) ? rows : [];
+  if (!list.length) {
+    return { imported: 0, duplicateCandidates: 0, stockPosted: 0, stockSkipped: {} };
+  }
+
+  const productMap = await resolveProductMapByPlu(db, list.map((row) => row.article_number));
+  const values = list.map((row) => {
+    const plu = intValue(row.article_number);
+    const labelNumerator = intValue(row.label_numerator);
+    const inRange = decimalValue(row.actual_net_weight) > 0 && labelNumerator !== null && labelNumerator !== 0;
+    const timestamp = dateValue(row.source_timestamp);
+    return [
+      row.source_key,
+      productMap.get(plu) || null,
+      plu,
+      row.batch_number === undefined || row.batch_number === null
+        ? null
+        : String(row.batch_number || '').trim().slice(0, 100) || null,
+      dateOnlyValue(row.use_by_date),
+      timestamp,
+      timestamp,
+      inRange ? 1 : 0,
+      inRange ? 'A' : 'R',
+      decimalValue(row.actual_net_weight),
+      decimalValue(row.printed_net_weight),
+      decimalValue(row.sales_price),
+      labelValue(labelNumerator),
+      labelValue(row.total_numerator_1),
+      labelValue(row.total_numerator_2),
+    ];
+  });
+  const keys = [...new Set(values.map((value) => value[0]).filter(Boolean))];
+  const existingKeys = await existingSourceKeys(db, keys);
+
+  await db.query(
+    `INSERT INTO scale_records
+       (source_key, product_id, plu, lot_number, expiry_date, created_at, weighed_at,
+        in_range, legacy_status, real_weight, printed_weight, printed_price,
+        label_id, box_id, pallet_id)
+     VALUES ?
+     ON DUPLICATE KEY UPDATE
+       product_id = VALUES(product_id),
+       plu = VALUES(plu),
+       lot_number = VALUES(lot_number),
+       expiry_date = VALUES(expiry_date),
+       created_at = VALUES(created_at),
+       weighed_at = VALUES(weighed_at),
+       in_range = VALUES(in_range),
+       legacy_status = VALUES(legacy_status),
+       real_weight = VALUES(real_weight),
+       printed_weight = VALUES(printed_weight),
+       printed_price = VALUES(printed_price),
+       label_id = VALUES(label_id),
+       box_id = VALUES(box_id),
+       pallet_id = VALUES(pallet_id),
+       imported_at = CURRENT_TIMESTAMP`,
+    [values],
+  );
+
+  const duplicateLabels = [...new Set(list
+    .map((row) => labelValue(row.label_numerator))
+    .filter((label) => label && label !== '0'))];
+  await flagDuplicateLabels(db, duplicateLabels);
+
+  let stockPosted = 0;
+  let stockSkipped = {};
+  if (options.autoPostStock && options.autoPostSince) {
+    const newKeys = keys.filter((key) => !existingKeys.has(key));
+    const recordIds = await newScaleRecordIdsBySourceKeys(db, newKeys, options.autoPostSince);
+    ({ posted: stockPosted, skipped: stockSkipped } = await autoPostRecords(db, recordIds, {
+      userId: options.userId || null,
+    }));
+  }
+
+  return {
+    imported: list.length,
+    duplicateCandidates: duplicateLabels.length,
+    stockPosted,
+    stockSkipped,
+  };
+}
+
 module.exports = {
   dateValue,
+  dateOnlyValue,
   intValue,
   statusValue,
   labelValue,
   duplicateLabelIds,
   resolveProductMap,
+  resolveProductMapByPlu,
   flagDuplicateLabels,
   relinkProducts,
+  relinkProductsByPlu,
   SCALE_STATS_SELECT,
   scaleUniqueStatsSql,
   loadScaleUniqueStats,
   scaleStockQuantity,
   postScaleRecordStock,
   importLegacyRows,
+  importInboxRows,
 };

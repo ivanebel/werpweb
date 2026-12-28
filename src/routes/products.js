@@ -103,7 +103,34 @@ function productBarcodes(row) {
   ].filter(Boolean);
 }
 
-async function applyPricingAndRules(data, existing = null) {
+function parseAdditionalPluList(raw) {
+  const tokens = String(raw || '').split(/[\s,;]+/).map((token) => token.trim()).filter(Boolean);
+  const values = [];
+  for (const token of tokens) {
+    if (!/^\d+$/.test(token)) return { error: 'Enter valid numeric PLUs, one per line.' };
+    const n = Number(token);
+    if (!Number.isSafeInteger(n) || n < 0 || n > 4294967295) {
+      return { error: 'Enter valid numeric PLUs, one per line.' };
+    }
+    if (values.includes(n)) return { error: 'Duplicate PLU in the list.' };
+    values.push(n);
+  }
+  if (values.length > 200) return { error: 'A product can have at most 200 additional PLUs.' };
+  return { values };
+}
+
+async function syncAdditionalPlus(productId, values) {
+  const pool = getPool();
+  await pool.query('DELETE FROM product_plu_codes WHERE product_id = ?', [productId]);
+  if (values.length) {
+    await pool.query(
+      'INSERT INTO product_plu_codes (product_id, plu) VALUES ?',
+      [values.map((plu) => [productId, plu])],
+    );
+  }
+}
+
+async function applyPricingAndRules(data, existing = null, req = null) {
   const errors = {};
 
   // Normalise nullable identifiers / integer packaging values.
@@ -123,6 +150,11 @@ async function applyPricingAndRules(data, existing = null) {
     const n = Number(data.plu);
     data.plu = Number.isFinite(n) && n >= 0 ? Math.trunc(n) : null;
   }
+  const additionalParsed = parseAdditionalPluList(data.additional_plu);
+  const additionalPlus = additionalParsed.values || [];
+  data.additional_plu = additionalPlus.join('\n');
+  if (additionalParsed.error) errors.additional_plu = additionalParsed.error;
+  if (req) req._additionalPluValues = additionalPlus;
   data.cot_nomenclature_code = data.cot_nomenclature_code
     ? String(data.cot_nomenclature_code).replace(/\s+/g, '')
     : null;
@@ -156,6 +188,29 @@ async function applyPricingAndRules(data, existing = null) {
   if (data.plu !== null) {
     const dup = await one('SELECT id FROM products WHERE plu = ? AND id <> ? LIMIT 1', [data.plu, excludeId]);
     if (dup) errors.plu = 'Another product already uses this PLU.';
+    const dupAlias = await one(
+      'SELECT product_id FROM product_plu_codes WHERE plu = ? AND product_id <> ? LIMIT 1',
+      [data.plu, excludeId],
+    );
+    if (dupAlias) errors.plu = 'Another product already uses this PLU.';
+    if (additionalPlus.includes(data.plu)) {
+      errors.additional_plu = 'The additional PLU cannot be the same as the main PLU.';
+    }
+  }
+  if (additionalPlus.length) {
+    const placeholders = additionalPlus.map(() => '?').join(',');
+    const dupPrimary = await query(
+      `SELECT id FROM products WHERE plu IN (${placeholders}) AND id <> ? LIMIT 1`,
+      [...additionalPlus, excludeId],
+    );
+    const dupAlias = await query(
+      `SELECT product_id FROM product_plu_codes
+        WHERE plu IN (${placeholders}) AND product_id <> ? LIMIT 1`,
+      [...additionalPlus, excludeId],
+    );
+    if (dupPrimary.length || dupAlias.length) {
+      errors.additional_plu = 'A PLU can only belong to one product.';
+    }
   }
 
   const hasSubmittedNumber = (value) => value !== undefined && value !== null && value !== '';
@@ -245,6 +300,7 @@ const fields = [
   { name: 'ean13', label: 'EAN-13', type: 'text', section: 'Identifiers', maxLength: 13, placeholder: '13 digits, optional', help: 'Retail barcode. Leave blank when the product has none.' },
   { name: 'dun14', label: 'DUN-14', type: 'text', section: 'Identifiers', maxLength: 14, placeholder: '14 digits, optional', help: 'Case / pallet barcode. Leave blank when the product has none.' },
   { name: 'plu', label: 'PLU', type: 'number', min: 0, max: 4294967295, integer: true, section: 'Identifiers', placeholder: 'Numeric PLU code, optional', help: 'Price look-up code used to identify manufactured products. Must be unique.' },
+  { name: 'additional_plu', label: 'Additional PLUs', type: 'textarea', full: true, section: 'Identifiers', virtual: true, hideInDetail: true, placeholder: 'One numeric PLU per line', help: 'Optional. A product can have several PLUs, for example one per customer label format.' },
   { name: 'cot_nomenclature_code', label: 'COT nomenclature code', type: 'text', section: 'Identifiers', maxLength: 6, placeholder: '6 digits', help: 'ARBA COT 6-digit product nomenclature code. Required for products sold on customer deliveries that need a COT.' },
   { name: 'units_per_pack', label: 'Units per pack', type: 'number', min: 1, integer: true, default: 1, required: true, section: 'Packaging', help: 'Number of selling units in one box/pack. Used for pack entry on orders and packing slip boxes.' },
   { name: 'packs_per_pallet', label: 'Packs per pallet', type: 'number', min: 0, integer: true, section: 'Packaging', help: 'Number of boxes/packs on a full pallet. Used to calculate packing slip pallets.' },
@@ -290,7 +346,7 @@ const resourceRouter = makeResourceRouter({
     { name: 'status', label: 'Status', options: statusOptions },
   ],
   orderBy: 't.name ASC',
-  select: 't.*, pc.name AS category_name, b.name AS brand_name',
+  select: "t.*, pc.name AS category_name, b.name AS brand_name, (SELECT GROUP_CONCAT(pp.plu ORDER BY pp.plu SEPARATOR '\\n') FROM product_plu_codes pp WHERE pp.product_id = t.id) AS additional_plu",
   joins: 'LEFT JOIN product_categories pc ON pc.id = t.category_id LEFT JOIN brands b ON b.id = t.brand_id',
   fields,
   columns: [
@@ -305,9 +361,13 @@ const resourceRouter = makeResourceRouter({
     { key: 'status', label: 'Status', type: 'status' },
   ],
   showData: async (row) => ({ productBarcodes: productBarcodes(row) }),
-  beforeCreate: async (data) => applyPricingAndRules(data, null),
-  beforeUpdate: async (data, req, existing) => applyPricingAndRules(data, existing),
+  beforeCreate: async (data, req) => applyPricingAndRules(data, null, req),
+  beforeUpdate: async (data, req, existing) => applyPricingAndRules(data, existing, req),
+  afterCreate: async (id, data, req) => {
+    await syncAdditionalPlus(id, req._additionalPluValues || []);
+  },
   afterUpdate: async (id, data, existing, req) => {
+    await syncAdditionalPlus(id, req._additionalPluValues || []);
     const before = Number(existing.stock_qty || 0);
     const after = Number(data.stock_qty || 0);
     if (Math.abs(after - before) > 0.0001) {
@@ -344,7 +404,18 @@ const resourceRouter = makeResourceRouter({
         WHERE cpc.product_id = ? ORDER BY c.company_name`,
       [row.id],
     );
+    const plus = await query(
+      'SELECT plu FROM product_plu_codes WHERE product_id = ? ORDER BY plu',
+      [row.id],
+    );
     return [
+      {
+        title: 'Additional PLUs',
+        href: null,
+        columns: [{ key: 'plu', label: 'PLU' }],
+        rows: plus,
+        emptyText: 'No additional PLUs are assigned to this product.',
+      },
       {
         title: 'Customer product codes',
         href: null,
@@ -412,7 +483,7 @@ router.get('/barcode', (req, res) => {
 
 // Fields that must never be carried into a duplicated product. The SKU is
 // generated again on save, identifiers must stay unique and stock starts at 0.
-const duplicateSkipFields = new Set(['sku', 'old_id', 'ean13', 'dun14', 'plu', 'stock_qty']);
+const duplicateSkipFields = new Set(['sku', 'old_id', 'ean13', 'dun14', 'plu', 'additional_plu', 'stock_qty']);
 
 // Creating or duplicating a product requires prices, which are hidden from
 // staff. Staff can still view products and edit their non-pricing fields.

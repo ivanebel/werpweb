@@ -660,6 +660,42 @@ async function runWeeklySummary() {
   return sendMessages(await collectWeeklySummary(), 'notification:weekly_summary');
 }
 
+async function notifyScaleEmptyLots(rows) {
+  if (!config.telegram.enabled || !config.telegram.token) {
+    return { sent: false, reason: 'not-configured' };
+  }
+  const settings = await getSettings();
+  if (String(settings.telegram_notifications_enabled) !== '1') {
+    return { sent: false, reason: 'disabled' };
+  }
+  const list = Array.isArray(rows) ? rows : [];
+  if (!list.length) return { sent: 0 };
+  const recipients = await loadRecipients();
+  if (!recipients.length) return { sent: 0, reason: 'no-recipients' };
+
+  const preview = list.slice(0, 10).map((row) => {
+    const label = row.label_numerator !== null && row.label_numerator !== undefined
+      ? String(row.label_numerator)
+      : '—';
+    const plu = row.article_number !== null && row.article_number !== undefined ? String(row.article_number) : '—';
+    const name = row.article_name || 'Sin nombre';
+    const timestamp = row.source_timestamp || '';
+    return `• Etiqueta ${format.escapeHtml(label)} · PLU ${format.escapeHtml(plu)} · ${format.escapeHtml(name)}${timestamp ? ` · ${format.escapeHtml(String(timestamp).slice(0, 19))}` : ''}`;
+  }).join('\n');
+  const text = [
+    `⚠️ <b>Balanza: ${list.length} registro(s) con lote vacío</b>`,
+    '',
+    preview,
+    list.length > 10 ? `… y ${list.length - 10} más` : '',
+  ].filter(Boolean).join('\n');
+
+  let sent = 0;
+  for (const recipient of recipients) {
+    if (await sendNotification(recipient, text, 'notification:scale_empty_lot')) sent += 1;
+  }
+  return { sent, recipients: recipients.length };
+}
+
 async function sendTest(userId) {
   if (!config.telegram.enabled || !config.telegram.token) {
     return { ok: false, reason: 'not-configured' };
@@ -788,6 +824,7 @@ module.exports = {
   collectWeeklySummary,
   sendTest,
   notifyTaskAssigned,
+  notifyScaleEmptyLots,
   runTaskDueSoon,
   runTaskReminders,
   runDailySummary,

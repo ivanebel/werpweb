@@ -835,6 +835,7 @@ async function upgradeSchema(conn, dbName) {
   await renameColumn(conn, dbName, 'scale_records', 'created_at', 'imported_at', 'TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP');
   await addColumn(conn, dbName, 'scale_records', 'created_at', 'DATETIME NULL AFTER expiry_date');
   await addColumn(conn, dbName, 'scale_records', 'legacy_id', 'INT UNSIGNED NULL AFTER id');
+  await addColumn(conn, dbName, 'scale_records', 'source_key', 'VARCHAR(160) NULL AFTER legacy_id');
   await addColumn(conn, dbName, 'scale_records', 'legacy_product_id', 'INT UNSIGNED NULL AFTER product_id');
   await addColumn(conn, dbName, 'scale_records', 'legacy_status', 'CHAR(1) NULL AFTER in_range');
   await addColumn(conn, dbName, 'scale_records', 'duplicate_label', 'TINYINT(1) NOT NULL DEFAULT 0 AFTER pallet_id');
@@ -847,11 +848,14 @@ async function upgradeSchema(conn, dbName) {
   await ensureDecimalScale(conn, dbName, 'scale_records', 'real_weight', 'DECIMAL(14,4) NOT NULL DEFAULT 0', 4);
   await ensureVarcharLength(conn, dbName, 'scale_records', 'lot_number', 'VARCHAR(100) NULL', 100);
   await addIndex(conn, dbName, 'scale_records', 'uq_scale_records_legacy', 'UNIQUE KEY `uq_scale_records_legacy` (`legacy_id`)');
+  await addIndex(conn, dbName, 'scale_records', 'uq_scale_records_source_key', 'UNIQUE KEY `uq_scale_records_source_key` (`source_key`)');
   await addIndex(conn, dbName, 'scale_records', 'idx_scale_records_legacy_product', 'KEY `idx_scale_records_legacy_product` (`legacy_product_id`)');
   await addIndex(conn, dbName, 'scale_records', 'idx_scale_records_duplicate', 'KEY `idx_scale_records_duplicate` (`duplicate_label`, `weighed_at`)');
   await addIndex(conn, dbName, 'scale_records', 'idx_scale_records_stock', 'KEY `idx_scale_records_stock` (`stock_posted_at`, `weighed_at`)');
   await addIndex(conn, dbName, 'scale_records', 'idx_scale_records_product_lot', 'KEY `idx_scale_records_product_lot` (`product_id`, `lot_number`)');
   await conn.query('INSERT IGNORE INTO scale_sync_state (id) VALUES (1)');
+  await conn.query('INSERT IGNORE INTO scale_ingest_state (id) VALUES (1)');
+  await conn.query('INSERT IGNORE INTO scale_monitor_state (id) VALUES (1)');
 
   // ------------------------------------------------------------------- POS
   await addColumn(conn, dbName, 'pos_locations', 'legacy_pos_number', 'INT UNSIGNED NULL AFTER name');

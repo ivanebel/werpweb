@@ -207,6 +207,7 @@ function makeResourceRouter(config) {
   const router = express.Router();
   const basePath = config.basePath;
   const fields = config.fields;
+  const virtualFields = new Set(fields.filter((field) => field.virtual).map((field) => field.name));
   const filterDefs = config.filters || [];
   const listColumns = config.columns || [];
   const orderBy = config.orderBy || 't.id DESC';
@@ -366,11 +367,11 @@ function makeResourceRouter(config) {
         });
       }
 
-      const columns = Object.keys(data);
+      const columns = Object.keys(data).filter((c) => !virtualFields.has(c));
       const sql = `INSERT INTO \`${config.table}\` (${columns.map((c) => `\`${c}\``).join(', ')}) VALUES (${columns
         .map(() => '?')
         .join(', ')})`;
-      const [result] = await require('../db').getPool().query(sql, Object.values(data));
+      const [result] = await require('../db').getPool().query(sql, columns.map((c) => data[c]));
 
       if (typeof config.afterCreate === 'function') {
         await config.afterCreate(result.insertId, data, req);
@@ -407,6 +408,7 @@ function makeResourceRouter(config) {
           fields.filter(
             (f) => f.type !== 'password'
               && !f.hideInDetail
+              && !f.virtual
               && (!f.roles || f.roles.includes(req.session.user.role)),
           ),
         ),
@@ -509,9 +511,9 @@ function makeResourceRouter(config) {
         });
       }
 
-      const columns = Object.keys(data);
+      const columns = Object.keys(data).filter((c) => !virtualFields.has(c));
       const sql = `UPDATE \`${config.table}\` SET ${columns.map((c) => `\`${c}\` = ?`).join(', ')} WHERE id = ?`;
-      await require('../db').getPool().query(sql, [...Object.values(data), existing.id]);
+      await require('../db').getPool().query(sql, [...columns.map((c) => data[c]), existing.id]);
 
       if (typeof config.afterUpdate === 'function') {
         await config.afterUpdate(existing.id, data, existing, req);

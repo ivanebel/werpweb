@@ -12,6 +12,7 @@ const productionProgress = require('../lib/productionProgress');
 const { requireRole } = require('../middleware/web');
 const config = require('../config');
 const { runScaleSync } = require('../lib/scaleSync');
+const { runScaleIngest } = require('../lib/scaleIngest');
 const {
   postScaleRecordStock,
   SCALE_STATS_SELECT,
@@ -3420,7 +3421,7 @@ router.get('/scale-records', async (req, res, next) => {
     const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
     const perPage = 50;
     const pag = pagination(total, page, perPage);
-    const [rows, syncState, syncSummary] = await Promise.all([
+    const [rows, syncState, ingestState, monitorState, syncSummary] = await Promise.all([
       query(
         `SELECT sr.*, p.name AS product_name, p.sku AS product_sku, p.unit AS product_unit,
                 p.old_id AS product_old_id
@@ -3432,6 +3433,8 @@ router.get('/scale-records', async (req, res, next) => {
         [...params, perPage, (pag.page - 1) * perPage],
       ),
       one('SELECT * FROM scale_sync_state WHERE id = 1'),
+      one('SELECT * FROM scale_ingest_state WHERE id = 1'),
+      one('SELECT * FROM scale_monitor_state WHERE id = 1'),
       one(`SELECT COUNT(*) AS total,
                   COALESCE(SUM(duplicate_label = 1), 0) AS duplicates,
                   COALESCE(SUM(product_id IS NULL), 0) AS unmatched
@@ -3446,9 +3449,12 @@ router.get('/scale-records', async (req, res, next) => {
       pagination: pag,
       stats,
       syncState,
+      ingestState,
+      monitorState,
       syncSummary,
       scaleConfig: {
         enabled: config.scale.enabled,
+        ingestEnabled: config.scale.ingestEnabled,
         database: config.scale.database,
         table: config.scale.table,
         startAt: config.scale.startAt,
@@ -3472,7 +3478,9 @@ router.get('/scale-records', async (req, res, next) => {
 
 router.post('/scale-records/sync', manageMaterials, async (req, res, next) => {
   try {
-    const result = await runScaleSync({ trigger: 'manual', maxBatches: config.scale.maxBatches });
+    const result = config.scale.ingestEnabled
+      ? await runScaleIngest({ trigger: 'manual', maxBatches: config.scale.ingestMaxBatches })
+      : await runScaleSync({ trigger: 'manual', maxBatches: config.scale.maxBatches });
     if (result.error) {
       req.flash('error', req.t('Scale sync failed: {message}', { message: result.error }));
     } else if (result.skipped) {

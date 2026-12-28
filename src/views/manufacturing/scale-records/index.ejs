@@ -16,7 +16,7 @@
         </a>
       </div>
 
-      <% const syncStatus = syncState ? syncState.last_status : 'idle'; const syncTone = { success: 'bg-success-50 text-success-700 dark:bg-success-500/15 dark:text-success-400', error: 'bg-error-50 text-error-700 dark:bg-error-500/15 dark:text-error-400', running: 'bg-blue-light-50 text-blue-light-700 dark:bg-blue-light-500/15 dark:text-blue-light-300' }[syncStatus] || 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'; %>
+      <% const ingestMode = Boolean(scaleConfig.ingestEnabled); const activeSyncState = ingestMode ? ingestState : syncState; const syncStatus = activeSyncState ? activeSyncState.last_status : 'idle'; const syncTone = { success: 'bg-success-50 text-success-700 dark:bg-success-500/15 dark:text-success-400', error: 'bg-error-50 text-error-700 dark:bg-error-500/15 dark:text-error-400', running: 'bg-blue-light-50 text-blue-light-700 dark:bg-blue-light-500/15 dark:text-blue-light-300' }[syncStatus] || 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'; %>
       <div class="card mb-5 p-5">
         <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
           <div>
@@ -25,12 +25,27 @@
               <span class="badge <%= syncTone %> capitalize"><%= t(syncStatus) %></span>
             </div>
             <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              <%= t('Source') %>: <span class="font-mono text-xs"><%= scaleConfig.database %>.<%= scaleConfig.table %></span>
-              <% if (syncState && syncState.last_synced_at) { %> · <%= t('Last sync') %>: <%= h.formatDateTime(syncState.last_synced_at) %><% } else { %> · <%= t('Not synced yet') %><% } %>
+              <%= t('Source') %>:
+              <% if (ingestMode) { %>
+                <span class="font-mono text-xs">SQL Server → scale_inbox</span>
+                <% if (activeSyncState && activeSyncState.last_run_at) { %> · <%= t('Last sync') %>: <%= h.formatDateTime(activeSyncState.last_run_at) %><% } else { %> · <%= t('Not synced yet') %><% } %>
+              <% } else { %>
+                <span class="font-mono text-xs"><%= scaleConfig.database %>.<%= scaleConfig.table %></span>
+                <% if (activeSyncState && activeSyncState.last_synced_at) { %> · <%= t('Last sync') %>: <%= h.formatDateTime(activeSyncState.last_synced_at) %><% } else { %> · <%= t('Not synced yet') %><% } %>
+              <% } %>
             </p>
-            <p class="mt-0.5 text-xs text-gray-400"><%= t('History starts at {date}.', { date: scaleConfig.startAt }) %></p>
-            <% if (!scaleConfig.enabled) { %><p class="mt-1 text-xs text-warning-600 dark:text-warning-400"><%= t('Automatic sync is disabled. Use Sync now or enable SCALE_SYNC_ENABLED.') %></p><% } %>
-            <% if (syncState && syncState.last_error) { %><p class="mt-2 max-w-3xl text-sm text-error-600 dark:text-error-400"><%= syncState.last_error %></p><% } %>
+            <% if (!ingestMode) { %><p class="mt-0.5 text-xs text-gray-400"><%= t('History starts at {date}.', { date: scaleConfig.startAt }) %></p><% } %>
+            <% if (ingestMode && monitorState) { %>
+              <p class="mt-1 text-xs <%= monitorState.last_error ? 'text-error-600 dark:text-error-400' : 'text-gray-500 dark:text-gray-400' %>">
+                Monitor:
+                <% if (monitorState.last_heartbeat_at) { %><%= t('Last heartbeat') %>: <%= h.formatDateTime(monitorState.last_heartbeat_at) %><% } else { %><%= t('No heartbeat yet') %><% } %>
+                · <%= t('Pending locally') %>: <%= h.formatNumber(monitorState.pending_local_rows || 0, 0) %>
+                <% if (monitorState.last_error) { %> · <%= monitorState.last_error %><% } %>
+              </p>
+            <% } %>
+            <% if (!scaleConfig.enabled && !ingestMode) { %><p class="mt-1 text-xs text-warning-600 dark:text-warning-400"><%= t('Automatic sync is disabled. Use Sync now or enable SCALE_SYNC_ENABLED.') %></p><% } %>
+            <% if (ingestMode && !scaleConfig.enabled) { %><p class="mt-1 text-xs text-gray-500 dark:text-gray-400"><%= t('Scale monitor ingestion is active.') %></p><% } %>
+            <% if (activeSyncState && activeSyncState.last_error) { %><p class="mt-2 max-w-3xl text-sm text-error-600 dark:text-error-400"><%= activeSyncState.last_error %></p><% } %>
             <div class="mt-4 rounded-xl border border-gray-200 p-4 dark:border-gray-800">
               <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                 <div>

@@ -500,6 +500,18 @@ CREATE TABLE IF NOT EXISTS products (
     REFERENCES suppliers (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS product_plu_codes (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  product_id  INT UNSIGNED NOT NULL,
+  plu         INT UNSIGNED NOT NULL,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_product_plu_codes_plu (plu),
+  KEY idx_product_plu_codes_product (product_id),
+  CONSTRAINT fk_product_plu_codes_product FOREIGN KEY (product_id)
+    REFERENCES products (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS customer_product_codes (
   id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
   customer_id INT UNSIGNED NOT NULL,
@@ -2177,6 +2189,7 @@ CREATE TABLE IF NOT EXISTS cot_batch_items (
 CREATE TABLE IF NOT EXISTS scale_records (
   id                INT UNSIGNED NOT NULL AUTO_INCREMENT,
   legacy_id         INT UNSIGNED NULL,
+  source_key        VARCHAR(160) NULL,
   legacy_product_id INT UNSIGNED NULL,
   product_id        INT UNSIGNED NULL,
   plu               INT UNSIGNED NULL,
@@ -2200,6 +2213,7 @@ CREATE TABLE IF NOT EXISTS scale_records (
   stock_posted_by   INT UNSIGNED NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uq_scale_records_legacy (legacy_id),
+  UNIQUE KEY uq_scale_records_source_key (source_key),
   KEY idx_scale_records_legacy_product (legacy_product_id),
   KEY idx_scale_records_weighed (weighed_at, id),
   KEY idx_scale_records_lot (lot_number, weighed_at),
@@ -2214,6 +2228,60 @@ CREATE TABLE IF NOT EXISTS scale_records (
   KEY idx_scale_records_stock (stock_posted_at, weighed_at),
   CONSTRAINT fk_scale_records_product FOREIGN KEY (product_id)
     REFERENCES products (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS scale_inbox (
+  id                  BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  source_key          VARCHAR(160) NOT NULL,
+  source_timestamp    DATETIME NOT NULL,
+  article_number      INT NULL,
+  article_name        VARCHAR(200) NULL,
+  batch_number        VARCHAR(100) NULL,
+  use_by_date         DATE NULL,
+  actual_net_weight   DECIMAL(14,4) NOT NULL DEFAULT 0,
+  printed_net_weight  DECIMAL(14,4) NOT NULL DEFAULT 0,
+  sales_price         DECIMAL(14,2) NOT NULL DEFAULT 0,
+  unit_price          DECIMAL(14,2) NOT NULL DEFAULT 0,
+  label_numerator     BIGINT NULL,
+  total_numerator_1   BIGINT NULL,
+  total_numerator_2   BIGINT NULL,
+  label_mode          INT NULL,
+  raw_json            JSON NULL,
+  received_at         TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  processed_at        DATETIME NULL,
+  import_status       ENUM('pending','processed','error') NOT NULL DEFAULT 'pending',
+  import_attempts     INT UNSIGNED NOT NULL DEFAULT 0,
+  error_message       VARCHAR(1000) NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_scale_inbox_source_key (source_key),
+  KEY idx_scale_inbox_status (import_status, id),
+  KEY idx_scale_inbox_plu_date (article_number, source_timestamp)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS scale_monitor_state (
+  id                  TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  monitor_name        VARCHAR(100) NULL,
+  last_source_key     VARCHAR(160) NULL,
+  last_source_timestamp DATETIME NULL,
+  last_label_numerator BIGINT NULL,
+  last_heartbeat_at   DATETIME NULL,
+  last_upload_at      DATETIME NULL,
+  last_error          VARCHAR(1000) NULL,
+  pending_local_rows  INT UNSIGNED NOT NULL DEFAULT 0,
+  updated_at          TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS scale_ingest_state (
+  id              TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  last_inbox_id   BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  last_run_at     DATETIME NULL,
+  last_status     ENUM('idle','running','success','error') NOT NULL DEFAULT 'idle',
+  last_error      VARCHAR(1000) NULL,
+  last_run_rows   INT UNSIGNED NOT NULL DEFAULT 0,
+  processed_total BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  updated_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS scale_sync_state (

@@ -44,6 +44,10 @@ const config = {
   },
   scale: {
     enabled: bool(process.env.SCALE_SYNC_ENABLED),
+    ingestEnabled: bool(process.env.SCALE_INGEST_ENABLED),
+    ingestIntervalMs: Math.max(5000, int(process.env.SCALE_INGEST_INTERVAL_MS, 15000)),
+    ingestBatchSize: Math.min(1000, Math.max(10, int(process.env.SCALE_INGEST_BATCH_SIZE, 200))),
+    ingestMaxBatches: Math.min(100, Math.max(1, int(process.env.SCALE_INGEST_MAX_BATCHES, 20))),
     host: process.env.SCALE_DB_HOST || process.env.DB_HOST || '127.0.0.1',
     port: int(process.env.SCALE_DB_PORT, int(process.env.DB_PORT, 3306)),
     user: process.env.SCALE_DB_USER || process.env.DB_USER || 'root',

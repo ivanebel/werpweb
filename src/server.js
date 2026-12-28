@@ -9,6 +9,7 @@ const {
   stopTelegramNotifications,
 } = require('./lib/telegram/notifications');
 const { startScaleSync, stopScaleSync } = require('./lib/scaleSync');
+const { startScaleIngest, stopScaleIngest } = require('./lib/scaleIngest');
 const { markInterruptedRuns, startPosSync, stopPosSync, stopPosImport } = require('./lib/posImport');
 
 async function start() {
@@ -32,6 +33,7 @@ async function start() {
     });
     startTelegramNotifications();
     startScaleSync();
+    startScaleIngest();
     startPosSync();
 
     const shutdown = async (signal) => {
@@ -39,6 +41,7 @@ async function start() {
       await stopTelegramBot().catch(() => {});
       stopTelegramNotifications();
       await stopScaleSync().catch(() => {});
+      stopScaleIngest();
       stopPosSync();
       await stopPosImport().catch(() => {});
       server.close(async () => {
